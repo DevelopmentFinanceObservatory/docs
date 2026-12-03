@@ -4,9 +4,11 @@
 directory and returns one error `Finding` for each rule the corpus breaks: raw HTML
 outside code, a page no `meta.json` lists, a page the site links to from outside the
 docs that is missing, a redirect whose target is not a page or whose source is a page,
-and a baseline URL that the corpus neither serves nor redirects. The lists these read, `required-pages.yaml`, `redirects.yaml` and
-`baseline-urls.yaml`, sit at the repository root; `load_required_pages`,
-`load_redirects` and `load_baseline` read them. `check_baseline` is the last check on
+a baseline URL that the corpus neither serves nor redirects, and a break in the tab
+rules of the root `meta.json` `tabs` list. The lists these read, `required-pages.yaml`,
+`redirects.yaml` and `baseline-urls.yaml`, sit at the repository root;
+`load_required_pages`, `load_redirects` and `load_baseline` read them. `load_tabs`
+reads the `tabs` list in `hub.yaml`, which the build writes into the root `meta.json`. `check_baseline` is the last check on
 its own, which the publisher runs again on a version it promotes.
 """
 
@@ -57,6 +59,16 @@ class Baseline:
     files: tuple[str, ...]
 
 
+@dataclass(frozen=True)
+class Tab:
+    """One area tab of the docs site: a title, an icon name, and the folder or page
+    paths, relative to `/docs`, whose pages belong to it."""
+
+    title: str
+    icon: str
+    paths: tuple[str, ...]
+
+
 def load_required_pages(path: Path) -> tuple[str, ...]:
     """The page paths in `required-pages.yaml`, from its `pages` list of `path` rows.
 
@@ -98,6 +110,31 @@ def load_redirects(path: Path) -> tuple[Redirect, ...]:
     return tuple(redirects)
 
 
+def load_tabs(path: Path) -> tuple[Tab, ...]:
+    """The tabs in `hub.yaml`, from its `tabs` list of `title`, `icon` and `paths`
+    rows.
+
+    Raises:
+        SiteChecksError: the file is missing, is not YAML, or a row lacks a string
+            `title` and `icon` or a `paths` list of strings.
+    """
+    tabs: list[Tab] = []
+    for row in _rows(path, _read(path), key="tabs"):
+        title, icon, paths = row.get("title"), row.get("icon"), row.get("paths")
+        if (
+            not isinstance(title, str)
+            or not isinstance(icon, str)
+            or not isinstance(paths, list)
+            or not all(isinstance(entry, str) for entry in paths)
+        ):
+            raise SiteChecksError(
+                f"{path}: every tab needs a string title and icon and a paths list "
+                f"of strings: {row!r}"
+            )
+        tabs.append(Tab(title, icon, tuple(_page_path(entry) for entry in paths)))
+    return tuple(tabs)
+
+
 def check_site_files(
     out_dir: Path,
     *,
@@ -109,6 +146,7 @@ def check_site_files(
     pages = _page_paths(out_dir)
     findings = _raw_html(out_dir)
     findings.extend(_unlisted_pages(out_dir))
+    findings.extend(_tab_findings(out_dir, pages))
     findings.extend(
         Finding(
             Severity.ERROR,
@@ -311,6 +349,75 @@ def _unlisted_pages(out_dir: Path) -> list[Finding]:
         for file in sorted(files - listed)
         if not _is_external(out_dir / file)
     ]
+
+
+def _tab_findings(out_dir: Path, pages: set[str]) -> list[Finding]:
+    """Errors for the root `meta.json` `tabs` list: a missing or malformed list, a
+    path in two tabs, a path that names no page or folder, and a page, other than the
+    home page, that no tab path is a prefix of."""
+    raw = json.loads((out_dir / META_FILE).read_text()).get("tabs")
+    rows = raw if isinstance(raw, list) else []
+    tabs: list[Tab] = []
+    for row in rows:
+        paths = row.get("paths") if isinstance(row, dict) else None
+        if (
+            not isinstance(row, dict)
+            or not isinstance(row.get("title"), str)
+            or not isinstance(row.get("icon"), str)
+            or not isinstance(paths, list)
+            or not all(isinstance(entry, str) for entry in paths)
+        ):
+            rows = []
+            break
+        tabs.append(Tab(row["title"], row["icon"], tuple(paths)))
+    if not rows:
+        return [
+            Finding(
+                Severity.ERROR,
+                f"the root {META_FILE} needs a non-empty tabs list of title, icon and "
+                "paths rows; add it to hub.yaml",
+                path=META_FILE,
+            )
+        ]
+
+    findings: list[Finding] = []
+    owner: dict[str, str] = {}
+    for tab in tabs:
+        for entry in tab.paths:
+            if entry in owner:
+                findings.append(
+                    Finding(
+                        Severity.ERROR,
+                        f"tab path {entry!r} is in {owner[entry]!r} and in "
+                        f"{tab.title!r}; a path belongs to one tab",
+                        path=entry,
+                    )
+                )
+            owner.setdefault(entry, tab.title)
+            if not any(_within(page, entry) for page in pages):
+                findings.append(
+                    Finding(
+                        Severity.ERROR,
+                        f"tab {tab.title!r} lists {entry!r}, which names no page or "
+                        "folder of pages in the corpus",
+                        path=entry,
+                    )
+                )
+    findings.extend(
+        Finding(
+            Severity.ERROR,
+            f"/docs/{page} is in no tab; add its folder or path to a tab in hub.yaml",
+            path=page,
+        )
+        for page in sorted(pages)
+        if page and not any(_within(page, entry) for entry in owner)
+    )
+    return findings
+
+
+def _within(page: str, entry: str) -> bool:
+    """Whether `entry` is `page` or a folder above it, on path-segment boundaries."""
+    return page == entry or page.startswith(f"{entry}/")
 
 
 def _is_external(file: Path) -> bool:

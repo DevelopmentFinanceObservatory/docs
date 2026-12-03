@@ -143,7 +143,34 @@ Each page appears in the nav once. When two folders list the same page, Fumadocs
 
 The root `meta.json` has the title `DFO Docs` and lists the top-level entries, with `index` first.
 
-The other keys of Fumadocs' meta format (`icon`, `defaultOpen`, `collapsible`, `root`, `pagesIndex`, `description`) are not used.
+The other keys of Fumadocs' meta format (`icon`, `defaultOpen`, `collapsible`, `root`, `pagesIndex`, `description`) are not used. The root `meta.json` adds one key of its own, `tabs` (see [Tabs](#tabs)).
+
+## Tabs
+
+The root `meta.json` holds a `tabs` list that splits the corpus into the site's area tabs, in display order.
+
+```json
+{
+  "title": "DFO Docs",
+  "pages": ["index", "get-started", "build"],
+  "tabs": [
+    { "title": "Use the DFO", "icon": "note", "paths": ["get-started", "build/share"] },
+    { "title": "Build with the DFO", "icon": "embed", "paths": ["build"] },
+    { "title": "Technical blog", "icon": "edit", "paths": [] }
+  ]
+}
+```
+
+Each tab has a `title`, an `icon` name for the site to resolve, and `paths`: page or folder paths relative to `/docs`, without a leading slash. The build writes the list from `tabs` in the repository's `hub.yaml`.
+
+- A page belongs to the tab whose `paths` entry is its longest prefix, matched on path segments, so `api` matches `api/quickstart` and not `api-v2`. `build/share` takes that page from a tab that lists `build`.
+- The home page (the empty path) belongs to no tab.
+- The same path in two tabs is an error.
+- A page other than the home that matches no entry is an error.
+- An entry that is neither a page nor a folder holding pages is an error.
+- A tab with an empty `paths` list is valid. The site hides it.
+
+The `tabs` key is additive, so the contract stays at version 1. The Fumadocs meta schema accepts unknown keys, and the site reads the list from the file.
 
 ## External packages
 

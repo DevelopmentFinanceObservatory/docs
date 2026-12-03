@@ -84,6 +84,7 @@ from dfo_docs.site_checks import (
     load_baseline,
     load_redirects,
     load_required_pages,
+    load_tabs,
 )
 from dfo_docs.site_corpus import (
     SiteCorpusError,
@@ -504,6 +505,7 @@ def _run_corpus(args: argparse.Namespace, *, repo_root: Path) -> int:
                         manifest_root=staging_root,
                         out_dir=staging_site,
                         root_title=hub.title or "",
+                        tabs=load_tabs(repo_root / _HUB_FILE),
                         required_pages=load_required_pages(
                             repo_root / REQUIRED_PAGES_FILE
                         ),
