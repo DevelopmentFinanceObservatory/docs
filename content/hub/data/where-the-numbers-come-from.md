@@ -1,83 +1,71 @@
 ---
-description: How each DFO figure traces back to its source, what the DFO changes as it loads the data into the knowledge graph, and how to check a figure against its source.
+description: How a figure travels from its publisher's file into the DFO, what the DFO changes on the way, and how to check a DFO figure against the source.
 ---
 
 # Where the numbers come from
 
-Every number in the DFO comes from a file published by an official source, such as the OECD, World Bank, or IMF. The DFO keeps the original values, adds up individual aid records into totals, and gives each country and category one consistent label so that data from different sources can be combined. It checks for new releases daily, and every figure can be traced back to its source file.
+Every number in the DFO comes from a file released by an official body (such as the OECD, the IMF, or the World Bank) or by ONE Data for its own estimates. The DFO drops rows that would count money twice, sums record-level data into totals, scales amounts to full units, and gives each country and code one identifier across sources. It does not edit or estimate the values it reads. Each source's page on [Sources](/data/sources) names the file the DFO read and lists every change, so you can check any figure against its source.
 
 ## How data enters the DFO
 
-Every figure in the DFO starts as data its source publishes. The DFO downloads that data, checks it, prepares it, and loads the result into one [knowledge graph](knowledge-graph.md). That one graph serves search on [/data](/data), DFO Studio, the DFO API, and the DFO MCP server, so the same question returns the same numbers on every interface.
+The DFO's pipelines import the sources it curates, including the OECD's development finance statistics, the IMF's World Economic Outlook, the World Bank's International Debt Statistics, and ONE Data's own datasets. Each pipeline looks for a new release every day by reading the publisher's release marker, such as the version of the OECD's CRS bulk file or the month of the latest World Economic Outlook. A new marker starts the download. The pipeline checks the data, maps its codes, and writes files for the DFO team to load into the graph. A failed check stops the release and leaves the previous release in the graph.
+
+Other series come from the base Data Commons and the UN System Data Commons, which import their own data. These series skip the DFO's pipelines and follow their Commons' schedule. A source's page says which Data Commons last refreshed the data.
 
 ```mermaid
 flowchart TD
-    file["the source's data<br/>as its publisher releases it"]
+    file["the publisher's file"]
     checks["checks<br/>a failed check stops the release"]
-    codes["prepared for the graph<br/>codes mapped, records summed, amounts at full value"]
+    prepared["prepared for the graph<br/>codes mapped, records summed, amounts in full units"]
+    commons["base and UN System Data Commons<br/>imported by Data Commons"]
     knowledgeGraph["the knowledge graph"]
-    search["/data search"]
-    studio["DFO Studio"]
-    api["the DFO API"]
-    mcp["the DFO MCP server"]
-    file --> checks --> codes --> knowledgeGraph
-    knowledgeGraph --> search
-    knowledgeGraph --> studio
-    knowledgeGraph --> api
-    knowledgeGraph --> mcp
+    surfaces["/data, DFO Studio, the API, and the MCP server"]
+    file --> checks --> prepared --> knowledgeGraph
+    commons --> knowledgeGraph
+    knowledgeGraph --> surfaces
 ```
 
-The examples on the rest of this page use the OECD's Creditor Reporting System (CRS), which records each aid activity donors report.
+Both routes feed one [knowledge graph](ontology.md). Search on [/data](/data), DFO Studio, the DFO API, and the DFO MCP server all read that graph, so a question gets the same numbers on each.
 
-## What the DFO changes and preserves
+## What the DFO changes
 
-The Transformation Log on each source's page on [Sources](/data/sources) lists every change the DFO makes to that source, for example the [CRS's](/data/sources/provenance/OECDCreditorReportingSystem?tab=log).
+The examples below use the OECD's Creditor Reporting System (CRS), which records each aid activity donors report. The [CRS Transformation Log](/data/sources/provenance/OECDCreditorReportingSystem?tab=log) lists every step.
 
-Each pipeline keeps only the rows its source's figures should be built from, leaving out series outside the DFO's scope and rows that would count the same money twice. For the CRS, that means excluding donors' core contributions to multilateral organisations (`bi_multi` 2).
+- The DFO drops rows that would count the same money twice. For the CRS, that means donors' core contributions to multilateral organisations (`bi_multi` 2), which the OECD also counts in Members' Total Use of the Multilateral System.
+- The DFO maps codes to shared identifiers. CRS purpose 12220 becomes `CRSPurposeCode12220`, and DAC donor code 4 becomes `country/FRA`, the same node every other dataset about France uses.
+- The DFO sums records that share every coded column: year, donor, recipient, flow, finance type, modality, and purpose. Because the graph holds one number per series, place, and year, France's basic health care grants to Togo in one year and one modality become one figure, however many projects France reported. Each record's agency, channel, and project stay in the source.
+- For the CRS, the DFO derives net disbursements as gross disbursements minus amounts received back, with blanks as zero. A record with a repayment and no disbursement gives a negative figure. Commitments, gross disbursements, and grant equivalents pass through as reported.
+- The DFO scales amounts to full units. The CRS reports in millions of US dollars, so 1.5 in the CRS file becomes 1,500,000 in the graph.
 
-Each source's codes map to shared concepts, so the same country or purpose has one identifier across sources. In the CRS, purpose 12220 becomes `CRSPurposeCode12220`, and OECD Development Assistance Committee (DAC) donor code 4 becomes `country/FRA`. [The development finance ontology](ontology.md) explains how a source code becomes a graph identifier and where to look up codes.
+Currency and prices stay as the source reports them, which for the CRS is current US dollars. The DFO converts a figure to another currency or to constant prices only when requested. [Reading development finance figures](reading-figures.md) explains how.
 
-Some sources, such as the CRS, report individual records, one row per activity with the agency, channel and project behind it. The graph holds one number per series and year, so the DFO sums the records that share every coded column, such as year, donor, recipient and purpose. France's basic health care grants to Togo in a year, in one modality, are one figure in the graph, however many projects France reported. Record-level details, such as the agency, channel and project, stay in the source.
+Series from base or UN System Data Commons skip these steps, and the DFO serves them as their Commons publishes them.
 
-Commitments, gross disbursements and grant equivalents pass through as the CRS reports them. Net disbursements subtract amounts received back from gross disbursements, so a record with a repayment but no disbursement gives a negative figure. Amounts received enter only the net disbursement figure.
+## Check a figure against its source
 
-The graph stores amounts at their full value, scaling up any source that reports in thousands or millions, so amounts from different sources can be compared directly. The CRS reports in millions, so 1.5 in the CRS file is 1,500,000 in the graph.
+1. Open the figure's source on [Sources](/data/sources). Its Overview gives the source data URL the DFO read, and **Visit Source** opens the publisher's page. Its Transformation Log lists every change. A series from base or UN System Data Commons skips the DFO's pipelines, so compare it directly with the publisher's figure.
+1. Download the source file and apply the steps in the Transformation Log, including dropped rows, code mappings, sums, and scaling.
+1. Compare. The figures match within rounding if the file is the release the DFO read. The page's last refresh date tells you which release that was, and a figure the publisher revised since will differ. [Updates and revisions](updates-and-revisions.md) explains how to hold a figure fixed.
 
-Currency and prices stay as the source reports them. For the CRS, that is current US dollars. Any conversion is a separate step the DFO applies only on request, and [Methods](methods.md) explains how.
+### Check a CRS figure
 
-Series from Data Commons' own imports, such as the World Bank's World Development Indicators, don't pass through these steps. Their provenance begins `dc/base/`, and [Methods](methods.md) shows how to read it.
-
-## How to check a figure against its source
-
-Start with the source's page on [Sources](/data/sources). It states when the data now in the graph was last refreshed and who refreshed it (the DFO, or the Data Commons that imported it), the URL of the source data file, and a link to the publisher's own page for the data.
-
-Take a [snapshot link](../build/share.md) from /data. It records the exact version of the rows behind the figure, so you compare against the release the DFO used.
-
-For a CRS figure:
-
-1. Download the CRS file from the source data URL on its page on [Sources](/data/sources).
-1. Drop rows with `bi_multi` 2.
-1. Keep the rows that match the figure's year, donor, recipient and every CRS code in its StatVar, the kind of number the figure is (see [The knowledge graph](knowledge-graph.md#the-statvar)).
-1. Sum the column for the figure's measure: `usd_disbursement` for gross disbursements, `usd_commitment` for commitments, `usd_grant_equiv` for grant equivalents, or `usd_disbursement` minus `usd_received` for net disbursements.
+1. Download the CRS file from the source data URL on the [CRS Sources page](/data/sources/provenance/OECDCreditorReportingSystem).
+1. Drop the rows where `bi_multi` is 2.
+1. Keep the rows that match the figure's year, donor, and recipient, along with every CRS code in the series: flow, finance type, modality, and purpose. On /data, the **About this answer** panel lists the series and its source codes. [The ontology and the knowledge graph](ontology.md) shows how a series name carries its codes.
+1. Sum the figure's measure: `usd_disbursement` for gross disbursements, `usd_commitment` for commitments, `usd_grant_equiv` for grant equivalents, or `usd_disbursement` minus `usd_received` for net disbursements. For net disbursements, treat blanks as zero.
 1. Multiply by a million.
 
-The result matches the DFO figure within rounding. For other sources, follow the same steps with that source's codes and columns.
+## Differences to expect
 
-## How fresh the data is
+A DFO figure can differ from a published one for six common reasons.
 
-Each source publishes on its own calendar. Its update cadence can be viewed on the [Sources](/data/sources) page.
+- The DFO stores full units, while a source table in millions or billions shows the same figure with fewer digits.
+- A CRS total sums records, whereas an OECD headline table such as DAC1 reports totals the OECD compiled. Those two figures can differ.
+- CRS totals leave out `bi_multi` 2 rows.
+- Gross disbursements, net disbursements, commitments, and grant equivalents are different numbers for the same donor and year. [Reading development finance figures](reading-figures.md) explains each.
+- A figure in constant prices depends on its base year.
+- The publisher may have revised the figure since the DFO's release, or since the figure you are comparing with was published.
 
-The DFO checks each source regularly for a new release. It reads the publisher's release marker, such as the version on the OECD's CRS bulk file or the release date of the IMF's World Economic Outlook. A changed marker triggers the pipeline to download the data, rerun its checks and models, and rebuild the files the graph loads. A failed check stops the update, so the graph keeps the previous release.
+## What you can read yourself
 
-The rebuilt files are then loaded into the graph. A [live link](../build/share.md) reruns the question against the graph, so it shows the new release as soon as the graph holds it. A snapshot link reads the version it recorded, so it retains the numbers it had.
-
-## What you can inspect yourself
-
-The ontology is public. Every concept the graph uses, from a purpose code to a type of finance, is an item in the [development finance Wikibase](https://developmentfinance.wikibase.cloud/wiki/Main_Page). Each item gives the concept's definition, its place in the hierarchy and the source code it represents. [The development finance ontology](ontology.md) explains how the items are organised.
-
-The pipelines that produce these numbers are open source. You can read their code, transformation notes, and tests in [DevelopmentFinanceObservatory/pipelines](https://github.com/DevelopmentFinanceObservatory/pipelines). The packages they use are open source too. The OECD's DAC statistics, including the CRS, come through the [ODA reader](../../oda_reader/index.md), and you can run the same `bulk_download_crs` call yourself. The IMF's World Economic Outlook comes through the [IMF reader](../../imf-reader/index.md). [DCP tools](/docs/tools/dcp-tools) writes the files the graph loads.
-
-## Next
-
-- [The knowledge graph](knowledge-graph.md) follows the 2008 French grant to Togo from its CRS row to a graph observation, column by column.
-- [Versions and snapshots](versions.md) explains the snapshot link to cite and the ids that reproduce the exact rows in code.
+The pipelines are open source at [DevelopmentFinanceObservatory/pipelines](https://github.com/DevelopmentFinanceObservatory/pipelines), including their code, transformation notes, and tests. They fetch OECD statistics with [ODA reader](../../oda_reader/index.md) and the World Economic Outlook with [IMF reader](../../imf-reader/index.md), and you can make the same calls yourself. The public [ontology](ontology.md) defines the concepts the graph uses.
