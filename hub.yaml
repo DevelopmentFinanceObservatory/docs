@@ -10,6 +10,28 @@ nav:
   - title: Home
     page: index.md
 
+  - title: Use the DFO
+    children:
+      - title: How the DFO answers a question
+        page: use/how-the-dfo-answers.md
+      - title: Find a figure
+        page: use/find-a-figure.md
+      - title: Analyse in Studio
+        page: use/studio.md
+      - title: When the DFO cannot answer
+        page: use/when-it-cannot-answer.md
+      - title: Connect an assistant
+        page: use/connect-an-assistant.md
+      - title: What a skill is
+        page: use/skills.md
+      - title: Use skills in your own agent
+        page: use/skills-in-your-agent.md
+
+  - title: Reference
+    children:
+      - title: The MCP server
+        page: reference/mcp.md
+
   - mount: dfo-ai
 
   - title: Get started

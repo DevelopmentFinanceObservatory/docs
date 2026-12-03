@@ -1,0 +1,119 @@
+---
+description: Add the DFO to Claude, ChatGPT, Gemini, Le Chat, Claude Code, Codex, or Gemini CLI so your assistant answers from DFO data and names its sources.
+---
+
+# Connect an assistant
+
+The DFO server address is `https://developmentfinance.org/mcp`, with no slash at the end. You need no DFO account or sign-in. The server uses MCP (Model Context Protocol), the standard way assistants call outside tools. Once connected, your assistant can search and fetch DFO data, run calculations, draw charts, and export files. It names the source of each figure.
+
+## Add the DFO
+
+:::tabs
+
+::tab{label="Claude"}
+
+1. In [Claude](https://claude.ai), open **Customize**, then **Connectors**.
+1. Click **+ Add**, then **Add custom connector**.
+1. Enter **DFO** as the name, paste the server address, and click **Continue**.
+1. Claude shows the authentication settings it detected. Click **Continue**.
+1. Under **Authentication**, choose **No sign in**, then click **Add**.
+
+The connector works in Claude on the web, the desktop app, Cowork, and the mobile apps. To turn it on in a conversation, click the **+** button below the message box, then **Connectors**. On a Team or Enterprise plan, an owner adds the connector under **Organization settings**, then **Connectors**, and members connect to it.
+
+::tab{label="ChatGPT"}
+
+1. In [ChatGPT](https://chatgpt.com) on the web, open **Plugins**.
+1. Click the plus button, then **Add custom MCP server**.
+1. Enter **DFO** as the name, and paste the server address under **Connection**.
+1. Set authentication to none.
+1. Tick **I understand and want to continue**, then click **Create as a plugin**.
+
+Start a new conversation, type **@** in the message box, and select DFO. Custom MCP servers are available on ChatGPT Business, Enterprise, and Edu plans, and a workspace admin may need to allow them. [OpenAI's help article](https://help.openai.com/en/articles/12584461-developer-mode-apps-and-full-mcp-connectors-in-chatgpt-beta) has the current conditions.
+
+::tab{label="Gemini"}
+
+<!-- QUESTION for the owner: the Gemini app steps below (Settings, Connected Apps, Custom apps, Add a custom app, Next) come from the previous connect page and could not be checked against Google's help pages, and Google's account conditions for custom apps are left out. Confirm them in the Gemini app, or cut this tab. -->
+
+1. In [Gemini](https://gemini.google.com), open **Settings**, then **Connected Apps**.
+1. Under **Custom apps**, select **Add a custom app**.
+1. Paste the server address and select **Next**.
+
+Once you add the custom app on the web, it also works in the mobile app.
+
+::tab{label="Le Chat"}
+
+<!-- QUESTION for the owner: the Le Chat steps below come from the previous connect page and could not be checked against Mistral's help pages. Confirm them in Le Chat, or cut this tab. -->
+
+1. In [Le Chat](https://chat.mistral.ai), open **Intelligence**, then **Connectors**.
+1. Select **Add Connector**, then the **Custom MCP Connector** tab.
+1. Enter **DFO** as the name and paste the server address as the **Server URL**.
+1. Select **Connect**.
+
+Turn the connector on in the chat's tools before you ask a question.
+
+::tab{label="Claude Code"}
+
+The `dfo` plugin adds the server and installs the [DFO skills](skills.md) in one step. Run these commands in a Claude Code session, then start a new session:
+
+```text
+/plugin marketplace add DevelopmentFinanceObservatory/skills
+/plugin install dfo@dfo
+```
+
+To add the server alone, run this command in a terminal:
+
+```bash
+claude mcp add --transport http dfo https://developmentfinance.org/mcp
+```
+
+Add `--scope user` to make the server available in every project.
+
+::tab{label="Codex"}
+
+The `dfo` plugin adds the server and installs the [DFO skills](skills.md) in one step. Run these commands in a terminal, then start a new Codex session:
+
+```bash
+codex plugin marketplace add DevelopmentFinanceObservatory/skills
+codex plugin add dfo@dfo
+```
+
+To add the server alone, put these lines in `~/.codex/config.toml`:
+
+```toml title="~/.codex/config.toml"
+[mcp_servers.dfo]
+url = "https://developmentfinance.org/mcp"
+```
+
+::tab{label="Gemini CLI"}
+
+Add the server to `~/.gemini/settings.json`, or to `.gemini/settings.json` in one project:
+
+```json title="settings.json"
+{
+  "mcpServers": {
+    "dfo": {
+      "httpUrl": "https://developmentfinance.org/mcp"
+    }
+  }
+}
+```
+
+:::
+
+## Check that it works
+
+Ask your assistant:
+
+> What is health spending per person in Kenya?
+
+The assistant should show that it is calling a DFO tool, then answer with figures that name World Development Indicators as the source.
+
+For your own questions, name the places, years, and measure. For example, ask "Rank the ten largest donors of net ODA in 2023" or "Chart Kenya's external debt stock since 2010".
+
+## If it does not work
+
+- If the assistant answers without using the DFO, turn the connector on for the conversation. In ChatGPT, type **@** and select DFO.
+- If the assistant cannot reach the server, check that the address ends in `/mcp` with no slash after it.
+- If a request takes too long or fails, ask a narrower question with fewer places or a shorter period, or try again a minute later. Each tool call has 45 seconds, and the DFO accepts 300 requests a minute from one network address. Claude, ChatGPT and Gemini call from their providers' addresses, so their users share that allowance and a request can fail during a busy minute.
+
+[When the DFO cannot answer](when-it-cannot-answer.md) explains the DFO's refusals. [The MCP server](../reference/mcp.md) is the developer reference for the endpoint, its tools, the limits, and the error codes.
