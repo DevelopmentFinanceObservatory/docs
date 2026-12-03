@@ -35,10 +35,20 @@ nav:
     children:
       - title: Where the numbers come from
         page: data/where-the-numbers-come-from.md
+      - title: What the DFO holds
+        page: data/coverage.md
+      - title: Updates and revisions
+        page: data/updates-and-revisions.md
+      - title: Known limitations
+        page: data/known-limitations.md
+      - title: Reading development finance figures
+        page: data/reading-figures.md
+      - title: The ontology and the knowledge graph
+        page: data/ontology.md
+      - title: Cite the DFO
+        page: data/cite.md
       - title: The knowledge graph
         page: data/knowledge-graph.md
-      - title: The development finance ontology
-        page: data/ontology.md
       - title: Versions and snapshots
         page: data/versions.md
       - title: The data bundle
