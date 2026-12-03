@@ -71,7 +71,7 @@ on:
 # nothing, so each one gets its own group keyed by ref: it never queues behind a publish,
 # and a new push to the same pull request cancels the run it supersedes.
 concurrency:
-  group: dfo-docs-build-${{ github.event_name == 'pull_request' && github.ref || 'publish' }}
+  group: dfo-docs-build-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
