@@ -177,6 +177,6 @@ The build clones every enabled source over HTTPS without credentials, so none of
 
 Branch from `dev` and open the pull request into `dev`. A push to `dev` rebuilds the corpus the site reads, and a pull request runs the build without publishing. A draft pull request runs no CI, so mark it ready when you want the checks. CI runs ruff, ty, the tests on Python 3.13 and 3.14, the build, and the link check. A page change needs a description in its front matter and working links. Code changes need tests and must pass these checks.
 
-Commit messages follow Conventional Commits, such as `docs(docsync): describe the first run without state`.
+Commit messages follow Conventional Commits, such as `docs(hub): describe the first run without a cache`.
 
 Maintainer internals are in [docs/development.md](docs/development.md).

@@ -19,7 +19,6 @@ dependencies = [
 [project.scripts]
 dfo-docs-build = "dfo_docs.cli:main"
 dfo-docs-publish = "dfo_docs.publish:main"
-dfo-docsync = "dfo_docs.docsync.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.12.3,<0.13"]
@@ -53,9 +52,6 @@ exclude = [
     ".pytest_cache",
     "htmlcov",
 ]
-# docsync fixtures are recorded Google Docs exports, kept byte for byte; ruff
-# would otherwise reformat the Python inside their code blocks.
-extend-exclude = ["tests/docsync/fixtures"]
 
 [tool.ruff.lint]
 # `select` is the template's `project` type list, kept verbatim (do not edit)

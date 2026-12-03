@@ -108,8 +108,7 @@ sources:
       - how-to/work-offline.md
       - tutorials/reproducible-extract.md
 
-  # The DFO's own repositories. Their integration branch is `dev`, which docsync opens its pull
-  # requests against.
+  # The DFO's own repositories. Their integration branch is `dev`.
   - name: dfo-apis
     repo: DevelopmentFinanceObservatory/apis
     ref: dev

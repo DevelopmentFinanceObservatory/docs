@@ -23,13 +23,9 @@ repos:
     rev: v6.0.0
     hooks:
       # Whitespace & endings
-      # docsync fixtures are recorded Google Docs exports: a trailing two-space
-      # hard break and a missing final newline are part of what Google wrote.
       - id: trailing-whitespace
         args: [--markdown-linebreak-ext=md]
-        exclude: ^tests/docsync/fixtures/
       - id: end-of-file-fixer
-        exclude: ^tests/docsync/fixtures/
       - id: mixed-line-ending
         args: [--fix=lf]
 
@@ -123,6 +119,5 @@ repos:
         # normaliser's test input. mdformat rewrites indented_untitled.md,
         # admonition_in_fence.md, indented_titled.md, and
         # transclusion/repo/docs/page.md on contact, silently overwriting the
-        # fixtures. Excluded rather than fixed. tests/docsync/fixtures/** holds
-        # recorded Google Docs exports and the source pages they came from.
-        exclude: ^tests/(docsync/)?fixtures/
+        # fixtures. Excluded rather than fixed.
+        exclude: ^tests/fixtures/
