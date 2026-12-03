@@ -4,21 +4,21 @@ pages:
   - path: ""
     used_by: header Docs link, docs home
   - path: use/connect-an-assistant
-    used_by: Docs menu (AI assistants section), build tools; llms.txt task router; docs home
+    used_by: Docs menu (Connect an assistant), build tools; llms.txt task router; docs home
   - path: use/find-a-figure
-    used_by: Docs menu (Get started section); docs home
+    used_by: Docs menu (Use the DFO); docs home
   - path: use/studio
-    used_by: Docs menu (Build with the DFO section); docs home
+    used_by: llms.txt task router; docs home
   - path: data/where-the-numbers-come-from
-    used_by: Docs menu (Data section); docs home
+    used_by: Docs menu (Data); docs home
   - path: use/skills
-    used_by: Docs menu (Skills section)
+    used_by: Docs menu (Skills)
   - path: tools/oda-reader
-    used_by: Docs menu (Python packages section), build tools
+    used_by: Docs menu (Python packages), build tools
   - path: data/cite
-    used_by: Docs menu (About section); docs home
+    used_by: Docs menu (Cite the DFO); docs home
   - path: build/quickstart
-    used_by: build tools; docs home
+    used_by: Docs menu (Build with the DFO), build tools; docs home
   - path: build/embed
     used_by: build tools; docs home
   - path: build/keys-and-limits
