@@ -4,23 +4,23 @@ pages:
   - path: ""
     used_by: header Docs link, docs home
   - path: use/connect-an-assistant
-    used_by: Docs menu (AI assistants section), build tools; llms.txt task router
+    used_by: Docs menu (AI assistants section), build tools; llms.txt task router; docs home
   - path: use/find-a-figure
-    used_by: Docs menu (Get started section)
+    used_by: Docs menu (Get started section); docs home
   - path: use/studio
-    used_by: Docs menu (Build with the DFO section)
+    used_by: Docs menu (Build with the DFO section); docs home
   - path: data/where-the-numbers-come-from
-    used_by: Docs menu (Data section)
+    used_by: Docs menu (Data section); docs home
   - path: use/skills
     used_by: Docs menu (Skills section)
   - path: tools/oda-reader
     used_by: Docs menu (Python packages section), build tools
   - path: data/cite
-    used_by: Docs menu (About section)
+    used_by: Docs menu (About section); docs home
   - path: build/quickstart
-    used_by: build tools
+    used_by: build tools; docs home
   - path: build/embed
-    used_by: build tools
+    used_by: build tools; docs home
   - path: build/keys-and-limits
     used_by: API keys panel, API key problem responses
   - path: api/conventions
@@ -28,4 +28,16 @@ pages:
   - path: build/use-data-in-code
     used_by: llms.txt task router
   - path: use/skills-in-your-agent
-    used_by: llms.txt task router
+    used_by: llms.txt task router; docs home
+  - path: data/known-limitations
+    used_by: docs home
+  - path: use/how-the-dfo-answers
+    used_by: docs home
+  - path: use/when-it-cannot-answer
+    used_by: docs home
+  - path: build/http-api
+    used_by: docs home
+  - path: build/build-an-agent
+    used_by: docs home
+  - path: reference/mcp
+    used_by: docs home
