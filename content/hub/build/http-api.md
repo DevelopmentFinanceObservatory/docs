@@ -119,7 +119,7 @@ Keep `spec_id` and `content_version`. A `GET` request to this path returns the s
 curl -fsS "$DFO_API/api/v1/datasets/spec_3c6c8e8b57cceb3350ba19c3b59df1f1/cv_b8706e8a1459d68a2b78114986e03b83"
 ```
 
-`retention.held_until` gives the expiry timestamp for an unpinned version. Pinned versions are kept indefinitely. [Versions and snapshots](../data/versions.md) explains the retention rules.
+`retention.held_until` gives the expiry timestamp for an unpinned version. Pinned versions are kept indefinitely. [Updates and revisions](../data/updates-and-revisions.md) explains the retention rules.
 
 ## Errors
 

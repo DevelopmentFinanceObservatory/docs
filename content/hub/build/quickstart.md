@@ -171,4 +171,4 @@ if (!newest.ref.equals(old.ref)) {
 - Get a free API key in [Keys and limits](keys-and-limits.md). A script without a key gets 20 API calls a minute for its network address, and a key gives your account 600.
 - Read the [Python](https://github.com/DevelopmentFinanceObservatory/sdk/blob/main/python/README.md) and [TypeScript](https://github.com/DevelopmentFinanceObservatory/sdk/blob/main/typescript/README.md) SDK guides for multiple readings, narrowing a fetch, computing a figure on the DFO, cards and shares, and pipelines.
 - [Call the HTTP API directly](http-api.md) from any other language.
-- Read [Versions and snapshots](../data/versions.md) for how long the DFO keeps a version and what a pinned version is.
+- Read [Updates and revisions](../data/updates-and-revisions.md) for how long the DFO keeps a version and what a pinned version is.
