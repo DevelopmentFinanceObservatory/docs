@@ -18,7 +18,7 @@ A page's path in the corpus is its URL path under `/docs`, with `.md` added. The
 
 A page with pages below it is the `index.md` of its folder. Every other page is a file named after its last URL segment. A corpus never holds both `x.md` and `x/index.md`.
 
-URL paths are fixed. Each path in the site's URL list keeps its page, and a page that moves leaves a redirect behind (see [Redirects](#redirects)).
+URL paths are fixed. Each path in `baseline-urls.yaml`, the URLs the site must keep answering, keeps its page or file, and a page that moves leaves a redirect behind (see [Redirects](#redirects)).
 
 A folder whose name is in parentheses, such as `tools/(oda)`, is a nav group with no URL. It holds a `meta.json` and nothing else (see [Folders](#folders)).
 

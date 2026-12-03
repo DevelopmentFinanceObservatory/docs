@@ -24,6 +24,7 @@ from dfo_docs.publish import (
     read_corpus,
     versions_to_prune,
 )
+from dfo_docs.site_checks import Baseline
 
 _PAGE = '---\nid: "x"\ntitle: "X"\n---\n\nText.\n'
 V1 = "20261201T060000Z-1111111"
@@ -31,6 +32,7 @@ V2 = "20261202T060000Z-2222222"
 V3 = "20261203T060000Z-3333333"
 V4 = "20261204T060000Z-4444444"
 V0 = "20261130T060000Z-0000000"
+_NO_BASELINE = Baseline(pages=(), files=())
 
 
 class FakeBucket:
@@ -72,6 +74,7 @@ def _corpus(
     version: str,
     *,
     drop_guide: bool = False,
+    drop_zip: bool = False,
     redirects: tuple[tuple[str, str], ...] = (),
     extra: dict[str, str] | None = None,
 ) -> Path:
@@ -95,13 +98,23 @@ def _corpus(
     for name, text in files.items():
         (root / name).parent.mkdir(parents=True, exist_ok=True)
         (root / name).write_text(text)
-    (root / "skills/alpha.zip").write_bytes(b"PK zip bytes")
+    if not drop_zip:
+        (root / "skills/alpha.zip").write_bytes(b"PK zip bytes")
     return root
 
 
-def _publish(tmp_path: Path, bucket: FakeBucket, version: str, **kwargs) -> dict:
+def _publish(
+    tmp_path: Path,
+    bucket: FakeBucket,
+    version: str,
+    *,
+    baseline: Baseline = _NO_BASELINE,
+    **kwargs,
+) -> dict:
     root = _corpus(tmp_path / version, version, **kwargs)
-    return publish_site_corpus(read_corpus(root), bucket, required_pages=[""]).pointer
+    return publish_site_corpus(
+        read_corpus(root), bucket, required_pages=[""], baseline=baseline
+    ).pointer
 
 
 def test_writes_the_files_then_the_archive_then_the_pointer(tmp_path):
@@ -168,10 +181,12 @@ def test_refuses_a_version_older_than_the_live_one_unless_rolling_back(tmp_path)
     corpus = read_corpus(_corpus(tmp_path / V1, V1))
 
     with pytest.raises(PublishError, match="older"):
-        publish_site_corpus(corpus, bucket, required_pages=[])
+        publish_site_corpus(corpus, bucket, required_pages=[], baseline=_NO_BASELINE)
     assert bucket.versions() == {V2}
 
-    published = publish_site_corpus(corpus, bucket, required_pages=[], rollback=True)
+    published = publish_site_corpus(
+        corpus, bucket, required_pages=[], baseline=_NO_BASELINE, rollback=True
+    )
     assert (published.pointer["version"], published.pointer["previous"]) == (V1, V2)
 
 
@@ -182,7 +197,11 @@ def test_rolls_back_to_a_kept_version_by_moving_the_pointer(tmp_path):
     bucket.writes.clear()
 
     published = publish_site_corpus(
-        read_corpus(tmp_path / V1), bucket, required_pages=[], rollback=True
+        read_corpus(tmp_path / V1),
+        bucket,
+        required_pages=[],
+        baseline=_NO_BASELINE,
+        rollback=True,
     )
 
     assert bucket.writes == [POINTER]
@@ -197,7 +216,10 @@ def test_a_failed_prune_warns_after_the_pointer_moves(tmp_path):
 
     bucket.fail_delete = "alpha.zip"
     published = publish_site_corpus(
-        read_corpus(_corpus(tmp_path / V4, V4)), bucket, required_pages=[]
+        read_corpus(_corpus(tmp_path / V4, V4)),
+        bucket,
+        required_pages=[],
+        baseline=_NO_BASELINE,
     )
     assert json.loads(bucket.objects[POINTER])["version"] == V4
     assert published.pruned == ()
@@ -208,7 +230,9 @@ def test_a_failed_prune_warns_after_the_pointer_moves(tmp_path):
     bucket.fail_delete = None
     bucket.fail_list = "versions/"
     corpus = read_corpus(_corpus(tmp_path / "v5", "20261205T060000Z-5555555"))
-    published = publish_site_corpus(corpus, bucket, required_pages=[])
+    published = publish_site_corpus(
+        corpus, bucket, required_pages=[], baseline=_NO_BASELINE
+    )
     assert published.pointer["version"] == "20261205T060000Z-5555555"
     assert len(published.warnings) == 1
 
@@ -255,16 +279,60 @@ def test_versions_to_prune(versions, live, previous, keep, pruned):
     )
 
 
-def test_refuses_a_live_page_that_disappears_without_a_redirect(tmp_path):
+@pytest.mark.parametrize(
+    ("drop", "dropped"),
+    [({"drop_guide": True}, "guide/one"), ({"drop_zip": True}, "skills/alpha.zip")],
+)
+def test_refuses_a_live_page_or_file_that_disappears_without_a_redirect(
+    tmp_path, drop, dropped
+):
     bucket = FakeBucket()
     _publish(tmp_path, bucket, V1)
     before = dict(bucket.objects)
 
     with pytest.raises(CorpusRefusedError) as refused:
-        _publish(tmp_path, bucket, V2, drop_guide=True)
+        _publish(tmp_path, bucket, V2, **drop)
 
-    assert [finding.path for finding in refused.value.findings] == ["guide/one"]
+    assert [finding.path for finding in refused.value.findings] == [dropped]
     assert bucket.objects == before
+
+
+_BASELINE = Baseline(pages=("", "guide/one"), files=("skills/alpha.zip",))
+
+
+@pytest.mark.parametrize("promote", [False, True])
+@pytest.mark.parametrize(
+    ("corpus", "dropped"),
+    [
+        ({"drop_guide": True}, ["guide/one"]),
+        ({"drop_guide": True, "redirects": (("guide/one", "guide"),)}, []),
+        ({"drop_zip": True}, ["skills/alpha.zip"]),
+    ],
+)
+def test_the_first_publish_to_an_empty_bucket_keeps_every_baseline_url(
+    tmp_path, promote, corpus, dropped
+):
+    target, staging = FakeBucket(), FakeBucket()
+    root = _corpus(tmp_path / V1, V1, **corpus)
+    if promote:
+        publish_site_corpus(
+            read_corpus(root), staging, required_pages=[], baseline=_NO_BASELINE
+        )
+
+    def run():
+        if promote:
+            return promote_site_corpus(staging, target, baseline=_BASELINE)
+        return publish_site_corpus(
+            read_corpus(root), target, required_pages=[], baseline=_BASELINE
+        )
+
+    if not dropped:
+        assert run().pointer["version"] == V1
+        return
+    with pytest.raises(CorpusRefusedError) as refused:
+        run()
+    assert [finding.path for finding in refused.value.findings] == dropped
+    assert target.objects == {}
 
 
 def test_publishes_a_dropped_page_that_has_a_redirect(tmp_path):
@@ -290,10 +358,12 @@ def test_refuses_when_the_live_archive_is_corrupt_unless_told_to_skip(tmp_path):
     corpus = read_corpus(_corpus(tmp_path / V2, V2))
 
     with pytest.raises(PublishError):
-        publish_site_corpus(corpus, bucket, required_pages=[])
+        publish_site_corpus(corpus, bucket, required_pages=[], baseline=_NO_BASELINE)
     assert json.loads(bucket.objects[POINTER])["version"] == V1
 
-    published = publish_site_corpus(corpus, bucket, required_pages=[], check_live=False)
+    published = publish_site_corpus(
+        corpus, bucket, required_pages=[], baseline=_NO_BASELINE, check_live=False
+    )
     assert published.pointer["previous"] == V1
 
 
@@ -303,7 +373,7 @@ def test_republishing_the_live_version_writes_nothing(tmp_path):
     before, bucket.writes = dict(bucket.objects), []
 
     published = publish_site_corpus(
-        read_corpus(tmp_path / V1), bucket, required_pages=[]
+        read_corpus(tmp_path / V1), bucket, required_pages=[], baseline=_NO_BASELINE
     )
 
     assert published.unchanged
@@ -322,7 +392,11 @@ def test_refuses_another_build_under_a_published_version_id(tmp_path, live):
 
     with pytest.raises(PublishError, match="another archive"):
         publish_site_corpus(
-            read_corpus(other), bucket, required_pages=[], rollback=True
+            read_corpus(other),
+            bucket,
+            required_pages=[],
+            baseline=_NO_BASELINE,
+            rollback=True,
         )
     assert bucket.objects == before
 
@@ -346,6 +420,7 @@ def test_refuses_a_file_the_contract_does_not_serve(tmp_path):
 
 
 def test_cli_publishes_to_a_local_directory(tmp_path):
+    (tmp_path / "baseline-urls.yaml").write_text("pages: []\nfiles: []\n")
     (tmp_path / "required-pages.yaml").write_text("pages:\n  - path: guide/one\n")
     site = _corpus(tmp_path / "site", V1)
     bucket_dir = tmp_path / "bucket"
@@ -382,7 +457,7 @@ def test_promote_copies_the_staging_version_unchanged(tmp_path):
     staging = _staging(tmp_path, V1, V2)
     production = FakeBucket()
 
-    published = promote_site_corpus(staging, production)
+    published = promote_site_corpus(staging, production, baseline=_NO_BASELINE)
 
     pointer = json.loads(staging.objects[POINTER])
     assert production.writes == [
@@ -399,7 +474,7 @@ def test_promote_copies_the_staging_version_unchanged(tmp_path):
     assert published.pointer["previous"] is None
 
     production.writes.clear()
-    rerun = promote_site_corpus(staging, production)
+    rerun = promote_site_corpus(staging, production, baseline=_NO_BASELINE)
     assert rerun.unchanged
     assert production.writes == []
 
@@ -409,11 +484,16 @@ def test_promote_after_a_failed_pointer_write_writes_only_the_pointer(tmp_path):
     production = FakeBucket()
     production.fail_on = POINTER
     with pytest.raises(PublishError):
-        promote_site_corpus(staging, production)
+        promote_site_corpus(staging, production, baseline=_NO_BASELINE)
 
     production.fail_on = None
     production.writes.clear()
-    assert promote_site_corpus(staging, production).pointer["version"] == V1
+    assert (
+        promote_site_corpus(staging, production, baseline=_NO_BASELINE).pointer[
+            "version"
+        ]
+        == V1
+    )
     assert production.writes == [POINTER]
 
 
@@ -428,32 +508,34 @@ def test_promote_refuses_another_build_under_the_same_version_id(tmp_path):
     )
     before = dict(production.objects)
     with pytest.raises(PublishError, match="another archive"):
-        promote_site_corpus(staging, production)
+        promote_site_corpus(staging, production, baseline=_NO_BASELINE)
     assert production.objects == before
 
 
 def test_promote_refuses_an_empty_or_incomplete_staging_bucket(tmp_path):
     with pytest.raises(PublishError, match="no current"):
-        promote_site_corpus(FakeBucket(), FakeBucket())
+        promote_site_corpus(FakeBucket(), FakeBucket(), baseline=_NO_BASELINE)
 
     staging = _staging(tmp_path, V1)
     del staging.objects[f"versions/{V1}/corpus.tar.gz"]
     production = FakeBucket()
     with pytest.raises(PublishError, match="incomplete"):
-        promote_site_corpus(staging, production)
+        promote_site_corpus(staging, production, baseline=_NO_BASELINE)
     assert production.objects == {}
 
 
 def test_promote_refuses_an_older_version_and_a_dropped_live_page(tmp_path):
     production = _staging(tmp_path / "prod", V1, V2)
     with pytest.raises(PublishError, match="older"):
-        promote_site_corpus(_staging(tmp_path / "a", V1), production)
+        promote_site_corpus(
+            _staging(tmp_path / "a", V1), production, baseline=_NO_BASELINE
+        )
     # V1 is kept in production with the same archive, so the rollback moves only
     # the pointer.
     production.writes.clear()
     live = json.loads(production.objects[POINTER])
     rolled_back = promote_site_corpus(
-        _staging(tmp_path / "b", V1), production, rollback=True
+        _staging(tmp_path / "b", V1), production, baseline=_NO_BASELINE, rollback=True
     )
     assert (
         rolled_back.pointer["previous"],
@@ -467,7 +549,7 @@ def test_promote_refuses_an_older_version_and_a_dropped_live_page(tmp_path):
     staging = FakeBucket()
     _publish(tmp_path / "c", staging, V3, drop_guide=True)
     with pytest.raises(CorpusRefusedError):
-        promote_site_corpus(staging, production)
+        promote_site_corpus(staging, production, baseline=_NO_BASELINE)
     assert json.loads(production.objects[POINTER])["version"] == V1
 
 
@@ -477,13 +559,22 @@ def test_cli_promotes_between_local_directories(tmp_path):
         main(["promote", "--from", str(staging_dir), "--bucket", str(production_dir)])
         == 1
     )
+    (tmp_path / "baseline-urls.yaml").write_text("pages: []\nfiles: []\n")
     (tmp_path / "required-pages.yaml").write_text("pages: []\n")
     site = _corpus(tmp_path / "site", V1)
     argv = ["--site-out", str(site), "--repo-root", str(tmp_path)]
     assert main([*argv, "--bucket", str(staging_dir)]) == 0
 
     code = main(
-        ["promote", "--from", f"file://{staging_dir}", "--bucket", str(production_dir)]
+        [
+            "promote",
+            "--from",
+            f"file://{staging_dir}",
+            "--bucket",
+            str(production_dir),
+            "--repo-root",
+            str(tmp_path),
+        ]
     )
 
     assert code == 0

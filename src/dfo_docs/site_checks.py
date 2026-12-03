@@ -3,16 +3,18 @@
 `check_site_files` reads the files `site_corpus.build_site_corpus` wrote to its staging
 directory and returns one error `Finding` for each rule the corpus breaks: raw HTML
 outside code, a page no `meta.json` lists, a page the site links to from outside the
-docs that is missing, and a redirect whose target is not a page or whose source still is
-one. The lists the last two read, `required-pages.yaml` and `redirects.yaml`, sit at the
-repository root; `load_required_pages` and `load_redirects` read them.
+docs that is missing, a redirect whose target is not a page or whose source is a page,
+and a baseline URL that the corpus neither serves nor redirects. The lists these read, `required-pages.yaml`, `redirects.yaml` and
+`baseline-urls.yaml`, sit at the repository root; `load_required_pages`,
+`load_redirects` and `load_baseline` read them. `check_baseline` is the last check on
+its own, which the publisher runs again on a version it promotes.
 """
 
 from __future__ import annotations
 
 import json
 import posixpath
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -27,13 +29,15 @@ from dfo_docs.yaml_errors import describe_yaml_error
 META_FILE = "meta.json"
 REQUIRED_PAGES_FILE = "required-pages.yaml"
 REDIRECTS_FILE = "redirects.yaml"
+BASELINE_FILE = "baseline-urls.yaml"
 
 _MARKDOWN = MarkdownIt("commonmark")
 _HTML_TOKENS = {"html_block", "html_inline"}
 
 
 class SiteChecksError(RuntimeError):
-    """`required-pages.yaml` or `redirects.yaml` is missing or malformed."""
+    """`required-pages.yaml`, `redirects.yaml` or `baseline-urls.yaml` is missing or
+    malformed."""
 
 
 @dataclass(frozen=True)
@@ -44,6 +48,15 @@ class Redirect:
     target: str
 
 
+@dataclass(frozen=True)
+class Baseline:
+    """The URLs the site must keep answering, from
+    `baseline-urls.yaml`: page paths and served file names, relative to `/docs`."""
+
+    pages: tuple[str, ...]
+    files: tuple[str, ...]
+
+
 def load_required_pages(path: Path) -> tuple[str, ...]:
     """The page paths in `required-pages.yaml`, from its `pages` list of `path` rows.
 
@@ -51,14 +64,21 @@ def load_required_pages(path: Path) -> tuple[str, ...]:
         SiteChecksError: the file is missing, is not YAML, or has a row without a
             string `path`.
     """
-    rows = _rows(path, key="pages")
-    paths: list[str] = []
-    for row in rows:
-        value = row.get("path")
-        if not isinstance(value, str):
-            raise SiteChecksError(f"{path}: every row needs a string path: {row!r}")
-        paths.append(_page_path(value))
-    return tuple(paths)
+    return _paths(path, _read(path), key="pages")
+
+
+def load_baseline(path: Path) -> Baseline:
+    """The pages and files in `baseline-urls.yaml`, from its `pages` and `files` lists
+    of `path` rows.
+
+    Raises:
+        SiteChecksError: the file is missing, is not YAML, or has a row without a
+            string `path`.
+    """
+    data = _read(path)
+    return Baseline(
+        pages=_paths(path, data, key="pages"), files=_paths(path, data, key="files")
+    )
 
 
 def load_redirects(path: Path) -> tuple[Redirect, ...]:
@@ -70,7 +90,7 @@ def load_redirects(path: Path) -> tuple[Redirect, ...]:
             string `from` and `to`.
     """
     redirects: list[Redirect] = []
-    for row in _rows(path, key="redirects"):
+    for row in _rows(path, _read(path), key="redirects"):
         source, target = row.get("from"), row.get("to")
         if not isinstance(source, str) or not isinstance(target, str):
             raise SiteChecksError(f"{path}: every row needs a string from and to")
@@ -79,7 +99,11 @@ def load_redirects(path: Path) -> tuple[Redirect, ...]:
 
 
 def check_site_files(
-    out_dir: Path, *, required_pages: Sequence[str], redirects: Sequence[Redirect]
+    out_dir: Path,
+    *,
+    required_pages: Sequence[str],
+    redirects: Sequence[Redirect],
+    baseline: Baseline,
 ) -> list[Finding]:
     """Errors for the corpus in `out_dir` that breaks a rule the site relies on."""
     pages = _page_paths(out_dir)
@@ -114,16 +138,72 @@ def check_site_files(
                     path=redirect.source,
                 )
             )
+    files = {
+        file.relative_to(out_dir).as_posix()
+        for file in out_dir.rglob("*")
+        if file.is_file() and file.suffix == ".zip"
+    }
+    findings.extend(
+        check_baseline(baseline, pages=pages, files=files, redirects=redirects)
+    )
     return findings
 
 
-def _rows(path: Path, *, key: str) -> list[dict[str, Any]]:
+def check_baseline(
+    baseline: Baseline,
+    *,
+    pages: Iterable[str],
+    files: Iterable[str],
+    redirects: Iterable[Redirect],
+) -> list[Finding]:
+    """An error for each baseline page that is neither among `pages` nor the source of
+    one of `redirects`, and for each baseline file not among the served `files`."""
+    kept = set(pages) | {redirect.source for redirect in redirects}
+    served = set(files)
+    findings = [
+        Finding(
+            Severity.ERROR,
+            f"production served /docs/{path}, and the corpus neither serves nor "
+            f"redirects it; it is listed in {BASELINE_FILE}",
+            path=path,
+        )
+        for path in baseline.pages
+        if path not in kept
+    ]
+    findings.extend(
+        Finding(
+            Severity.ERROR,
+            f"production served /docs/{name}, and the corpus does not serve it; it "
+            f"is listed in {BASELINE_FILE}",
+            path=name,
+        )
+        for name in baseline.files
+        if name not in served
+    )
+    return findings
+
+
+def _read(path: Path) -> object:
     try:
-        data = yaml.safe_load(path.read_text())
+        return yaml.safe_load(path.read_text())
     except FileNotFoundError as exc:
         raise SiteChecksError(f"{path}: file not found") from exc
     except yaml.YAMLError as exc:
         raise SiteChecksError(f"{path}: {describe_yaml_error(exc)}") from exc
+
+
+def _paths(path: Path, data: object, *, key: str) -> tuple[str, ...]:
+    """The `path` of each row in the `key` list of `data`, read from `path`."""
+    paths: list[str] = []
+    for row in _rows(path, data, key=key):
+        value = row.get("path")
+        if not isinstance(value, str):
+            raise SiteChecksError(f"{path}: every row needs a string path: {row!r}")
+        paths.append(_page_path(value))
+    return tuple(paths)
+
+
+def _rows(path: Path, data: object, *, key: str) -> list[dict[str, Any]]:
     rows = data.get(key) if isinstance(data, dict) else None
     if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
         raise SiteChecksError(f"{path}: expected a {key!r} list of mappings")

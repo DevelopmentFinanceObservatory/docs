@@ -2,9 +2,9 @@
 defines under "Published versions".
 
 `publish_site_corpus` reads a `--site-out` directory, refuses it when a corpus check
-fails, when a page the live version serves is gone without a redirect, or when the
-version is older than the live one, and then writes the version in an order that keeps
-a half-published version invisible: every file under `versions/<version>/files/`, then
+fails, when a page or file that `baseline-urls.yaml` lists or the live version serves
+is gone without a redirect, or when the version is older than the live one, and then
+writes the version in an order that keeps a half-published version invisible: every file under `versions/<version>/files/`, then
 `versions/<version>/corpus.tar.gz`, then `current.json` at the bucket root. A failure
 before the pointer write leaves the site on the old version. After the pointer moves,
 complete versions beyond the retention count are deleted, always keeping the live
@@ -20,7 +20,8 @@ build, and the run refuses it.
 
 `promote_site_corpus` copies the version one bucket's `current.json` names (staging)
 into another bucket (production), byte for byte and under the same version id, with the
-same refusals and the same write order.
+same refusals and the same write order. The baseline check runs on every publish and
+promote, including the first one to a bucket with no `current.json`.
 
 A bucket is a `gs://<name>` location, reached through the Cloud Storage JSON API with
 Application Default Credentials, or a local directory (a path or `file://` URL) that
@@ -55,10 +56,14 @@ from google.auth.transport.requests import AuthorizedSession
 
 from dfo_docs.guards import Finding, Severity, guard_failed
 from dfo_docs.site_checks import (
+    BASELINE_FILE,
     REQUIRED_PAGES_FILE,
+    Baseline,
     Redirect,
     SiteChecksError,
+    check_baseline,
     check_site_files,
+    load_baseline,
     load_required_pages,
     page_path,
 )
@@ -390,25 +395,43 @@ def archive_page_paths(archive: bytes) -> set[str]:
         }
 
 
-def check_corpus(corpus: Corpus, *, required_pages: Sequence[str]) -> list[Finding]:
+def check_corpus(
+    corpus: Corpus, *, required_pages: Sequence[str], baseline: Baseline
+) -> list[Finding]:
     """The corpus checks the build runs, run again on the directory being published."""
     return check_site_files(
-        corpus.root, required_pages=required_pages, redirects=corpus.redirects
+        corpus.root,
+        required_pages=required_pages,
+        redirects=corpus.redirects,
+        baseline=baseline,
     )
 
 
-def check_live_paths(corpus: Corpus, *, live_paths: Iterable[str]) -> list[Finding]:
+def check_live_paths(
+    corpus: Corpus, *, live_paths: Iterable[str], live_files: Iterable[str]
+) -> list[Finding]:
     """An error for each page the live version serves that the new corpus neither
-    holds nor redirects."""
+    holds nor redirects, and for each file it serves that the new corpus lacks."""
     pages = {page_path(name) for name in corpus.archived if name.endswith(".md")}
-    return _dropped_live_pages(pages, corpus.redirects, live_paths)
+    return _dropped_live_urls(
+        pages=pages,
+        files=set(corpus.served),
+        redirects=corpus.redirects,
+        live_paths=live_paths,
+        live_files=live_files,
+    )
 
 
-def _dropped_live_pages(
-    pages: set[str], redirects: Iterable[Redirect], live_paths: Iterable[str]
+def _dropped_live_urls(
+    *,
+    pages: set[str],
+    files: set[str],
+    redirects: Iterable[Redirect],
+    live_paths: Iterable[str],
+    live_files: Iterable[str],
 ) -> list[Finding]:
     redirected = {redirect.source for redirect in redirects}
-    return [
+    findings = [
         Finding(
             Severity.ERROR,
             f"/docs/{path} is live and the new corpus drops it; add a redirect for it "
@@ -417,6 +440,15 @@ def _dropped_live_pages(
         )
         for path in sorted(set(live_paths) - pages - redirected)
     ]
+    findings.extend(
+        Finding(
+            Severity.ERROR,
+            f"/docs/{name} is live and the new corpus does not serve it",
+            path=name,
+        )
+        for name in sorted(set(live_files) - files)
+    )
+    return findings
 
 
 def read_pointer(bucket: Bucket) -> dict[str, object] | None:
@@ -460,6 +492,19 @@ def live_page_paths(bucket: Bucket, pointer: dict[str, object]) -> set[str]:
         raise PublishError(f"{archive_name} is not a gzip tar: {exc}") from exc
 
 
+def live_file_names(bucket: Bucket, pointer: dict[str, object]) -> set[str]:
+    """The served files of the version `pointer` names, as names under `/docs`, listed
+    from its `files` prefix.
+
+    Raises:
+        PublishError: the pointer names no `files` prefix.
+    """
+    prefix = pointer.get("files")
+    if not isinstance(prefix, str):
+        raise PublishError(f"{POINTER} names no files prefix: {pointer!r}")
+    return {name.removeprefix(prefix) for name in bucket.names(prefix)}
+
+
 def versions_to_prune(
     versions: Iterable[str], *, live: str, previous: str | None, keep: int
 ) -> list[str]:
@@ -481,6 +526,7 @@ def publish_site_corpus(
     bucket: Bucket,
     *,
     required_pages: Sequence[str],
+    baseline: Baseline,
     keep: int = DEFAULT_KEEP,
     check_live: bool = True,
     rollback: bool = False,
@@ -498,6 +544,7 @@ def publish_site_corpus(
         corpus: The site corpus to publish, from `read_corpus`.
         bucket: Where to publish.
         required_pages: The page paths in `required-pages.yaml`.
+        baseline: The URLs in `baseline-urls.yaml`, checked on every publish.
         keep: How many versions to keep besides the live one. The version the live
             one replaced is always among them.
         check_live: Compare against the version `current.json` names. Turn it off
@@ -520,11 +567,15 @@ def publish_site_corpus(
         assert pointer is not None  # LIVE means the pointer names this version
         return Published(pointer, (), (), unchanged=True)
 
-    findings = check_corpus(corpus, required_pages=required_pages)
+    findings = check_corpus(corpus, required_pages=required_pages, baseline=baseline)
     _refuse_older(corpus.version, pointer, rollback=rollback)
     if check_live and pointer is not None:
         findings.extend(
-            check_live_paths(corpus, live_paths=live_page_paths(bucket, pointer))
+            check_live_paths(
+                corpus,
+                live_paths=live_page_paths(bucket, pointer),
+                live_files=live_file_names(bucket, pointer),
+            )
         )
     if guard_failed(findings):
         raise CorpusRefusedError(findings)
@@ -553,6 +604,7 @@ def promote_site_corpus(
     source: Bucket,
     target: Bucket,
     *,
+    baseline: Baseline,
     keep: int = DEFAULT_KEEP,
     check_live: bool = True,
     rollback: bool = False,
@@ -568,6 +620,7 @@ def promote_site_corpus(
     Args:
         source: The bucket whose live version is promoted (staging).
         target: The bucket it is promoted to (production).
+        baseline: The URLs in `baseline-urls.yaml`, checked on every promote.
         keep: As for `publish_site_corpus`, applied to `target`.
         check_live: As for `publish_site_corpus`, against `target`'s live version.
         rollback: Promote a version older than `target`'s live one.
@@ -576,8 +629,9 @@ def promote_site_corpus(
     Raises:
         PublishError: `source` has no pointer, its version is incomplete or does not
             match the pointer, `target` holds the version with a different archive, it
-            is older than `target`'s live one without `rollback`, or a live page would
-            be dropped without a redirect. Nothing is written to `target`.
+            is older than `target`'s live one without `rollback`, or a baseline or
+            live page or file would be dropped without a redirect. Nothing is written
+            to `target`.
     """
     if keep < 1:
         raise PublishError(f"keep must be at least 1, got {keep}")
@@ -613,6 +667,8 @@ def promote_site_corpus(
             f"source {prefix}{ARCHIVE_NAME} does not match the SHA-256 in its {POINTER}"
         )
     pages, redirects = _archive_contents(archive, version=version)
+    files_prefix = f"{prefix}{FILES_DIR}"
+    files = {name.removeprefix(files_prefix) for name in source.names(files_prefix)}
 
     pointer = _live_pointer(target, check_live=check_live)
     state = _target_state(target, version, archive=archive, pointer=pointer)
@@ -620,14 +676,19 @@ def promote_site_corpus(
         assert pointer is not None  # LIVE means the pointer names this version
         return Published(pointer, (), (), unchanged=True)
     _refuse_older(version, pointer, rollback=rollback)
+    findings = check_baseline(baseline, pages=pages, files=files, redirects=redirects)
     if check_live and pointer is not None:
-        findings = _dropped_live_pages(
-            pages, redirects, live_page_paths(target, pointer)
+        findings.extend(
+            _dropped_live_urls(
+                pages=pages,
+                files=files,
+                redirects=redirects,
+                live_paths=live_page_paths(target, pointer),
+                live_files=live_file_names(target, pointer),
+            )
         )
-        if guard_failed(findings):
-            raise CorpusRefusedError(findings)
-
-    files_prefix = f"{prefix}{FILES_DIR}"
+    if guard_failed(findings):
+        raise CorpusRefusedError(findings)
 
     def read_served(name: str) -> bytes:
         data = source.read(f"{files_prefix}{name}")
@@ -640,9 +701,7 @@ def promote_site_corpus(
         uploaded = _upload_version(
             target,
             version,
-            served=[
-                name.removeprefix(files_prefix) for name in source.names(files_prefix)
-            ],
+            served=sorted(files),
             read_served=read_served,
             archive=archive,
         )
@@ -880,6 +939,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             published = promote_site_corpus(
                 open_bucket(args.source),
                 open_bucket(args.bucket),
+                baseline=load_baseline((args.repo_root or Path.cwd()) / BASELINE_FILE),
                 keep=args.keep,
                 check_live=not args.no_live_check,
                 rollback=args.rollback,
@@ -924,10 +984,12 @@ def _publish_from_args(args: argparse.Namespace) -> Published:
             f"--version {args.version} differs from {CORPUS_FILE}'s {corpus.version}"
         )
     required_pages = load_required_pages(repo_root / REQUIRED_PAGES_FILE)
+    baseline = load_baseline(repo_root / BASELINE_FILE)
     return publish_site_corpus(
         corpus,
         open_bucket(args.bucket),
         required_pages=required_pages,
+        baseline=baseline,
         keep=args.keep,
         check_live=not args.no_live_check,
         rollback=args.rollback,
@@ -965,12 +1027,6 @@ def _parse_args(argv: Sequence[str]) -> argparse.Namespace:
             "used when this is absent."
         ),
     )
-    parser.add_argument(
-        "--repo-root",
-        type=Path,
-        default=None,
-        help=f"Directory holding {REQUIRED_PAGES_FILE} (default: the current directory).",
-    )
     _add_shared_args(parser)
     return parser.parse_args(argv)
 
@@ -1000,6 +1056,15 @@ def _parse_promote_args(argv: Sequence[str]) -> argparse.Namespace:
 
 
 def _add_shared_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--repo-root",
+        type=Path,
+        default=None,
+        help=(
+            f"Directory holding {REQUIRED_PAGES_FILE} and {BASELINE_FILE} (default: "
+            "the current directory)."
+        ),
+    )
     parser.add_argument(
         "--keep",
         type=int,

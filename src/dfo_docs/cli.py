@@ -77,9 +77,11 @@ from dfo_docs.registry import RegistryError, enabled_sources, load_hub, load_sou
 from dfo_docs.roadmap import RoadmapError, RoadmapTrackContent, load_roadmap
 from dfo_docs.sidecar import SidecarError, load_sidecar
 from dfo_docs.site_checks import (
+    BASELINE_FILE,
     REDIRECTS_FILE,
     REQUIRED_PAGES_FILE,
     SiteChecksError,
+    load_baseline,
     load_redirects,
     load_required_pages,
 )
@@ -148,7 +150,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     `Severity.ERROR` (nav drift, a leaked directive, a duplicate id), or fetching or
     loading the registry failed outright. 3 if the roadmap and the corpus published
     and the site corpus `--site-out` asks for did not: a site corpus check found an
-    error, or `required-pages.yaml` or `redirects.yaml` could not be read.
+    error, or `required-pages.yaml`, `redirects.yaml` or `baseline-urls.yaml` could
+    not be read.
     """
     args = _parse_args(argv)
     repo_root = args.repo_root or Path.cwd()
@@ -505,6 +508,7 @@ def _run_corpus(args: argparse.Namespace, *, repo_root: Path) -> int:
                             repo_root / REQUIRED_PAGES_FILE
                         ),
                         redirects=load_redirects(repo_root / REDIRECTS_FILE),
+                        baseline=load_baseline(repo_root / BASELINE_FILE),
                     )
                 except (SiteCorpusError, SiteChecksError) as exc:
                     print(f"error: site corpus: {exc}", file=sys.stderr)
