@@ -45,8 +45,15 @@ from dfo_docs.skills import Skill, load_skills, skill_page_text, write_skill_bun
 
 # The hub's own content has no registered Source, so it is given a stand-in name and
 # repo shorthand consistent with the "owner/name" shape every other source_repo carries.
-_HUB_SOURCE_NAME = "hub"
+HUB_SOURCE_NAME = "hub"
 _HUB_SOURCE_REPO = "DevelopmentFinanceObservatory/docs"
+
+
+def is_hub_page(page: Page) -> bool:
+    """Whether `page` is one of the hub's own pages under `content/hub/`."""
+    return page.id == HUB_SOURCE_NAME or page.id.startswith(f"{HUB_SOURCE_NAME}/")
+
+
 # The hub page each generated skill header links to, relative to the hub's content root.
 _SKILL_INSTALL_PAGE = "use/skills-in-your-agent.md"
 
@@ -77,7 +84,8 @@ def build_pages(
     backs them.
 
     Walks `hub`, which is the ordering authority, into a `NavNode` tree: a `page` leaf
-    becomes a `page` node, a `mount` leaf becomes a `group` node expanding that source's
+    becomes a `page` node, a heading with `children` and a `page` becomes a `group`
+    node whose `page_id` is that page, its landing page, a `mount` leaf becomes a `group` node expanding that source's
     own sidecar nav (folding a leading `index.md` into the group's own `page_id` rather
     than a child leaf), and an `external` leaf becomes a single `external` node.
 
@@ -172,7 +180,7 @@ def _build_nav_children(
     """Build the `NavNode` list for one level of `hub.yaml`'s tree."""
     result: list[NavNode] = []
     for node in nodes:
-        if node.page is not None:
+        if node.page is not None and not node.children:
             result.append(_hub_page_nav_node(node, hub_content_root=hub_content_root))
         elif node.mount is not None and node.mount in skill_sets:
             result.append(
@@ -211,7 +219,7 @@ def _hub_page_nav_node(node: HubNode, *, hub_content_root: Path) -> NavNode:
         )
     )
     return NavNode(
-        id=_page_id(_HUB_SOURCE_NAME, slug),
+        id=_page_id(HUB_SOURCE_NAME, slug),
         title=title,
         kind=NavKind.PAGE,
     )
@@ -326,8 +334,17 @@ def _heading_nav_node(
     hub_content_root: Path,
     key_path: tuple[str, ...],
 ) -> NavNode:
-    assert node.title is not None
-    group_key = (*key_path, _slugify(node.title))
+    title = node.title
+    if title is None and node.page is not None:
+        # A heading that opens with a page is titled like a page leaf.
+        title = title_from_text(
+            (hub_content_root / node.page).read_text(), PurePosixPath(node.page).stem
+        )
+    if title is None:
+        raise ManifestError(
+            "hub.yaml has a heading with children and no title or page; give it a title"
+        )
+    group_key = (*key_path, _slugify(title))
     children = _build_nav_children(
         node.children,
         sidecars=sidecars,
@@ -338,8 +355,13 @@ def _heading_nav_node(
     )
     return NavNode(
         id=_group_id(group_key),
-        title=node.title,
+        title=title,
         kind=NavKind.GROUP,
+        page_id=(
+            _page_id(HUB_SOURCE_NAME, _page_slug(node.page))
+            if node.page is not None
+            else None
+        ),
         children=tuple(children),
     )
 
@@ -478,7 +500,7 @@ def _skill_pages(
     `bundle_path` and the header's download link are both derived from the path written."""
     source = fetched.source
     assert source.path is not None  # registry requires `path` on a skill row
-    install_target = f"{_HUB_SOURCE_NAME}/{_SKILL_INSTALL_PAGE}"
+    install_target = f"{HUB_SOURCE_NAME}/{_SKILL_INSTALL_PAGE}"
 
     pages = []
     for skill in skills:
@@ -598,7 +620,7 @@ def _hub_pages(
         source_file = hub_content_root / file
         raw_text = source_file.read_text()
         slug = _page_slug(file)
-        page_id = _page_id(_HUB_SOURCE_NAME, slug)
+        page_id = _page_id(HUB_SOURCE_NAME, slug)
         title = (
             page_title
             if page_title is not None
@@ -606,7 +628,7 @@ def _hub_pages(
         )
 
         _write_corpus_file(
-            corpus_root / _HUB_SOURCE_NAME / file,
+            corpus_root / HUB_SOURCE_NAME / file,
             normalise_markdown(
                 raw_text,
                 repo_root=repo_root,
@@ -631,7 +653,7 @@ def _hub_pages(
                 source_path=f"content/hub/{file}",
                 source_commit=None,
                 last_modified=None,
-                corpus_path=f"corpus/{_HUB_SOURCE_NAME}/{file}",
+                corpus_path=f"corpus/{HUB_SOURCE_NAME}/{file}",
             )
         )
     return pages

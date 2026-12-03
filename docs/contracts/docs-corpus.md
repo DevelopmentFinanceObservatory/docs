@@ -33,19 +33,24 @@ The build refuses any `.mdx`, `.js`, `.ts` or other `.json` file. `@fumadocs/loc
 
 ## Pages
 
-A page is a `.md` file that opens with YAML front matter. Values are strings, quoted where YAML would read them as another type, such as a timestamp.
+A page is a `.md` file that opens with YAML front matter. Values are strings, quoted where YAML would read them as another type, such as a timestamp. An essay's `tags` is a list of strings.
 
-| Key             | Required              | Meaning                                                                                                                                                                           |
-| --------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`            | yes                   | The page's id, unique in the corpus and stable when the page moves. It is the id the manifest gives the page, which the site refers to, such as `hub/use/studio` or `oda_reader`. |
-| `title`         | yes                   | The page title, shown as its heading, in the nav, and in the browser tab.                                                                                                         |
-| `description`   | no                    | One sentence, used as the meta description and in search results.                                                                                                                 |
-| `kind`          | no                    | `page` (the default), `skill` for an agent skill's page, or `external` for a package documented elsewhere.                                                                        |
-| `external_url`  | with `kind: external` | Where the package's own documentation lives.                                                                                                                                      |
-| `source_repo`   | no                    | The GitHub repository the page comes from, as `owner/name`.                                                                                                                       |
-| `source_path`   | no                    | The file's path in that repository.                                                                                                                                               |
-| `source_commit` | no                    | The commit the build read.                                                                                                                                                        |
-| `last_modified` | no                    | When that file last changed, in UTC ISO 8601 with a trailing `Z`.                                                                                                                 |
+| Key             | Required               | Meaning                                                                                                                                                                           |
+| --------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`            | yes                    | The page's id, unique in the corpus and stable when the page moves. It is the id the manifest gives the page, which the site refers to, such as `hub/use/studio` or `oda_reader`. |
+| `title`         | yes                    | The page title, shown as its heading, in the nav, and in the browser tab.                                                                                                         |
+| `description`   | no                     | One sentence, used as the meta description and in search results.                                                                                                                 |
+| `kind`          | no                     | `page` (the default), `skill` for an agent skill's page, or `external` for a package documented elsewhere.                                                                        |
+| `external_url`  | with `kind: external`  | Where the package's own documentation lives.                                                                                                                                      |
+| `source_repo`   | no                     | The GitHub repository the page comes from, as `owner/name`.                                                                                                                       |
+| `source_path`   | no                     | The file's path in that repository.                                                                                                                                               |
+| `source_commit` | no                     | The commit the build read.                                                                                                                                                        |
+| `last_modified` | no                     | When that file last changed, in UTC ISO 8601 with a trailing `Z`.                                                                                                                 |
+| `template`      | no                     | `essay` for an essay, or `essay-index` for `tech-blog/index.md`, the page that lists the essays (see [Essays](#essays)).                                                          |
+| `date`          | with `template: essay` | The essay's publication date, as `YYYY-MM-DD`.                                                                                                                                    |
+| `author`        | no                     | The essay's byline. The site shows "The DFO team" without it.                                                                                                                     |
+| `tags`          | no                     | The essay's topics, a list of strings.                                                                                                                                            |
+| `status`        | no                     | `draft` marks an unfinished essay, which the site labels as a draft and leaves out of the RSS feed.                                                                               |
 
 The build refuses any other key. A skill's own front matter (`name`, `license`) stays in its repository and its zip. The build writes the skill page's header from it.
 
@@ -173,6 +178,29 @@ Each tab has a `title`, an `icon` name for the site to resolve, and `paths`: pag
 Each row needs a non-empty `title`, an `icon`, and `paths` entries that are non-empty and carry no slash at either end. The site refuses a version whose list breaks these rules and keeps serving the version before it.
 
 The `tabs` key is additive, so the contract stays at version 1. The site's meta schema declares `tabs` and drops other unknown keys.
+
+## Essays
+
+The site's Technical blog is the `tech-blog` folder. Its `index.md` sets `template: essay-index`, and the site draws it as the list of every page that sets `template: essay`, newest `date` first, with the RSS 2.0 feed at `/docs/tech-blog/rss.xml`. An essay is a page like any other, so it has a Markdown twin and a line in `llms.txt`. A draft stays on the list with its label, carries a "Draft:" mark in `llms.txt`, and stays out of the feed. The build writes the essay keys from hub pages only, and drops them from a source repository's pages.
+
+```yaml
+---
+id: "hub/tech-blog/two-ids-for-every-number"
+title: "Two ids for every number"
+description: "Why each DFO dataset carries a spec_id for the question and a content_version for the answer."
+template: "essay"
+date: "2026-12-03"
+author: "The DFO team"
+tags: ["data model", "provenance"]
+status: "draft"
+---
+```
+
+The build refuses an essay without a `date` that names a calendar day as `YYYY-MM-DD`, a `template` other than `essay` or `essay-index`, `essay-index` on any page but `tech-blog/index.md`, a `status` other than `draft`, an empty `author`, `tags` that is not a list of distinct non-empty strings, and `date`, `author`, `tags` or `status` on a page that is not an essay.
+
+The site checks less. It refuses a version holding an essay without a `YYYY-MM-DD` `date`, a `template` other than `essay` or `essay-index`, a `status` other than `draft`, or an empty `author` or tag, and keeps serving the version before it. It accepts the other cases the build refuses, and drops a repeated tag.
+
+The essay keys are optional and additive, so the contract stays at version 1.
 
 ## External packages
 

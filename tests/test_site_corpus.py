@@ -2,7 +2,7 @@
 
 One build runs per module: `cli.main` over a small registry of real local `git init`
 repositories (a docs source with a nested group, a skill source with categories and
-references, and an external row), as `test_cli.py` builds them. Each test reads the
+references, an external row, and a hub heading with a landing page holding an essay), as `test_cli.py` builds them. Each test reads the
 output and checks one rule of the contract.
 """
 
@@ -33,6 +33,11 @@ _ALLOWED_KEYS = {
     "source_path",
     "source_commit",
     "last_modified",
+    "template",
+    "date",
+    "author",
+    "tags",
+    "status",
 }
 
 
@@ -136,6 +141,18 @@ _USAGE = """\
 """
 
 
+_ESSAY = """\
+---
+description: Why.
+template: essay
+date: 2026-12-03
+tags: [data model]
+status: draft
+---
+
+# First
+"""
+
 _REQUIRED_PAGES = "pages:\n  - path: ''\n  - path: guide/start\n"
 _NO_REDIRECTS = "redirects: []\n"
 _BASELINE = "pages:\n  - path: guide/next\nfiles:\n  - path: skills/alpha.zip\n"
@@ -156,7 +173,10 @@ def _registry(root: Path, *, override: dict[str, str] | None = None) -> Path:
             "docs/index.md": "# Pkg\n\nSee [usage](usage.md).\n",
             "docs/usage.md": _USAGE,
             "docs/how-to/a.md": "# A\n\nBack to [usage](../usage.md).\n",
-            "docs/how-to/b.md": "# B\n",
+            # MkDocs Material's own keys, which the site corpus drops.
+            "docs/how-to/b.md": (
+                "---\ntags: [api, api]\nstatus: new\ntemplate: home.html\n---\n\n# B\n"
+            ),
         },
     )
     skills = _repo(
@@ -189,7 +209,8 @@ def _registry(root: Path, *, override: dict[str, str] | None = None) -> Path:
             "tabs:\n"
             "  - title: Learn\n    icon: note\n    paths: [guide, skills, use]\n"
             "  - title: Packages\n    icon: book\n    paths: [tools]\n"
-            "  - title: Blog\n    icon: edit\n    paths: []\n"
+            "  - title: Blog\n    icon: edit\n    paths: [tech-blog]\n"
+            "  - title: Empty\n    icon: edit\n    paths: []\n"
             "nav:\n"
             "  - title: Home\n    page: index.md\n"
             "  - title: Guide\n    children:\n"
@@ -202,11 +223,16 @@ def _registry(root: Path, *, override: dict[str, str] | None = None) -> Path:
             "  - title: Python packages\n    children:\n"
             "      - title: ODA\n        children:\n          - mount: pkg\n"
             "      - external: ext\n"
+            # A heading that opens with a page and has no title takes the page's H1.
+            "  - page: tech-blog/index.md\n    children:\n"
+            "      - title: First\n        page: tech-blog/first.md\n"
         ),
         "content/hub/index.md": "# Home\n\nStart with [the guide](guide/start.md).\n",
         "content/hub/guide/start.md": _START,
         "content/hub/guide/next.md": "# Next\n",
         "content/hub/use/skills-in-your-agent.md": "# Use in your agent\n",
+        "content/hub/tech-blog/index.md": "---\ntemplate: essay-index\n---\n\n# Blog\n",
+        "content/hub/tech-blog/first.md": _ESSAY,
         "roadmap/index.yaml": "- id: data\n  label: Data\n",
         "roadmap/data.yaml": "track: data\ncategories: []\nentries: []\n",
         "required-pages.yaml": _REQUIRED_PAGES,
@@ -273,6 +299,9 @@ def test_files_sit_at_their_url_paths(built):
         "tools/pkg/how-to/meta.json",
         "tools/pkg/how-to/a.md",
         "tools/pkg/how-to/b.md",
+        "tech-blog/meta.json",
+        "tech-blog/index.md",
+        "tech-blog/first.md",
     }
 
 
@@ -285,11 +314,12 @@ def test_meta_json_orders_the_nav_with_group_folders_and_external_links(built):
     assert metas == {
         ".": {
             "title": "DFO Docs",
-            "pages": ["index", "guide", "skills", "use", "tools"],
+            "pages": ["index", "guide", "skills", "use", "tools", "tech-blog"],
             "tabs": [
                 {"title": "Learn", "icon": "note", "paths": ["guide", "skills", "use"]},
                 {"title": "Packages", "icon": "book", "paths": ["tools"]},
-                {"title": "Blog", "icon": "edit", "paths": []},
+                {"title": "Blog", "icon": "edit", "paths": ["tech-blog"]},
+                {"title": "Empty", "icon": "edit", "paths": []},
             ],
         },
         "guide": {"title": "Guide", "pages": ["start", "next"]},
@@ -311,6 +341,7 @@ def test_meta_json_orders_the_nav_with_group_folders_and_external_links(built):
         "tools/(oda)": {"title": "ODA", "pages": ["../pkg"]},
         "tools/pkg": {"title": "Pkg", "pages": ["usage", "how-to"]},
         "tools/pkg/how-to": {"title": "Guides", "pages": ["a", "b"]},
+        "tech-blog": {"title": "Blog", "pages": ["first"]},
     }
 
 
@@ -320,7 +351,9 @@ def test_front_matter_holds_only_contract_keys_as_strings(built):
         front, _ = _page(site, path.relative_to(site).as_posix())
         assert set(front) <= _ALLOWED_KEYS, path
         assert {"id", "title"} <= set(front), path
-        assert all(isinstance(value, str) for value in front.values()), path
+        assert all(
+            isinstance(value, str) for key, value in front.items() if key != "tags"
+        ), path
 
     start, _ = _page(site, "guide/start.md")
     assert start == {
@@ -333,6 +366,17 @@ def test_front_matter_holds_only_contract_keys_as_strings(built):
     alpha, _ = _page(site, "skills/alpha/index.md")
     assert alpha["kind"] == "skill"
     assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", alpha["last_modified"])
+    # An unquoted source date reads back as its ISO string.
+    essay, _ = _page(site, "tech-blog/first.md")
+    assert {key: essay[key] for key in ("template", "date", "tags", "status")} == {
+        "template": "essay",
+        "date": "2026-12-03",
+        "tags": ["data model"],
+        "status": "draft",
+    }
+    assert _page(site, "tech-blog/index.md")[0]["template"] == "essay-index"
+    b, _ = _page(site, "tools/pkg/how-to/b.md")
+    assert not {"tags", "status", "template"} & set(b)
     ext, body = _page(site, "tools/ext.md")
     assert (ext["kind"], ext["external_url"]) == ("external", "https://ext.example/")
     assert "(https://ext.example/)" in body
@@ -463,6 +507,15 @@ def test_a_page_in_no_tab_refuses_the_build(tmp_path, capsys):
         {"hub.yaml": hub.replace("paths: [tools]", "paths: []")},
     )
     assert "/docs/tools/pkg/usage is in no tab" in report
+
+
+def test_an_essay_without_a_date_refuses_the_build(tmp_path, capsys):
+    report = _refused(
+        tmp_path,
+        capsys,
+        {"content/hub/tech-blog/first.md": _ESSAY.replace("date: 2026-12-03\n", "")},
+    )
+    assert "tech-blog/first.md: an essay needs a date" in report
 
 
 def test_redirects_are_copied_into_corpus_json(tmp_path):

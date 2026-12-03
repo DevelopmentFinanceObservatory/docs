@@ -246,3 +246,46 @@ def test_the_hub_lists_five_tabs_and_a_row_needs_its_keys(tmp_path):
     file.write_text("tabs:\n  - title: A\n    paths: [x]\n")
     with pytest.raises(SiteChecksError):
         load_tabs(file)
+
+
+_ESSAY = '---\nid: "x"\ntitle: "X"\ntemplate: "essay"\ndate: "2026-12-03"\n'
+
+
+@pytest.mark.parametrize(
+    ("front", "errors"),
+    [
+        (_ESSAY + 'author: "A"\ntags: ["a", "b"]\nstatus: "draft"\n', 0),
+        ('---\nid: "x"\ntitle: "X"\ntemplate: "essay-index"\n', 1),
+        ('---\nid: "x"\ntitle: "X"\ntemplate: "essay"\n', 1),
+        (_ESSAY.replace("2026-12-03", "2026-02-30"), 1),
+        (_ESSAY.replace("2026-12-03", "3 Dec 2026"), 1),
+        (_ESSAY.replace("2026-12-03", "2026-W49-4"), 1),
+        (_ESSAY + 'tags: ["a", "a"]\n', 1),
+        (_ESSAY + 'author: ""\n', 1),
+        (_ESSAY + 'tags: "a"\n', 1),
+        (_ESSAY + 'status: "final"\n', 1),
+        ('---\nid: "x"\ntitle: "X"\ntemplate: "blog"\n', 1),
+        ('---\nid: "x"\ntitle: "X"\ndate: "2026-12-03"\n', 1),
+    ],
+    ids=[
+        "full-essay",
+        "index-outside-tech-blog",
+        "no-date",
+        "no-such-day",
+        "prose-date",
+        "week-date",
+        "repeated-tag",
+        "empty-author",
+        "tags-not-a-list",
+        "other-status",
+        "other-template",
+        "date-without-template",
+    ],
+)
+def test_essay_front_matter_follows_the_contract(tmp_path, front, errors):
+    root = _valid(tmp_path)
+    (root / "extra.md").write_text(front + "---\n\nBody.\n")
+    findings = check_site_files(
+        root, required_pages=(), redirects=(), baseline=_NO_BASELINE
+    )
+    assert [f.path for f in findings] == ["extra.md"] * errors

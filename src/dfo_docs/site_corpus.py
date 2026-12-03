@@ -17,6 +17,7 @@ file.
 
 from __future__ import annotations
 
+import datetime
 import json
 import posixpath
 import re
@@ -25,12 +26,20 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import yaml
 from markdown_it import MarkdownIt
 
 from dfo_docs.guards import Finding, Severity
+from dfo_docs.manifest import is_hub_page
 from dfo_docs.models import Manifest, NavKind, NavNode, Page, PageKind
 from dfo_docs.normalise import FRONTMATTER_RE, convert_admonitions
-from dfo_docs.site_checks import Baseline, Redirect, Tab, check_site_files
+from dfo_docs.site_checks import (
+    ESSAY_KEYS,
+    Baseline,
+    Redirect,
+    Tab,
+    check_site_files,
+)
 
 CONTRACT_VERSION = 1
 CORPUS_FILE = "corpus.json"
@@ -137,7 +146,11 @@ def build_site_corpus(
 
     for page in manifest.pages:
         file = layout.file_of(page)
-        text = _front_matter(page) + "\n" + _body(page, layout, manifest_root, findings)
+        text = (
+            _front_matter(page, _essay_fields(page, manifest_root))
+            + "\n"
+            + _body(page, layout, manifest_root, findings)
+        )
         _write(out_dir / file, text)
         if page.bundle_path is not None:
             shutil.copyfile(
@@ -269,11 +282,33 @@ class _Layout:
 # --- Pages -----------------------------------------------------------------------
 
 
-def _front_matter(page: Page) -> str:
-    fields: list[tuple[str, str | None]] = [
+def _essay_fields(page: Page, manifest_root: Path) -> dict[str, object]:
+    """The essay keys (`ESSAY_KEYS`) a hub page's front matter sets, as YAML read them.
+    `site_checks` checks their values in the written corpus. A fetched source's page
+    gets none: MkDocs themes use `tags`, `status` and `template` for their own ends."""
+    if page.corpus_path is None or not is_hub_page(page):
+        return {}
+    match = FRONTMATTER_RE.match((manifest_root / page.corpus_path).read_text())
+    front = yaml.safe_load(match.group("body")) if match is not None else None
+    if not isinstance(front, dict):
+        return {}
+    return {key: front[key] for key in ESSAY_KEYS if key in front}
+
+
+def _front_matter_value(value: object) -> str:
+    """`value` as a YAML flow value that reads back as written: a JSON string, list or
+    number. An unquoted source date, which YAML reads as a date, becomes its ISO string."""
+    if isinstance(value, datetime.date):
+        value = value.isoformat()
+    return json.dumps(value, ensure_ascii=False, default=str)
+
+
+def _front_matter(page: Page, essay: dict[str, object]) -> str:
+    fields: list[tuple[str, object]] = [
         ("id", page.id),
         ("title", page.title),
         ("description", page.description or None),
+        *essay.items(),
         ("kind", None if page.kind is PageKind.PAGE else page.kind.value),
         ("external_url", page.url),
         ("source_repo", page.source_repo),
@@ -281,9 +316,10 @@ def _front_matter(page: Page) -> str:
         ("source_commit", page.source_commit),
         ("last_modified", page.last_modified),
     ]
-    # A JSON string is a YAML double-quoted scalar, so every value reads as a string.
+    # A JSON string is a YAML double-quoted scalar, so every value reads as a string,
+    # and an essay's `tags` list reads as a list of strings.
     lines = [
-        f"{key}: {json.dumps(value, ensure_ascii=False)}"
+        f"{key}: {_front_matter_value(value)}"
         for key, value in fields
         if value is not None
     ]
