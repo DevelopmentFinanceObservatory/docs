@@ -8,7 +8,7 @@ Every number in the DFO comes from a file released by an official body (such as 
 
 ## How data enters the DFO
 
-The DFO's pipelines import the sources it curates, including the OECD's development finance statistics, the IMF's World Economic Outlook, the World Bank's International Debt Statistics, and ONE Data's own datasets. Each pipeline looks for a new release every day by reading the publisher's release marker, such as the version of the OECD's CRS bulk file or the month of the latest World Economic Outlook. A new marker starts the download. The pipeline checks the data, maps its codes, and writes files for the DFO team to load into the graph. A failed check stops the release and leaves the previous release in the graph.
+The DFO's pipelines import the sources it curates, including the OECD's development finance statistics, the IMF's World Economic Outlook, the World Bank's International Debt Statistics, and ONE Data's own datasets. Each pipeline looks for a new release every day by reading the publisher's release marker, such as the version of the OECD's CRS bulk file or the month of the latest World Economic Outlook. A new marker starts the download. The pipeline checks the data, maps its codes, and loads the result into the graph. A failed check stops the release and leaves the previous release in the graph.
 
 Other series come from the base Data Commons and the UN System Data Commons, which import their own data. These series skip the DFO's pipelines and follow their Commons' schedule. A source's page says which Data Commons last refreshed the data.
 

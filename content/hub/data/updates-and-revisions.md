@@ -10,7 +10,7 @@ A live figure on the DFO updates when the DFO loads a publisher's revision. A sn
 
 Publishers set their own release schedules. Each source's page on [Sources](/data/sources) lists how often it updates, when it was last refreshed and by whom, and when the next refresh is due.
 
-For sources the DFO imports itself, pipelines check daily for new releases. Each new release is downloaded, checked, and prepared before the DFO team loads it into its knowledge graph. If a release fails a check, the graph keeps the previous release. Series from the base Data Commons and the UN System Data Commons update on each Commons' schedule.
+For sources the DFO imports itself, pipelines check daily for new releases. Each new release is downloaded, checked, and loaded into the DFO's knowledge graph. If a release fails a check, the graph keeps the previous release. Series from the base Data Commons and the UN System Data Commons update on each Commons' schedule.
 
 The graph stores the latest release of each source. Earlier values survive only in snapshots, stored versions, and saved files.
 
