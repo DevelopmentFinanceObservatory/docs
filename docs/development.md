@@ -180,3 +180,7 @@ The build names the file. Give `sources` a list of skill directories and `domain
 ### An exclude pattern matching nothing
 
 A page an `exclude` row named was renamed or removed upstream. Update the pattern in `sources.yaml`, or drop it if the page is gone for good.
+
+### Essay front matter the site cannot read
+
+Only with `--site-out`. A hub page sets `template: essay` without a `date` as `YYYY-MM-DD`, sets another `template` or `status` value, repeats a tag, sets `template: essay-index` anywhere but `tech-blog/index.md`, or sets `date`, `author`, `tags` or `status` without `template: essay`. The build reads these keys from hub pages only, and drops them from a source repository's pages. The build names the file. The rules are in the contract ("Essays").

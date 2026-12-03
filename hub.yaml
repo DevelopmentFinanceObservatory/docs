@@ -23,7 +23,7 @@ tabs:
     paths: [reference, skills]
   - title: Technical blog
     icon: edit
-    paths: []
+    paths: [tech-blog]
 
 nav:
   - title: Home
@@ -134,3 +134,10 @@ nav:
     children:
       - title: Cite and licence
         page: about/cite-and-licence.md
+
+  # A heading with a `page` opens with it: tech-blog/index.md is the folder's landing page.
+  - title: Technical blog
+    page: tech-blog/index.md
+    children:
+      - title: Two ids for every number
+        page: tech-blog/two-ids-for-every-number.md

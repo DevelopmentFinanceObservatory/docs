@@ -59,6 +59,24 @@ Studio links are always snapshots.
 
 The build passes collapsible `???` blocks through unchanged, where they render as raw text. Leave them out.
 
+## Writing an essay
+
+An essay for the Technical blog is a hub page in `content/hub/tech-blog/`, listed under the Technical blog heading in `hub.yaml`. Its front matter adds `template: essay` and a `date` as `YYYY-MM-DD`, and may set `author` (the site shows "The DFO team" without it), `tags`, and `status: draft` while it is unfinished. The build fails an essay without a date.
+
+```markdown
+---
+description: Why each DFO dataset carries a spec_id for the question and a content_version for the answer.
+template: essay
+date: "2026-12-03"
+author: The DFO team
+tags: [data model, provenance]
+---
+
+# Two ids for every number
+```
+
+The site lists essays newest first at `/docs/tech-blog`, with a draft labelled as one. A draft stays out of the RSS feed and carries a "Draft:" mark in `llms.txt`.
+
 Pages describe the current state. Leave out "As of" dates and counts that change as the DFO grows, such as the number of sources or skills, and link the live list instead: `/data/sources`, a Wikibase class page, or the Skills section. Put planned work on the roadmap at `/data/roadmap`. Where a page needs a fact that cannot be checked, leave an HTML comment such as `<!-- TODO: link when the API guide is public -->` in place of a guess. HTML comments are author notes, and the build drops them from the published corpus.
 
 Write in British English, in short sentences, in the second person for tutorials and how-tos. Pages carry no emoji. Write each paragraph as one line. The mdformat pre-commit hook runs with `--wrap no`.

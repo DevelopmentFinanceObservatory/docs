@@ -4,8 +4,9 @@
 directory and returns one error `Finding` for each rule the corpus breaks: raw HTML
 outside code, a page no `meta.json` lists, a page the site links to from outside the
 docs that is missing, a redirect whose target is not a page or whose source is a page,
-a baseline URL that the corpus neither serves nor redirects, and a break in the tab
-rules of the root `meta.json` `tabs` list. The lists these read, `required-pages.yaml`,
+a baseline URL that the corpus neither serves nor redirects, a break in the tab
+rules of the root `meta.json` `tabs` list, and essay front matter (`ESSAY_KEYS`) the
+site's essay templates cannot read. The lists these read, `required-pages.yaml`,
 `redirects.yaml` and `baseline-urls.yaml`, sit at the repository root;
 `load_required_pages`, `load_redirects` and `load_baseline` read them. `load_tabs`
 reads the `tabs` list in `hub.yaml`, which the build writes into the root `meta.json`. `check_baseline` is the last check on
@@ -14,8 +15,10 @@ its own, which the publisher runs again on a version it promotes.
 
 from __future__ import annotations
 
+import datetime
 import json
 import posixpath
+import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -32,6 +35,15 @@ META_FILE = "meta.json"
 REQUIRED_PAGES_FILE = "required-pages.yaml"
 REDIRECTS_FILE = "redirects.yaml"
 BASELINE_FILE = "baseline-urls.yaml"
+
+# The front matter keys of the site's essay templates. `template` is `essay` for an essay
+# or `essay-index` for the page that lists them, which is `ESSAY_INDEX_FILE` alone; an
+# essay needs `date` and may set the rest. See docs/contracts/docs-corpus.md ("Essays").
+ESSAY_KEYS = ("template", "date", "author", "tags", "status")
+TEMPLATES = ("essay", "essay-index")
+ESSAY_INDEX_FILE = "tech-blog/index.md"
+
+_ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 _MARKDOWN = MarkdownIt("commonmark")
 _HTML_TOKENS = {"html_block", "html_inline"}
@@ -147,6 +159,7 @@ def check_site_files(
     findings = _raw_html(out_dir)
     findings.extend(_unlisted_pages(out_dir))
     findings.extend(_tab_findings(out_dir, pages))
+    findings.extend(_essay_findings(out_dir))
     findings.extend(
         Finding(
             Severity.ERROR,
@@ -417,6 +430,65 @@ def _tab_findings(out_dir: Path, pages: set[str]) -> list[Finding]:
         if page and not any(_within(page, entry) for entry in owner)
     )
     return findings
+
+
+def _essay_findings(out_dir: Path) -> list[Finding]:
+    """An error for each page whose essay keys break the contract's rules."""
+    findings: list[Finding] = []
+    for file in sorted(out_dir.rglob("*.md")):
+        match = FRONTMATTER_RE.match(file.read_text())
+        front = yaml.safe_load(match.group("body")) if match is not None else None
+        if not isinstance(front, dict):
+            continue
+        relative = file.relative_to(out_dir).as_posix()
+        findings.extend(
+            Finding(Severity.ERROR, f"{relative}: {problem}", path=relative)
+            for problem in _essay_problems(front, file=relative)
+        )
+    return findings
+
+
+def _essay_problems(front: dict[str, Any], *, file: str) -> list[str]:
+    """What is wrong with the essay keys of the front matter of the page at `file`."""
+    template = front.get("template")
+    if template is not None and template not in TEMPLATES:
+        return [f"template must be one of {', '.join(TEMPLATES)}, not {template!r}"]
+    if template == "essay-index" and file != ESSAY_INDEX_FILE:
+        return [f"template: essay-index belongs to {ESSAY_INDEX_FILE} alone"]
+    if template != "essay":
+        stray = [key for key in ESSAY_KEYS[1:] if key in front]
+        return [f"{', '.join(stray)} need template: essay"] if stray else []
+
+    problems: list[str] = []
+    if not _is_iso_date(front.get("date")):
+        problems.append("an essay needs a date as YYYY-MM-DD, such as 2026-12-03")
+    author = front.get("author")
+    if author is not None and not (isinstance(author, str) and author.strip()):
+        problems.append("author must be a non-empty string")
+    tags = front.get("tags")
+    if tags is not None and not (
+        isinstance(tags, list)
+        and all(isinstance(tag, str) and tag.strip() for tag in tags)
+    ):
+        problems.append("tags must be a list of non-empty strings")
+    elif tags is not None and len(set(tags)) != len(tags):
+        problems.append("tags must not repeat a tag")
+    status = front.get("status")
+    if status is not None and status != "draft":
+        problems.append(f"status must be draft, not {status!r}")
+    return problems
+
+
+def _is_iso_date(value: object) -> bool:
+    """Whether `value` is a `YYYY-MM-DD` string naming a calendar day."""
+    # fromisoformat also reads week dates such as 2026-W49-4, which the site refuses.
+    if not isinstance(value, str) or not _ISO_DATE_RE.match(value):
+        return False
+    try:
+        datetime.date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
 
 
 def _is_tab_path(entry: str) -> bool:

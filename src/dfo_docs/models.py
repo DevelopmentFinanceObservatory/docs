@@ -109,6 +109,8 @@ class HubNode:
     Exactly one of `page`, `mount`, or `external` is set on a leaf. `mount` and `external` carry a
     Source.name to look up in the registry. A pure grouping heading (for example "bblocks" or
     "ODA", which exist in no source repository) sets none of them and carries `children` instead.
+    A heading that also sets `page` opens with that hub page as its landing page, the `index.md`
+    of the heading's folder.
 
     A mount or external leaf's own display title comes from its source (a sidecar's title for a
     docs source, `Source.title` for an external one) rather than from this tree, so a leaf
