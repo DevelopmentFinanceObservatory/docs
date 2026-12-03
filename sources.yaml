@@ -126,3 +126,16 @@ sources:
     docs_dir: docs
     enabled: false
     reason: "Has not been decided to be public-facing."
+
+  - name: sdk
+    repo: DevelopmentFinanceObservatory/sdk
+    ref: main
+    docs_dir: python/docs
+    path: sdk/python
+    title: Python SDK
+    enabled: false
+    reason: >-
+      The repository has no docs sidecar (mkdocs.yml or zensical.toml) at its root, and three
+      links leave python/docs: answers.md to ../README.md and pipelines.md twice to
+      ../../typescript/docs/web-apps.md. Turn this on once the sdk repository adds the sidecar and
+      fixes those links.

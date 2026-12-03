@@ -21,10 +21,20 @@ nav:
 
   - title: Build with the DFO
     children:
+      - title: SDK quickstart
+        page: build/quickstart.md
+      - title: Keys and limits
+        page: build/keys-and-limits.md
       - title: Share live data or a snapshot
         page: build/share.md
       - title: Embed a chart
         page: build/embed.md
+      - title: Build an agent
+        page: build/build-an-agent.md
+      - title: Call the HTTP API directly
+        page: build/http-api.md
+      - title: Packages
+        page: build/packages.md
       - title: Use DFO data in your code
         page: build/use-data-in-code.md
       - title: Use an API key
