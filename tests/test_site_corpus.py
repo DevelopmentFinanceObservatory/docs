@@ -416,7 +416,7 @@ def test_site_out_holding_other_files_is_refused_untouched(tmp_path):
 
 
 def _refused(tmp_path: Path, capsys, override: dict[str, str]) -> str:
-    """Run a build whose registry carries `override`; return its report and errors.
+    """Run a build whose registry carries `override` and return its report and errors.
     The build must exit 3, publish the manifest corpus, and leave `--site-out`
     unwritten."""
     registry = _registry(tmp_path, override=override)

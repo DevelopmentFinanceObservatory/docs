@@ -680,7 +680,7 @@ def _target_state(
 
     Raises:
         PublishError: the bucket holds the version, or `current.json` names it, with
-            another archive: a different build under the same version id.
+            another archive, which is a different build under the same version id.
     """
     sha256 = hashlib.sha256(archive).hexdigest()
     archive_name = f"{_version_prefix(version)}{ARCHIVE_NAME}"
@@ -823,7 +823,7 @@ def _prune(
     """Delete complete versions beyond `keep`, and return the versions deleted and a
     warning for each failure.
 
-    This runs after the pointer moved, so a failure is a warning: the version is
+    This runs after the pointer moved, so a failure is a warning and the version is
     published either way. Each version's archive goes last, so a version a failed
     delete leaves behind still counts as complete and the next publish prunes it.
     """
@@ -1016,7 +1016,7 @@ def _add_shared_args(parser: argparse.ArgumentParser) -> None:
         action="store_true",
         help=(
             "Skip reading the live version. Use it only to replace a live version "
-            "whose archive is missing or corrupt: the check that every live page "
+            "whose archive is missing or corrupt. The check that every live page "
             "keeps its URL does not run."
         ),
     )

@@ -150,7 +150,7 @@ def test_a_failed_upload_leaves_the_pointer_unchanged_and_a_rerun_finishes(
     assert bucket.objects[POINTER] == before
     assert V1 in bucket.versions()
 
-    # A version without its archive is a partial upload, which a rerun completes; a
+    # A version without its archive is a partial upload, which a rerun completes. A
     # version whose archive is there gets only its pointer.
     bucket.fail_on = None
     bucket.writes.clear()

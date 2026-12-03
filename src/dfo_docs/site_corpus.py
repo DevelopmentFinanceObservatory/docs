@@ -37,7 +37,7 @@ CORPUS_FILE = "corpus.json"
 META_FILE = "meta.json"
 
 # Every MkDocs admonition type, mapped onto the five GitHub alert kinds. `abstract` maps
-# to IMPORTANT, as `normalise_markdown` already maps it.
+# to IMPORTANT, as in `normalise_markdown`.
 _ALERT_KINDS = {
     "note": "NOTE",
     "info": "NOTE",
@@ -122,8 +122,9 @@ def build_site_corpus(
     `manifest_root` is the directory each `Page.corpus_path` and `Page.bundle_path` is
     relative to. `root_title` is the root `meta.json` title. Returns an error for each
     relative or `/docs` link that names no page or file, and for each contract rule the
-    pages break: two pages at one file, a level-1 heading below the leading one, a group with a landing page and no pages below it, a folder
-    of pages with no `meta.json`, and a build with no `dfo-docs` commit to version.
+    pages break: two pages at one file, a level-1 heading below the leading one, a
+    group with a landing page and no pages below it, a folder of pages with no
+    `meta.json`, and a build with no `dfo-docs` commit to version.
     `site_checks.check_site_files` adds the errors for raw HTML, pages no `meta.json`
     lists, a page of `required_pages` missing, and a redirect whose target is not a
     page or whose source still is one. `redirects` go into `corpus.json`.

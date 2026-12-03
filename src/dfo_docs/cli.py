@@ -141,8 +141,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     The roadmap, the corpus and the site corpus can each fail while the one before
     it publishes (see the module docstring), so each has its own code.
 
-    0 if the roadmap, the corpus and any site corpus published cleanly. 1 if the roadmap failed
-    to load or its own guards found a `Severity.ERROR`, or if anything before the
+    0 if the roadmap, the corpus and any site corpus published cleanly. 1 if the
+    roadmap failed to load or its own guards found a `Severity.ERROR`, or if anything before the
     roadmap is even written failed outright; nothing is published at all. 2 if the
     roadmap published but the corpus half then failed: any finding is a
     `Severity.ERROR` (nav drift, a leaked directive, a duplicate id), or fetching or
@@ -490,8 +490,7 @@ def _run_corpus(args: argparse.Namespace, *, repo_root: Path) -> int:
 
             # The site corpus is built before the manifest corpus moves out of
             # staging, since it reads from there. Its own checks and errors gate only
-            # the site corpus, so the manifest corpus publishes on the findings it
-            # has always been held to.
+            # the site corpus, so the manifest corpus publishes on its own findings.
             staging_site = staging_root / _SITE_STAGING_DIR
             site_findings: list[Finding] = []
             site_failed = False

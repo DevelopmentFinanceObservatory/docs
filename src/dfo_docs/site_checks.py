@@ -164,7 +164,7 @@ def _raw_html(out_dir: Path) -> list[Finding]:
         for token in _MARKDOWN.parse(body):
             if token.type in _HTML_TOKENS and token.map is not None:
                 lines.add(token.map[0] + 1 + offset)
-            # Inline tokens carry no line map; count the line breaks before each one.
+            # Inline tokens carry no line map, so count the line breaks before each one.
             breaks = 0
             for child in token.children or []:
                 if child.type in {"softbreak", "hardbreak"}:

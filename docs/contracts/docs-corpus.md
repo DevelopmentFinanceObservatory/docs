@@ -66,7 +66,7 @@ A link is resolved against the path of the file it is written in.
 
 A link to a docs page through an absolute `/docs/...` path is rewritten by the build into the relative form, so the link check covers every link between docs pages. Since files sit at their URL paths, a relative link resolves to the same target in the corpus, in the published archive, and in an offline link check.
 
-A browser resolves a relative link against the page's URL instead, and an index page's URL has no trailing slash: in `/docs/tools/oda-reader`, `getting-started.md` would resolve to `/docs/tools/getting-started.md`. The site therefore rewrites each relative link to the target's absolute `/docs` URL, in the rendered page and in the Markdown twin.
+A browser resolves a relative link against the page's URL instead, and an index page's URL has no trailing slash. In `/docs/tools/oda-reader`, `getting-started.md` would resolve to `/docs/tools/getting-started.md`. The site therefore rewrites each relative link to the target's absolute `/docs` URL, in the rendered page and in the Markdown twin.
 
 ## Block syntax
 
@@ -74,7 +74,7 @@ Pages are CommonMark with the GitHub extensions `@fumadocs/local-md` turns on fo
 
 ### Admonitions
 
-An admonition is a GitHub alert: a block quote whose first line is the kind marker alone.
+An admonition is a GitHub alert, a block quote whose first line is the kind marker alone.
 
 ```md
 > [!WARNING]
@@ -177,13 +177,13 @@ The root `corpus.json` describes the corpus as a whole.
 }
 ```
 
-| Key                | Meaning                                                                                                             |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| `contract_version` | The version of this contract the corpus follows.                                                                    |
-| `version`          | The corpus version: the build's UTC start time and the first seven characters of the `dfo-docs` commit it ran from. |
-| `generated_at`     | The build's UTC start time, in ISO 8601 with a trailing `Z`.                                                        |
-| `generator_commit` | The full `dfo-docs` commit.                                                                                         |
-| `redirects`        | The redirects, as above.                                                                                            |
+| Key                | Meaning                                                                                                         |
+| ------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `contract_version` | The version of this contract the corpus follows.                                                                |
+| `version`          | The corpus version, made of the build's UTC start time and the first seven characters of the `dfo-docs` commit. |
+| `generated_at`     | The build's UTC start time, in ISO 8601 with a trailing `Z`.                                                    |
+| `generator_commit` | The full `dfo-docs` commit.                                                                                     |
+| `redirects`        | The redirects, as above.                                                                                        |
 
 ## Published versions
 
@@ -238,12 +238,12 @@ The build's manifest (`manifest.json`, schema version 2) maps onto the contract 
 | Manifest                                                               | Contract                                                                                                                                                                     |
 | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `pages[].id`                                                           | front matter `id`                                                                                                                                                            |
-| `pages[].path`                                                         | the file's path: `<path>.md`, or `<path>/index.md` for a page with pages below it                                                                                            |
+| `pages[].path`                                                         | the file's path, `<path>.md`, or `<path>/index.md` for a page with pages below it                                                                                            |
 | `pages[].title`, `description`                                         | front matter `title`, `description`                                                                                                                                          |
 | `pages[].kind`                                                         | front matter `kind`                                                                                                                                                          |
 | `pages[].url`                                                          | front matter `external_url`, and an `external:` entry in the folder's `meta.json`                                                                                            |
 | `pages[].source_repo`, `source_path`, `source_commit`, `last_modified` | front matter of the same names                                                                                                                                               |
-| `pages[].corpus_path`                                                  | none: the file's path is its URL path                                                                                                                                        |
+| `pages[].corpus_path`                                                  | none, since the file's path is its URL path                                                                                                                                  |
 | `pages[].bundle_path`                                                  | the zip at `skills/<name>.zip`                                                                                                                                               |
-| `nav`                                                                  | the `meta.json` files: a group with a URL segment becomes its folder's `title`, a group without one becomes a `(name)` folder, and `page_id` becomes the folder's `index.md` |
+| `nav`                                                                  | the `meta.json` files. A group with a URL segment becomes its folder's `title`, a group without one becomes a `(name)` folder, and `page_id` becomes the folder's `index.md` |
 | `redirects`                                                            | `corpus.json` `redirects`                                                                                                                                                    |
