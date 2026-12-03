@@ -221,10 +221,12 @@ def test_prunes_only_complete_versions(tmp_path):
     assert bucket.versions() == {V0, V2, V3, V4}
 
 
-def test_names_the_replaced_version_as_previous(tmp_path):
+def test_names_the_replaced_version_and_its_hash_as_previous(tmp_path):
     bucket = FakeBucket()
-    _publish(tmp_path, bucket, V1)
-    assert _publish(tmp_path, bucket, V2)["previous"] == V1
+    first = _publish(tmp_path, bucket, V1)
+    assert first["previous_sha256"] is None
+    second = _publish(tmp_path, bucket, V2)
+    assert (second["previous"], second["previous_sha256"]) == (V1, first["sha256"])
 
 
 def test_keeps_the_live_version_and_the_previous_two(tmp_path):
@@ -449,10 +451,17 @@ def test_promote_refuses_an_older_version_and_a_dropped_live_page(tmp_path):
     # V1 is kept in production with the same archive, so the rollback moves only
     # the pointer.
     production.writes.clear()
+    live = json.loads(production.objects[POINTER])
     rolled_back = promote_site_corpus(
         _staging(tmp_path / "b", V1), production, rollback=True
     )
-    assert rolled_back.pointer["previous"] == V2
+    assert (
+        rolled_back.pointer["previous"],
+        rolled_back.pointer["previous_sha256"],
+    ) == (
+        V2,
+        live["sha256"],
+    )
     assert production.writes == [POINTER]
 
     staging = FakeBucket()
