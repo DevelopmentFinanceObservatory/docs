@@ -1,4 +1,72 @@
 # Pages that moved, as paths under /docs. The site answers each `from` with a permanent
 # redirect to its `to`, and the build copies the list into corpus.json. A `to` names a
 # page in the corpus and a `from` names none.
-redirects: []
+redirects:
+  - from: tools/oda-reader/advanced
+    to: tools/oda-reader
+  - from: tools/oda-reader/caching
+    to: tools/oda-reader
+  - from: tools/oda-reader/changelog
+    to: tools/oda-reader
+  - from: tools/oda-reader/codelist-ids
+    to: tools/oda-reader
+  - from: tools/oda-reader/codelists-reference
+    to: tools/oda-reader
+  - from: tools/oda-reader/crdf
+    to: tools/oda-reader
+  - from: tools/oda-reader/schema-translation
+    to: tools/oda-reader
+  - from: tools/oda-reader/why-oda-reader
+    to: tools/oda-reader
+  - from: tools/imf-reader/caching
+    to: tools/imf-reader
+  - from: tools/imf-reader/changelog
+    to: tools/imf-reader
+  - from: tools/imf-reader/sdr
+    to: tools/imf-reader
+  - from: tools/imf-reader/why-imf-reader
+    to: tools/imf-reader
+  - from: tools/dcp-tools/changelog
+    to: tools/dcp-tools
+  - from: tools/dcp-tools/cli-tools
+    to: tools/dcp-tools
+  - from: tools/dcp-tools/dc-schemas
+    to: tools/dcp-tools
+  - from: tools/dcp-tools/getting-started
+    to: tools/dcp-tools
+  - from: tools/dcp-tools/loading-data
+    to: tools/dcp-tools
+  - from: tools/dcp-tools/preparing-data
+    to: tools/dcp-tools
+  - from: tools/tossd-reader/about/amounts
+    to: tools/tossd-reader/about/pillars-and-aggregates
+  - from: tools/tossd-reader/about/reproducibility
+    to: tools/tossd-reader
+  - from: tools/tossd-reader/tutorials/reproducible-extract
+    to: tools/tossd-reader/tutorials/first-analysis
+  - from: tools/tossd-reader/how-to/aggregate-by-recipient-group
+    to: tools/tossd-reader
+  - from: tools/tossd-reader/how-to/analyse-by-keyword
+    to: tools/tossd-reader
+  - from: tools/tossd-reader/how-to/analyse-by-sdg
+    to: tools/tossd-reader
+  - from: tools/tossd-reader/how-to/analyse-by-subpillar
+    to: tools/tossd-reader
+  - from: tools/tossd-reader/how-to/analyse-instruments-and-debt
+    to: tools/tossd-reader
+  - from: tools/tossd-reader/how-to/filter-by-sector
+    to: tools/tossd-reader
+  - from: tools/tossd-reader/how-to/join-other-datasets
+    to: tools/tossd-reader
+  - from: tools/tossd-reader/how-to/look-up-codes
+    to: tools/tossd-reader
+  - from: tools/tossd-reader/how-to/provider-costs
+    to: tools/tossd-reader
+  - from: tools/tossd-reader/how-to/rank-providers
+    to: tools/tossd-reader
+  - from: tools/tossd-reader/how-to/read-published-columns
+    to: tools/tossd-reader
+  - from: tools/tossd-reader/how-to/work-offline
+    to: tools/tossd-reader
+  - from: tools/tossd-reader/how-to/compare-years
+    to: tools/tossd-reader/about/comparability

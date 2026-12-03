@@ -62,7 +62,7 @@ nav:
         children:
           - mount: oda_reader
 
-      - mount: dcp-tools
+      - external: dcp-tools
       - mount: imf-reader
       - mount: tossd-reader
 

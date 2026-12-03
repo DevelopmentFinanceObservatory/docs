@@ -254,3 +254,25 @@ def test_only_a_skill_row_may_carry_internal_dir(tmp_path: Path):
 
     with pytest.raises(RegistryError, match="may not carry internal_dir"):
         load_sources(path)
+
+
+def test_docs_url_loads_on_a_docs_row_and_is_refused_on_an_external_row(tmp_path: Path):
+    path = tmp_path / "sources.yaml"
+    path.write_text(
+        "sources:\n"
+        "  - name: a\n"
+        "    repo: ONEcampaign/a\n"
+        "    docs_url: https://docs.one.org/tools/a/\n"
+    )
+    assert load_sources(path)["a"].docs_url == "https://docs.one.org/tools/a/"
+
+    path.write_text(
+        "sources:\n"
+        "  - name: a\n"
+        "    repo: ONEcampaign/a\n"
+        "    kind: external\n"
+        "    url: https://example.org/\n"
+        "    docs_url: https://docs.one.org/tools/a/\n"
+    )
+    with pytest.raises(RegistryError, match="may not carry docs_url"):
+        load_sources(path)

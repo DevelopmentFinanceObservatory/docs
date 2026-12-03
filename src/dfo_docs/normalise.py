@@ -674,6 +674,7 @@ def _rewrite_link(
     exclusion_ctx: _ExclusionContext | None,
 ) -> str:
     target = match.group("target")
+    text = match.group("text")
 
     dialect = _MKDOCS_DIR_LINK_RE.match(target)
     if dialect is not None:
@@ -691,26 +692,25 @@ def _rewrite_link(
             return match.group(0)
         new_up = "../" * new_up_count
         fragment = dialect.group("fragment") or ""
-        new_target = f"{new_up}{dialect.group('slug')}.md{fragment}"
-        return f"[{match.group('text')}]({new_target})"
-
-    if page_dir is not None:
+        target = f"{new_up}{dialect.group('slug')}.md{fragment}"
+    elif page_dir is not None:
         sibling = _EXTENSIONLESS_SIBLING_RE.match(target)
         if sibling is not None and (page_dir / f"{sibling.group('slug')}.md").is_file():
             fragment = sibling.group("fragment") or ""
-            new_target = f"./{sibling.group('slug')}.md{fragment}"
-            return f"[{match.group('text')}]({new_target})"
+            target = f"./{sibling.group('slug')}.md{fragment}"
 
+    # The rewrites above yield a `.md` target, so a directory-form or extensionless link to
+    # an excluded page reaches the same check as a plain `.md` link.
     if exclusion_ctx is not None:
-        rewritten = _rewrite_excluded_link(match, target, exclusion_ctx)
+        rewritten = _rewrite_excluded_link(text, target, exclusion_ctx)
         if rewritten is not None:
             return rewritten
 
-    return match.group(0)
+    return f"[{text}]({target})" if target != match.group("target") else match.group(0)
 
 
 def _rewrite_excluded_link(
-    match: re.Match[str], target: str, ctx: _ExclusionContext
+    text: str, target: str, ctx: _ExclusionContext
 ) -> str | None:
     """Rewrite `target` to `ctx.docs_url` if it resolves into `ctx.excluded`, or return
     None if it does not (including every non-`.md` target, which `excluded` never
@@ -742,4 +742,4 @@ def _rewrite_excluded_link(
     fragment = parsed.group("fragment") or ""
     directory_url = f"{candidate[: -len('.md')]}/"
     new_target = f"{ctx.docs_url.rstrip('/')}/{directory_url}{fragment}"
-    return f"[{match.group('text')}]({new_target})"
+    return f"[{text}]({new_target})"

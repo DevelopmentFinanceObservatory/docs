@@ -461,7 +461,7 @@ def _source_pages(
             kind=PageKind.PAGE,
             corpus_root=corpus_root,
             excluded=sidecar.excluded,
-            docs_url=sidecar.docs_url,
+            docs_url=fetched.source.docs_url or sidecar.docs_url,
         )
         for nav_entry in sidecar.nav
     ]
