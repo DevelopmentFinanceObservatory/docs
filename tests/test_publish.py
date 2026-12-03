@@ -80,7 +80,15 @@ def _corpus(
 ) -> Path:
     files = {
         "index.md": _PAGE,
-        "meta.json": json.dumps({"pages": ["index", "guide", "skills"]}),
+        "meta.json": json.dumps(
+            {
+                "pages": ["index", "guide", "skills"],
+                "tabs": [
+                    {"title": "A", "icon": "note", "paths": ["guide", "skills"]},
+                    {"title": "B", "icon": "edit", "paths": []},
+                ],
+            }
+        ),
         "guide/index.md": _PAGE,
         "guide/meta.json": json.dumps({"pages": [] if drop_guide else ["one"]}),
         "skills/meta.json": json.dumps({"pages": ["alpha"]}),

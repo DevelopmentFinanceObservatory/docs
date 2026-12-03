@@ -16,6 +16,7 @@ from dfo_docs.site_checks import (
     check_site_files,
     load_baseline,
     load_required_pages,
+    load_tabs,
 )
 
 _REPO = Path(__file__).resolve().parent.parent
@@ -35,6 +36,19 @@ def _meta(*pages: str) -> str:
     return json.dumps({"pages": list(pages)})
 
 
+def _root_meta(tabs: object) -> str:
+    return json.dumps(
+        {"pages": ["index", "...shared", "guide", "skills", "(group)"], "tabs": tabs}
+    )
+
+
+_TABS = [
+    {"title": "A", "icon": "note", "paths": ["guide", "extra"]},
+    {"title": "B", "icon": "book", "paths": ["shared", "skills/alpha"]},
+    {"title": "Empty", "icon": "edit", "paths": []},
+]
+
+
 def _valid(root: Path) -> Path:
     """A corpus that breaks no rule: a nav group, skill spreads, a folder page, a page
     whose name ends in `index`, and a folder spread before it is listed by name."""
@@ -42,7 +56,7 @@ def _valid(root: Path) -> Path:
         root,
         {
             "index.md": _PAGE,
-            "meta.json": _meta("index", "...shared", "guide", "skills", "(group)"),
+            "meta.json": _root_meta(_TABS),
             "guide/index.md": _PAGE,
             "guide/meta.json": _meta("one", "search-index", "../shared"),
             "guide/one.md": _PAGE,
@@ -89,6 +103,58 @@ def test_a_valid_corpus_passes(tmp_path):
     )
 
 
+def _tab_errors(root: Path, tabs: object) -> list[str | None]:
+    (root / "meta.json").write_text(_root_meta(tabs))
+    return [
+        finding.path
+        for finding in check_site_files(
+            root, required_pages=(), redirects=(), baseline=_NO_BASELINE
+        )
+    ]
+
+
+@pytest.mark.parametrize(
+    ("tabs", "paths"),
+    [
+        # `shared` matches `shared/page` but `share` and `guide-v2` match nothing.
+        (
+            [
+                {"title": "A", "icon": "i", "paths": ["guide", "extra", "shared"]},
+                {"title": "B", "icon": "i", "paths": ["skills", "guide-v2"]},
+            ],
+            ["guide-v2"],
+        ),
+        # the same path in two tabs
+        (
+            [
+                {"title": "A", "icon": "i", "paths": ["guide", "extra", "shared"]},
+                {"title": "B", "icon": "i", "paths": ["skills", "shared"]},
+            ],
+            ["shared"],
+        ),
+        # a page no tab holds: `extra` and everything under `skills`
+        (
+            [{"title": "A", "icon": "i", "paths": ["guide", "shared"]}],
+            ["extra", "skills/alpha", "skills/alpha/references/flow"],
+        ),
+        # a list that is absent or malformed
+        (None, ["meta.json"]),
+        ([{"title": "A", "paths": ["guide"]}], ["meta.json"]),
+    ],
+    ids=["names-nothing", "two-tabs", "unplaced-page", "no-list", "no-icon"],
+)
+def test_tabs_must_place_every_page_once_on_real_paths(tmp_path, tabs, paths):
+    assert _tab_errors(_valid(tmp_path), tabs) == paths
+
+
+def test_a_longer_path_takes_the_page_from_its_folder(tmp_path):
+    tabs = [
+        {"title": "A", "icon": "i", "paths": ["guide", "shared", "skills"]},
+        {"title": "B", "icon": "i", "paths": ["extra", "guide/one"]},
+    ]
+    assert _tab_errors(_valid(tmp_path), tabs) == []
+
+
 def test_raw_html_outside_code_is_an_error(tmp_path):
     root = _valid(tmp_path)
     (root / "extra.md").write_text(
@@ -108,6 +174,8 @@ def test_a_page_no_meta_lists_is_an_error(tmp_path):
     (root / "(orphan)").mkdir()
     (root / "(orphan)/meta.json").write_text(_meta("../lost"))
     (root / "lost.md").write_text(_PAGE)
+    tabs = [*_TABS, {"title": "C", "icon": "i", "paths": ["lost"]}]
+    (root / "meta.json").write_text(_root_meta(tabs))
     findings = check_site_files(
         root, required_pages=(), redirects=(), baseline=_NO_BASELINE
     )
@@ -152,3 +220,17 @@ def test_the_baseline_file_holds_the_urls_production_served():
     assert (len(set(baseline.pages)), len(set(baseline.files))) == (108, 14)
     assert "" in baseline.pages
     assert all(name.endswith(".zip") for name in baseline.files)
+
+
+def test_the_hub_lists_five_tabs_and_a_row_needs_its_keys(tmp_path):
+    assert [tab.title for tab in load_tabs(_REPO / "hub.yaml")] == [
+        "Use the DFO",
+        "Data",
+        "Build with the DFO",
+        "Reference",
+        "Technical blog",
+    ]
+    file = tmp_path / "hub.yaml"
+    file.write_text("tabs:\n  - title: A\n    paths: [x]\n")
+    with pytest.raises(SiteChecksError):
+        load_tabs(file)

@@ -30,7 +30,7 @@ from markdown_it import MarkdownIt
 from dfo_docs.guards import Finding, Severity
 from dfo_docs.models import Manifest, NavKind, NavNode, Page, PageKind
 from dfo_docs.normalise import FRONTMATTER_RE, convert_admonitions
-from dfo_docs.site_checks import Baseline, Redirect, check_site_files
+from dfo_docs.site_checks import Baseline, Redirect, Tab, check_site_files
 
 CONTRACT_VERSION = 1
 CORPUS_FILE = "corpus.json"
@@ -114,6 +114,7 @@ def build_site_corpus(
     manifest_root: Path,
     out_dir: Path,
     root_title: str,
+    tabs: Sequence[Tab],
     required_pages: Sequence[str],
     redirects: Sequence[Redirect],
     baseline: Baseline,
@@ -121,13 +122,13 @@ def build_site_corpus(
     """Write the contract layout of `manifest`'s pages to `out_dir`.
 
     `manifest_root` is the directory each `Page.corpus_path` and `Page.bundle_path` is
-    relative to. `root_title` is the root `meta.json` title. Returns an error for each
+    relative to. `root_title` is the root `meta.json` title and `tabs` its `tabs` list. Returns an error for each
     relative or `/docs` link that names no page or file, and for each contract rule the
     pages break: two pages at one file, a level-1 heading below the leading one, a
     group with a landing page and no pages below it, a folder of pages with no
     `meta.json`, and a build with no `dfo-docs` commit to version.
     `site_checks.check_site_files` adds the errors for raw HTML, pages no `meta.json`
-    lists, a page of `required_pages` missing, a redirect whose target is not a
+    lists, a break in the tab rules, a page of `required_pages` missing, a redirect whose target is not a
     page or whose source is a page, and a `baseline` page or file the corpus
     neither serves nor redirects. `redirects` go into `corpus.json`.
     """
@@ -150,6 +151,11 @@ def build_site_corpus(
         if folder.title is not None:
             meta["title"] = folder.title
         meta["pages"] = folder.pages
+        if not directory:
+            meta["tabs"] = [
+                {"title": tab.title, "icon": tab.icon, "paths": list(tab.paths)}
+                for tab in tabs
+            ]
         _write(
             out_dir / directory / META_FILE,
             json.dumps(meta, indent=2, ensure_ascii=False) + "\n",

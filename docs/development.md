@@ -145,6 +145,10 @@ Only with `--site-out`. The build names the page and the link. Fix the link in t
 
 Only with `--site-out`. The docs refuse HTML outside code blocks, since they share an origin with signed-in sessions. The build names the file and line. Rewrite the markup as Markdown, or put it in a code block.
 
+### A page in no tab
+
+Only with `--site-out`. A page other than the home matches no `paths` entry of the `tabs` list in `hub.yaml`, a path appears in two tabs, or a path names no page or folder. Add the folder to a tab, or fix the path. The matching rule is in the contract ("Tabs").
+
 ### A page in no `meta.json`
 
 Only with `--site-out`. The page is in the corpus but the nav never reaches it. Add it to its source's nav (the sidecar or `hub.yaml`).

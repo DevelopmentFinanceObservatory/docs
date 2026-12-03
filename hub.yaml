@@ -6,6 +6,25 @@
 
 title: DFO Docs
 
+# The site's area tabs, written into the root meta.json. A page belongs to the tab whose
+# `paths` entry is its longest prefix; see docs/contracts/docs-corpus.md ("Tabs").
+tabs:
+  - title: Use the DFO
+    icon: note
+    paths: [get-started, mcp, skills/what-a-skill-is, skills/use-in-your-agent, build/share]
+  - title: Data
+    icon: list
+    paths: [data, about]
+  - title: Build with the DFO
+    icon: embed
+    paths: [build, api, tools]
+  - title: Reference
+    icon: book
+    paths: [skills]
+  - title: Technical blog
+    icon: edit
+    paths: []
+
 nav:
   - title: Home
     page: index.md

@@ -185,7 +185,12 @@ def _registry(root: Path, *, override: dict[str, str] | None = None) -> Path:
             "    url: https://ext.example/\n    path: tools/ext\n    title: Ext\n"
         ),
         "hub.yaml": (
-            "title: DFO Docs\nnav:\n"
+            "title: DFO Docs\n"
+            "tabs:\n"
+            "  - title: Learn\n    icon: note\n    paths: [guide, skills]\n"
+            "  - title: Packages\n    icon: book\n    paths: [tools]\n"
+            "  - title: Blog\n    icon: edit\n    paths: []\n"
+            "nav:\n"
             "  - title: Home\n    page: index.md\n"
             "  - title: Guide\n    children:\n"
             "      - title: Start\n        page: guide/start.md\n"
@@ -276,7 +281,15 @@ def test_meta_json_orders_the_nav_with_group_folders_and_external_links(built):
         for path in site.rglob("meta.json")
     }
     assert metas == {
-        ".": {"title": "DFO Docs", "pages": ["index", "guide", "skills", "tools"]},
+        ".": {
+            "title": "DFO Docs",
+            "pages": ["index", "guide", "skills", "tools"],
+            "tabs": [
+                {"title": "Learn", "icon": "note", "paths": ["guide", "skills"]},
+                {"title": "Packages", "icon": "book", "paths": ["tools"]},
+                {"title": "Blog", "icon": "edit", "paths": []},
+            ],
+        },
         "guide": {"title": "Guide", "pages": ["start", "next"]},
         "skills": {"title": "Skills", "pages": ["use-in-your-agent", "(all-skills)"]},
         "skills/(all-skills)": {
@@ -437,6 +450,16 @@ def test_an_unresolved_link_refuses_the_build(tmp_path, capsys):
     )
     assert "[error]" in report
     assert "gone.md" in report
+
+
+def test_a_page_in_no_tab_refuses_the_build(tmp_path, capsys):
+    hub = (_registry(tmp_path / "probe") / "hub.yaml").read_text()
+    report = _refused(
+        tmp_path,
+        capsys,
+        {"hub.yaml": hub.replace("paths: [tools]", "paths: []")},
+    )
+    assert "/docs/tools/pkg/usage is in no tab" in report
 
 
 def test_redirects_are_copied_into_corpus_json(tmp_path):
