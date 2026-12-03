@@ -140,8 +140,20 @@ def _tab_errors(root: Path, tabs: object) -> list[str | None]:
         # a list that is absent or malformed
         (None, ["meta.json"]),
         ([{"title": "A", "paths": ["guide"]}], ["meta.json"]),
+        ([{"title": "", "icon": "i", "paths": ["guide"]}], ["meta.json"]),
+        ([{"title": "A", "icon": "i", "paths": [""]}], ["meta.json"]),
+        ([{"title": "A", "icon": "i", "paths": ["guide/"]}], ["meta.json"]),
     ],
-    ids=["names-nothing", "two-tabs", "unplaced-page", "no-list", "no-icon"],
+    ids=[
+        "names-nothing",
+        "two-tabs",
+        "unplaced-page",
+        "no-list",
+        "no-icon",
+        "empty-title",
+        "empty-path",
+        "trailing-slash",
+    ],
 )
 def test_tabs_must_place_every_page_once_on_real_paths(tmp_path, tabs, paths):
     assert _tab_errors(_valid(tmp_path), tabs) == paths

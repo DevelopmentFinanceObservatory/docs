@@ -352,7 +352,8 @@ def _unlisted_pages(out_dir: Path) -> list[Finding]:
 
 
 def _tab_findings(out_dir: Path, pages: set[str]) -> list[Finding]:
-    """Errors for the root `meta.json` `tabs` list: a missing or malformed list, a
+    """Errors for the root `meta.json` `tabs` list: a missing or malformed list (a row
+    without a title or icon, or a path that is empty or has a slash at either end), a
     path in two tabs, a path that names no page or folder, and a page, other than the
     home page, that no tab path is a prefix of."""
     raw = json.loads((out_dir / META_FILE).read_text()).get("tabs")
@@ -363,9 +364,12 @@ def _tab_findings(out_dir: Path, pages: set[str]) -> list[Finding]:
         if (
             not isinstance(row, dict)
             or not isinstance(row.get("title"), str)
+            or not row["title"]
             or not isinstance(row.get("icon"), str)
             or not isinstance(paths, list)
-            or not all(isinstance(entry, str) for entry in paths)
+            or not all(
+                isinstance(entry, str) and _is_tab_path(entry) for entry in paths
+            )
         ):
             rows = []
             break
@@ -413,6 +417,12 @@ def _tab_findings(out_dir: Path, pages: set[str]) -> list[Finding]:
         if page and not any(_within(page, entry) for entry in owner)
     )
     return findings
+
+
+def _is_tab_path(entry: str) -> bool:
+    """Whether `entry` is a non-empty path with no slash at either end, the form the
+    site's tab schema accepts."""
+    return bool(entry) and not entry.startswith("/") and not entry.endswith("/")
 
 
 def _within(page: str, entry: str) -> bool:

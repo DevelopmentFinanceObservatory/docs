@@ -170,7 +170,9 @@ Each tab has a `title`, an `icon` name for the site to resolve, and `paths`: pag
 - An entry that is neither a page nor a folder holding pages is an error.
 - A tab with an empty `paths` list is valid. The site hides it.
 
-The `tabs` key is additive, so the contract stays at version 1. The Fumadocs meta schema accepts unknown keys, and the site reads the list from the file.
+Each row needs a non-empty `title`, an `icon`, and `paths` entries that are non-empty and carry no slash at either end. The site refuses a version whose list breaks these rules and keeps serving the version before it.
+
+The `tabs` key is additive, so the contract stays at version 1. The site's meta schema declares `tabs` and drops other unknown keys.
 
 ## External packages
 
