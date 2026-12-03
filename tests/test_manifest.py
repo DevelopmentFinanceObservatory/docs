@@ -686,10 +686,12 @@ def test_nav_tree_orders_dcp_tools_after_oda_group_per_hub_yaml(tmp_path):
         docs_dir = sources[name].docs_dir
         (repo / docs_dir).mkdir(parents=True)
         if sources[name].kind is SourceKind.SKILL:
-            (repo / docs_dir / "example").mkdir()
-            (repo / docs_dir / "example" / "SKILL.md").write_text(
-                "---\nname: example\ndescription: Covers an example.\n---\n"
-            )
+            # The row's exclude patterns name skill directories, and each must match one.
+            for skill in ("example", *sources[name].exclude):
+                (repo / docs_dir / skill).mkdir()
+                (repo / docs_dir / skill / "SKILL.md").write_text(
+                    f"---\nname: {skill}\ndescription: Covers an example.\n---\n"
+                )
         else:
             _write_stand_in_docs(repo, sources[name])
         _commit_all(repo, "init")
@@ -900,7 +902,7 @@ def test_skill_corpus_files_carry_the_header_and_keep_links(tmp_path):
 
     install = (
         "To load this skill in your own agent, see [Use skills in your own agent]"
-        "(../../hub/skills/use-in-your-agent.md). "
+        "(../../hub/use/skills-in-your-agent.md). "
         "[Download this skill as a zip](../alpha.zip)."
     )
     alpha = (corpus_root / "dfo-skills" / "alpha" / "SKILL.md").read_text()

@@ -88,7 +88,8 @@ class Source:
     enabled: bool = True
     reason: str | None = None
     exclude: tuple[str, ...] = ()
-    """Glob patterns, matched against a nav entry's docs-root-relative path, kept out of the corpus.
+    """Glob patterns kept out of the corpus. On a `kind: docs` row each matches a nav entry's
+    docs-root-relative path; on a `kind: skill` row each matches a skill's directory name.
 
     A pattern matching nothing is an error rather than a no-op, so a pattern left behind by an
     upstream rename is reported instead of silently admitting the pages it used to hold out.

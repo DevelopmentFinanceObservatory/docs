@@ -78,7 +78,12 @@ def test_lead_joins_a_description_broken_across_lines():
     assert skill_lead("Covers one\nthing. Then more.") == "Covers one thing."
 
 
-def _fetched(tmp_path: Path, *, internal_dir: str | None = None) -> Fetched:
+def _fetched(
+    tmp_path: Path,
+    *,
+    internal_dir: str | None = None,
+    exclude: tuple[str, ...] = (),
+) -> Fetched:
     repo_root = tmp_path / "repo"
     docs_root = repo_root / "skills"
     docs_root.mkdir(parents=True)
@@ -90,6 +95,7 @@ def _fetched(tmp_path: Path, *, internal_dir: str | None = None) -> Fetched:
         path="skills",
         title="All skills",
         internal_dir=internal_dir,
+        exclude=exclude,
     )
     return Fetched(
         source=source, repo_root=repo_root, docs_root=docs_root, commit="0" * 40
@@ -267,6 +273,27 @@ def test_drift_warns_on_markdown_no_skill_publishes(tmp_path):
     ]
 
 
+def test_excluded_skill_is_left_out_and_its_files_do_not_drift(tmp_path):
+    fetched = _fetched(tmp_path, exclude=("faq",))
+    _write(fetched.docs_root / "alpha" / "SKILL.md", _skill_md("alpha"))
+    _write(fetched.docs_root / "faq" / "SKILL.md", _skill_md("faq"))
+    _write(fetched.docs_root / "faq" / "references" / "privacy.md", "# Privacy\n")
+    _write(fetched.docs_root / "faq" / "notes.md", "# Notes\n")
+
+    skills = load_skills(fetched)
+
+    assert [skill.directory for skill in skills] == ["alpha"]
+    assert check_skill_drift(fetched, skills) == []
+
+
+def test_exclude_pattern_matching_no_skill_fails_naming_it(tmp_path):
+    fetched = _fetched(tmp_path, exclude=("faq",))
+    _write(fetched.docs_root / "alpha" / "SKILL.md", _skill_md("alpha"))
+
+    with pytest.raises(SkillError, match="'faq'"):
+        load_skills(fetched)
+
+
 _SKILL = Skill(
     directory="alpha",
     name="alpha",
@@ -275,10 +302,10 @@ _SKILL = Skill(
     root=Path("skills"),
     ships=True,
 )
-_INSTALL_LINK = "../../hub/skills/use-in-your-agent.md"
+_INSTALL_LINK = "../../hub/use/skills-in-your-agent.md"
 _INSTALL = (
     "To load this skill in your own agent, see "
-    "[Use skills in your own agent](../../hub/skills/use-in-your-agent.md). "
+    "[Use skills in your own agent](../../hub/use/skills-in-your-agent.md). "
     "[Download this skill as a zip](../alpha.zip)."
 )
 

@@ -12,16 +12,15 @@ The site publishes hub pages from Markdown files under `content/hub/` in this re
 dfo-docs/
 ├── content/hub/          hub pages; a page's URL is its path here
 │   ├── index.md          Home, published at /docs
-│   ├── get-started/      tutorials, one per way into the DFO
 │   ├── build/            how-tos for taking data and charts into your own work
-│   ├── data/             how the data is modelled: explanation and reference
-│   ├── skills/           what a skill is and how to use one
-│   └── about/            citation and licence
+│   ├── data/             where the data comes from, how it is modelled, and how to cite it
+│   ├── reference/        reference pages, such as the MCP server's tools
+│   └── use/              using the DFO: Studio, /data, assistants, and skills
 ├── hub.yaml              the nav: hub pages, grouping headings, and source mounts
 └── sources.yaml          the registry of source repositories
 ```
 
-A hub page publishes at its path under `content/hub/` without the `.md` suffix, so `content/hub/data/glossary.md` publishes at `/docs/data/glossary`. Its place in the nav comes from `hub.yaml`, so a page can move in the nav without changing its URL. Only pages named in `hub.yaml` publish.
+A hub page publishes at its path under `content/hub/` without the `.md` suffix, so `content/hub/data/cite.md` publishes at `/docs/data/cite`. Its place in the nav comes from `hub.yaml`, so a page can move in the nav without changing its URL. Only pages named in `hub.yaml` publish.
 
 A source repository with several pages groups them by mode in `tutorials/`, `how-to/` and `about/`, as `tossd-reader` does.
 

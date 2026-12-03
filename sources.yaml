@@ -116,13 +116,8 @@ sources:
     docs_dir: docs/guide
     path: api
     title: API
-
-  - name: dfo-ai
-    repo: DevelopmentFinanceObservatory/ai
-    ref: dev
-    docs_dir: docs/guide
-    path: mcp
-    title: AI assistants (MCP)
+    exclude:
+      - quickstart.md
 
   - name: dfo-skills
     repo: DevelopmentFinanceObservatory/skills
@@ -132,6 +127,8 @@ sources:
     internal_dir: internal/skills
     path: skills
     title: All skills
+    exclude:
+      - dfo-faq
 
   # Self-published tier: API reference generated from installed Python, so it stays on its own
   # versioned domain. The manifest carries a URL and a card, not a fetched file.

@@ -187,7 +187,7 @@ def _registry(root: Path, *, override: dict[str, str] | None = None) -> Path:
         "hub.yaml": (
             "title: DFO Docs\n"
             "tabs:\n"
-            "  - title: Learn\n    icon: note\n    paths: [guide, skills]\n"
+            "  - title: Learn\n    icon: note\n    paths: [guide, skills, use]\n"
             "  - title: Packages\n    icon: book\n    paths: [tools]\n"
             "  - title: Blog\n    icon: edit\n    paths: []\n"
             "nav:\n"
@@ -196,8 +196,9 @@ def _registry(root: Path, *, override: dict[str, str] | None = None) -> Path:
             "      - title: Start\n        page: guide/start.md\n"
             "      - title: Next\n        page: guide/next.md\n"
             "  - title: Skills\n    children:\n"
-            "      - title: Use in your agent\n        page: skills/use-in-your-agent.md\n"
             "      - mount: dfo-skills\n"
+            "  - title: Use\n    children:\n"
+            "      - title: Use in your agent\n        page: use/skills-in-your-agent.md\n"
             "  - title: Python packages\n    children:\n"
             "      - title: ODA\n        children:\n          - mount: pkg\n"
             "      - external: ext\n"
@@ -205,7 +206,7 @@ def _registry(root: Path, *, override: dict[str, str] | None = None) -> Path:
         "content/hub/index.md": "# Home\n\nStart with [the guide](guide/start.md).\n",
         "content/hub/guide/start.md": _START,
         "content/hub/guide/next.md": "# Next\n",
-        "content/hub/skills/use-in-your-agent.md": "# Use in your agent\n",
+        "content/hub/use/skills-in-your-agent.md": "# Use in your agent\n",
         "roadmap/index.yaml": "- id: data\n  label: Data\n",
         "roadmap/data.yaml": "track: data\ncategories: []\nentries: []\n",
         "required-pages.yaml": _REQUIRED_PAGES,
@@ -249,7 +250,6 @@ def test_files_sit_at_their_url_paths(built):
         "guide/start.md",
         "guide/next.md",
         "skills/meta.json",
-        "skills/use-in-your-agent.md",
         "skills/(all-skills)/meta.json",
         "skills/(sources)/meta.json",
         "skills/(domains)/meta.json",
@@ -262,6 +262,8 @@ def test_files_sit_at_their_url_paths(built):
         "skills/alpha.zip",
         "skills/beta.md",
         "skills/beta.zip",
+        "use/meta.json",
+        "use/skills-in-your-agent.md",
         "tools/meta.json",
         "tools/(oda)/meta.json",
         "tools/ext.md",
@@ -283,15 +285,16 @@ def test_meta_json_orders_the_nav_with_group_folders_and_external_links(built):
     assert metas == {
         ".": {
             "title": "DFO Docs",
-            "pages": ["index", "guide", "skills", "tools"],
+            "pages": ["index", "guide", "skills", "use", "tools"],
             "tabs": [
-                {"title": "Learn", "icon": "note", "paths": ["guide", "skills"]},
+                {"title": "Learn", "icon": "note", "paths": ["guide", "skills", "use"]},
                 {"title": "Packages", "icon": "book", "paths": ["tools"]},
                 {"title": "Blog", "icon": "edit", "paths": []},
             ],
         },
         "guide": {"title": "Guide", "pages": ["start", "next"]},
-        "skills": {"title": "Skills", "pages": ["use-in-your-agent", "(all-skills)"]},
+        "skills": {"title": "Skills", "pages": ["(all-skills)"]},
+        "use": {"title": "Use", "pages": ["skills-in-your-agent"]},
         "skills/(all-skills)": {
             "title": "All skills",
             "pages": ["../(sources)", "../(domains)"],

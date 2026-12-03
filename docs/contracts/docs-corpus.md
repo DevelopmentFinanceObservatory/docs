@@ -11,7 +11,7 @@ A page's path in the corpus is its URL path under `/docs`, with `.md` added. The
 | URL                              | File                          |
 | -------------------------------- | ----------------------------- |
 | `/docs`                          | `index.md`                    |
-| `/docs/build/share`              | `build/share.md`              |
+| `/docs/use/studio`               | `use/studio.md`               |
 | `/docs/tools/oda-reader`         | `tools/oda-reader/index.md`   |
 | `/docs/tools/oda-reader/caching` | `tools/oda-reader/caching.md` |
 | `/docs/skills/oda-measures.zip`  | `skills/oda-measures.zip`     |
@@ -35,17 +35,17 @@ The build refuses any `.mdx`, `.js`, `.ts` or other `.json` file. `@fumadocs/loc
 
 A page is a `.md` file that opens with YAML front matter. Values are strings, quoted where YAML would read them as another type, such as a timestamp.
 
-| Key             | Required              | Meaning                                                                                                                                                                                             |
-| --------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`            | yes                   | The page's id, unique in the corpus and stable when the page moves. It is the id the manifest gives the page, which the site and `dfo-docsync` refer to, such as `hub/build/share` or `oda_reader`. |
-| `title`         | yes                   | The page title, shown as its heading, in the nav, and in the browser tab.                                                                                                                           |
-| `description`   | no                    | One sentence, used as the meta description and in search results.                                                                                                                                   |
-| `kind`          | no                    | `page` (the default), `skill` for an agent skill's page, or `external` for a package documented elsewhere.                                                                                          |
-| `external_url`  | with `kind: external` | Where the package's own documentation lives.                                                                                                                                                        |
-| `source_repo`   | no                    | The GitHub repository the page comes from, as `owner/name`.                                                                                                                                         |
-| `source_path`   | no                    | The file's path in that repository.                                                                                                                                                                 |
-| `source_commit` | no                    | The commit the build read.                                                                                                                                                                          |
-| `last_modified` | no                    | When that file last changed, in UTC ISO 8601 with a trailing `Z`.                                                                                                                                   |
+| Key             | Required              | Meaning                                                                                                                                                                                            |
+| --------------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`            | yes                   | The page's id, unique in the corpus and stable when the page moves. It is the id the manifest gives the page, which the site and `dfo-docsync` refer to, such as `hub/use/studio` or `oda_reader`. |
+| `title`         | yes                   | The page title, shown as its heading, in the nav, and in the browser tab.                                                                                                                          |
+| `description`   | no                    | One sentence, used as the meta description and in search results.                                                                                                                                  |
+| `kind`          | no                    | `page` (the default), `skill` for an agent skill's page, or `external` for a package documented elsewhere.                                                                                         |
+| `external_url`  | with `kind: external` | Where the package's own documentation lives.                                                                                                                                                       |
+| `source_repo`   | no                    | The GitHub repository the page comes from, as `owner/name`.                                                                                                                                        |
+| `source_path`   | no                    | The file's path in that repository.                                                                                                                                                                |
+| `source_commit` | no                    | The commit the build read.                                                                                                                                                                         |
+| `last_modified` | no                    | When that file last changed, in UTC ISO 8601 with a trailing `Z`.                                                                                                                                  |
 
 The build refuses any other key. A skill's own front matter (`name`, `license`) stays in its repository and its zip. The build writes the skill page's header from it.
 
@@ -57,12 +57,12 @@ The build removes HTML comments and refuses raw HTML outside code blocks, since 
 
 A link is resolved against the path of the file it is written in.
 
-| Target                   | Written as                                                 | Example from `build/share.md`                                         |
-| ------------------------ | ---------------------------------------------------------- | --------------------------------------------------------------------- |
-| Another docs page        | A relative path to its `.md` file, with an optional anchor | `embed.md`, `../data/glossary.md#oda`, `../tools/oda-reader/index.md` |
-| A file in the corpus     | A relative path to the file                                | `../skills/oda-measures.zip`                                          |
-| Another page of the site | An absolute path                                           | `/data/sources`, `/studio`                                            |
-| Anything else            | An absolute URL                                            | `https://www.oecd.org/dac/`                                           |
+| Target                   | Written as                                                 | Example from a page in `build/`                                            |
+| ------------------------ | ---------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Another docs page        | A relative path to its `.md` file, with an optional anchor | `embed.md`, `../data/bundle.md#file-names`, `../tools/oda-reader/index.md` |
+| A file in the corpus     | A relative path to the file                                | `../skills/oda-measures.zip`                                               |
+| Another page of the site | An absolute path                                           | `/data/sources`, `/studio`                                                 |
+| Anything else            | An absolute URL                                            | `https://www.oecd.org/dac/`                                                |
 
 A link to a docs page through an absolute `/docs/...` path is rewritten by the build into the relative form, so the link check covers every link between docs pages. Since files sit at their URL paths, a relative link resolves to the same target in the corpus, in the published archive, and in an offline link check.
 
@@ -83,7 +83,7 @@ An admonition is a GitHub alert, a block quote whose first line is the kind mark
 
 The kinds are `NOTE`, `TIP`, `IMPORTANT`, `WARNING` and `CAUTION`. An alert carries no title. The build turns an MkDocs `!!! kind "Title"` block into an alert and its title into a bold first line, as `src/dfo_docs/normalise.py` does.
 
-Fumadocs ships no parser for GitHub alerts, so the site adds a remark plugin that turns each one into its callout component. Alerts are used because they render on GitHub, where source pages are written and reviewed, and read cleanly in the Markdown twin. Fumadocs' Docusaurus-style `:::note` blocks need `remark-directive`, which also reads any `:name` in prose as an inline directive. In `content/hub/build/api-keys.md` it turns `00:00 UTC` into a directive three times.
+Fumadocs ships no parser for GitHub alerts, so the site adds a remark plugin that turns each one into its callout component. Alerts are used because they render on GitHub, where source pages are written and reviewed, and read cleanly in the Markdown twin. Fumadocs' Docusaurus-style `:::note` blocks need `remark-directive`, which also reads any `:name` in prose as an inline directive. It turns a time such as `00:00 UTC` in prose into a directive.
 
 ### Tabs
 
@@ -124,7 +124,7 @@ A `meta.json` sets a folder's nav entry in Fumadocs' own [meta format](https://f
 ```json
 {
   "title": "Build with the DFO",
-  "pages": ["share", "embed", "use-data-in-code", "api-keys", "../api"]
+  "pages": ["quickstart", "embed", "use-data-in-code", "keys-and-limits", "../api"]
 }
 ```
 
@@ -134,7 +134,7 @@ A `meta.json` sets a folder's nav entry in Fumadocs' own [meta format](https://f
 
 | Entry                                                          | Meaning                                                                                                                             |
 | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `share`                                                        | The page `share.md`, or the folder `share/`, in this folder.                                                                        |
+| `embed`                                                        | The page `embed.md`, or the folder `embed/`, in this folder.                                                                        |
 | `../api`                                                       | A page or folder one level up. A nav group lists its pages this way, and a folder can take in a sibling, as `build` takes in `api`. |
 | `...references`                                                | The entries of the folder `references/`, placed at this level. A skill uses it to list its reference pages directly under itself.   |
 | `external:[pydeflate](https://jm-rivera.github.io/pydeflate/)` | A nav link that opens another site.                                                                                                 |
@@ -152,9 +152,9 @@ The root `meta.json` holds a `tabs` list that splits the corpus into the site's 
 ```json
 {
   "title": "DFO Docs",
-  "pages": ["index", "get-started", "build"],
+  "pages": ["index", "use", "build"],
   "tabs": [
-    { "title": "Use the DFO", "icon": "note", "paths": ["get-started", "build/share"] },
+    { "title": "Use the DFO", "icon": "note", "paths": ["use", "build/embed"] },
     { "title": "Build with the DFO", "icon": "embed", "paths": ["build"] },
     { "title": "Technical blog", "icon": "edit", "paths": [] }
   ]
@@ -163,7 +163,7 @@ The root `meta.json` holds a `tabs` list that splits the corpus into the site's 
 
 Each tab has a `title`, an `icon` name for the site to resolve, and `paths`: page or folder paths relative to `/docs`, without a leading slash. The build writes the list from `tabs` in the repository's `hub.yaml`.
 
-- A page belongs to the tab whose `paths` entry is its longest prefix, matched on path segments, so `api` matches `api/quickstart` and not `api-v2`. `build/share` takes that page from a tab that lists `build`.
+- A page belongs to the tab whose `paths` entry is its longest prefix, matched on path segments, so `api` matches `api/quickstart` and not `api-v2`. `build/embed` takes that page from a tab that lists `build`.
 - The home page (the empty path) belongs to no tab.
 - The same path in two tabs is an error.
 - A page other than the home that matches no entry is an error.

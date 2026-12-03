@@ -4,7 +4,7 @@ description: What spec_id and content_version name, how a definition differs fro
 
 # Versions and snapshots
 
-A StatVar defines one kind of number, and a dcid identifies a graph node. [The knowledge graph](knowledge-graph.md) explains both.
+A StatVar defines one kind of number, and a dcid identifies a graph node. [The ontology and the knowledge graph](ontology.md) explains both.
 
 Every DFO dataset carries two ids. The `spec_id` names the question. The `content_version` names one answer to it, the exact rows retrieved at one moment. Share links, downloads, and analysis tools use both. The examples on this page use the dataset for France's basic health care grants to Togo:
 
@@ -60,7 +60,7 @@ for q in "ODA standard grants for basic health care from France to Togo" \
 done
 ```
 
-The hash leaves out the StatVars the spec resolves to, the years with data, and the facet the platform picks (one edition of a figure, defined by its provenance, unit, and measurement method, as [The knowledge graph](knowledge-graph.md#facets) explains), so the id stays stable when a source adds a year or the graph gains a StatVar. Here `requested_window` is `all`, so the same `spec_id` covers each new year the OECD Creditor Reporting System (CRS) publishes.
+The hash leaves out the StatVars the spec resolves to, the years with data, and the facet the platform picks (one edition of a figure, defined by its provenance, unit, and measurement method, as [The ontology and the knowledge graph](ontology.md#facets) explains), so the id stays stable when a source adds a year or the graph gains a StatVar. Here `requested_window` is `all`, so the same `spec_id` covers each new year the OECD Creditor Reporting System (CRS) publishes.
 
 Searching only computes a `spec_id`. The first download, share link, or explicit registration writes the definition to the registry, where anyone can fetch it by id.
 
@@ -125,7 +125,7 @@ Snapshot files live in one of two tiers. The working tier keeps them for 30 days
 
 ## Where the ids appear
 
-- Share links on `/data` are short `/s/…` links. A live link stores the `spec_id` and replays the definition each time it opens. A snapshot link stores the `spec_id` and `content_version`, and the site pins the snapshot when it can. A Studio canvas or card link is live or a snapshot, as its owner chose, and the choice is reflected in the link and its embed. Existing Studio links are snapshots. [Share live data or a snapshot](../build/share.md) covers the choice.
+- Share links on `/data` are short `/s/…` links. A live link stores the `spec_id` and replays the definition each time it opens. A snapshot link stores the `spec_id` and `content_version`, and the site pins the snapshot when it can. A Studio canvas or card link is live or a snapshot, as its owner chose, and the choice is reflected in the link and its embed. Existing Studio links are snapshots. [Analyse in Studio](../use/studio.md#share-a-result) covers the choice.
 - A download is named `dfo_<sources>_<YYYY-MM-DD>_<format>_<version>.zip`, where `<version>` is the first six characters of the `content_version` after `cv_`. Its `datapackage.json` carries the full `spec_id`. [The data bundle](bundle.md) lists each file and name.
 - The DFO MCP server's `get_data` tool returns a frame reference, the pair `{spec_id, content_version}`, and every analysis tool takes one. <!-- TODO: link the DFO MCP server guide when it is public. -->
 
@@ -133,9 +133,9 @@ Snapshot files live in one of two tiers. The working tier keeps them for 30 days
 
 Keep both ids with a script, notebook, or replication package. The `content_version` fetches the exact rows you used for as long as the snapshot is kept. The `spec_id` reruns your question on current data after the snapshot expires, and those rows may differ from the ones you used.
 
-Use a snapshot link to cite the data in a report. [Cite and licence](../about/cite-and-licence.md) shows the format.
+Use a snapshot link to cite the data in a report. [Cite the DFO](cite.md) shows the format.
 
 ## Next
 
 - [The data bundle](bundle.md) lists what a download contains, including the call that reproduces it.
-- [Share live data or a snapshot](../build/share.md) shows how to pick between the two kinds of links on `/data`.
+- [Analyse in Studio](../use/studio.md#share-a-result) shows how to pick between the two kinds of links on `/data`.
