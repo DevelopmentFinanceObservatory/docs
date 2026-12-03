@@ -27,6 +27,8 @@ The build clones every enabled repository over HTTPS without credentials, normal
 
 `corpus/` and `manifest.json` are generated output that lives on the `corpus` branch. A push to `dev` runs the same build in CI and commits the result there, and that branch is what the DFO site pins and reads. A pull request into `dev` or `main` runs the build and publishes nothing.
 
+`docs/contracts/docs-corpus.md` is the contract for the corpus the website reads from the docs bucket: its file layout, `meta.json`, front matter, block syntax, version archive and `current.json` pointer.
+
 The build also runs in CI every day at 06:00 UTC.
 
 ## Editing in Google Docs
