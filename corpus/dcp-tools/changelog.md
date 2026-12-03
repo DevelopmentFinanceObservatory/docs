@@ -11,6 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-02
+
+### Changed
+- `run_ingestion_workflow`, `dcp-tools ingest` and `dcp-tools pipeline` start ingestion on a Data
+  Commons Platform 1.1.6 or 1.1.7 instance. dcp-tools requires `datacommons-admin>=1.1.6,<1.1.8`.
+  The 1.1.7 ingestion workflow creates its preprocessing job on Cloud Batch as 1.1.6 does, so
+  `check_ingestion_workflow_contract` accepts both.
+
 ## [1.2.0] - 2026-10-26
 
 ### Added
@@ -508,5 +516,6 @@ Released for external preview and testing.
 [1.0.1]: https://github.com/ONEcampaign/dcp-tools/compare/v1.0.0...v1.0.1
 [1.1.0]: https://github.com/ONEcampaign/dcp-tools/compare/v1.0.1...v1.1.0
 [1.2.0]: https://github.com/ONEcampaign/dcp-tools/compare/v1.1.0...v1.2.0
-[unreleased]: https://github.com/ONEcampaign/dcp-tools/compare/v1.2.0...HEAD
+[1.2.1]: https://github.com/ONEcampaign/dcp-tools/compare/v1.2.0...v1.2.1
+[unreleased]: https://github.com/ONEcampaign/dcp-tools/compare/v1.2.1...HEAD
 

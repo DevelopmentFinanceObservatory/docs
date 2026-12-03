@@ -182,7 +182,7 @@ $ dcp-tools upload --settings-file customDC.json --directory export/
 
 Triggers the DCP ingestion workflow that loads uploaded files into the knowledge graph, wrapping
 `run_ingestion_workflow`.
-`ingest` and `pipeline` need a DCP 1.1.6 instance.
+`ingest` and `pipeline` need a DCP 1.1.6 or later instance.
 
 ```
 dcp-tools ingest [--settings-file PATH] [--env-file PATH] [--imports a,b,c]
@@ -196,8 +196,8 @@ dcp-tools ingest [--settings-file PATH] [--env-file PATH] [--imports a,b,c]
 - **`--imports a,b,c`** (default: every import): comma-separated import names to scope the run
   to. Omit it to ingest everything under the configured GCS input folder.
 - **`--skip-workflow-contract-check`**: start the workflow without first reading its definition
-  to confirm it comes from a DCP 1.1.6 stack. Use it only when the identity starting the
-  ingestion can't be granted `roles/workflows.viewer` and you know the stack runs 1.1.6. See
+  to confirm it comes from a DCP 1.1.6 or later stack. Use it only when the identity starting the
+  ingestion can't be granted `roles/workflows.viewer` and you know the stack runs 1.1.6 or later. See
   [Loading data](loading-data.md).
 - **`--wait`**: block until the ingestion execution finishes, logging its state and current steps
   as they change, and exit `1` if it ends in any state other than `SUCCEEDED`. Wraps `wait_for_ingestion`.
