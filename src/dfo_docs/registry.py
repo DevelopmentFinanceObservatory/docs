@@ -102,6 +102,15 @@ def _parse_source(row: dict[str, Any]) -> Source:
             "whose name starts with '_' is already left out"
         )
 
+    docs_url = row.get("docs_url")
+    if docs_url is not None and kind is not SourceKind.DOCS:
+        raise RegistryError(
+            f"source {row['name']!r} may not carry docs_url; only a docs source rewrites "
+            "links to excluded pages"
+        )
+    if docs_url is not None and not isinstance(docs_url, str):
+        raise RegistryError(f"source {row['name']!r}: docs_url must be a URL")
+
     internal_dir = row.get("internal_dir")
     if internal_dir is not None and kind is not SourceKind.SKILL:
         raise RegistryError(
@@ -126,6 +135,7 @@ def _parse_source(row: dict[str, Any]) -> Source:
         enabled=row.get("enabled", True),
         reason=row.get("reason"),
         exclude=tuple(exclude),
+        docs_url=docs_url,
         internal_dir=internal_dir,
     )
 

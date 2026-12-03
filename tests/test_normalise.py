@@ -373,6 +373,40 @@ def test_link_to_a_page_not_excluded_is_left_untouched(tmp_path):
     assert "reference/query.md" not in result
 
 
+def test_directory_form_link_into_excluded_page_rewritten_to_docs_url(tmp_path):
+    docs_root = tmp_path / "docs"
+    docs_root.mkdir()
+    page_path = docs_root / "getting-started.md"
+    text = "See [Caching](../caching/#paths) and [Advanced](./advanced).\n"
+    (docs_root / "advanced.md").write_text("# Advanced\n")
+
+    result = normalise_links(
+        text,
+        page_path=page_path,
+        docs_root=docs_root,
+        source_name="oda_reader",
+        excluded=("caching.md", "advanced.md"),
+        docs_url="https://docs.one.org/tools/oda-reader/",
+    )
+
+    assert "(https://docs.one.org/tools/oda-reader/caching/#paths)" in result
+    assert "(https://docs.one.org/tools/oda-reader/advanced/)" in result
+
+
+def test_directory_form_link_into_excluded_page_without_docs_url_raises(tmp_path):
+    docs_root = tmp_path / "docs"
+    docs_root.mkdir()
+
+    with pytest.raises(NormaliseError, match=r"oda_reader.*caching\.md"):
+        normalise_links(
+            "See [Caching](../caching/).\n",
+            page_path=docs_root / "getting-started.md",
+            docs_root=docs_root,
+            source_name="oda_reader",
+            excluded=("caching.md",),
+        )
+
+
 def test_link_into_excluded_page_without_docs_url_raises(tmp_path):
     docs_root = tmp_path / "docs"
     (docs_root / "reference").mkdir(parents=True)

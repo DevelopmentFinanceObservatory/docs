@@ -50,7 +50,7 @@ Choose the starting point that matches what you want to do.
 | Pull data into a script or app                                     | The DFO API                                                           | [API quickstart](../dfo-apis/quickstart.md)                                                                                               |
 | Load OECD, IMF, or TOSSD data into Python (pandas)                 | DFO Python packages                                                   | Python packages: [ODA reader](../oda_reader/index.md), [IMF reader](../imf-reader/index.md), and [TOSSD reader](../tossd-reader/index.md) |
 | Convert amounts between currencies or to constant prices in Python | DFO Python packages                                                   | [pydeflate](/docs/tools/pydeflate)                                                                                                        |
-| Manage and load data to a Data Commons Platform instance           | DFO Python packages                                                   | [DCP tools](../dcp-tools/index.md)                                                                                                        |
+| Manage and load data to a Data Commons Platform instance           | DFO Python packages                                                   | [DCP tools](/docs/tools/dcp-tools)                                                                                                        |
 
 **Do I need an account?**
 

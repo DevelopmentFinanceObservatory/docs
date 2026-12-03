@@ -711,7 +711,7 @@ def test_nav_tree_orders_dcp_tools_after_oda_group_per_hub_yaml(tmp_path):
 
     assert order == [
         "ODA",
-        "dcp-tools",
+        "DCP tools",
         "imf-reader",
         "tossd-reader",
         "pydeflate",
@@ -719,7 +719,7 @@ def test_nav_tree_orders_dcp_tools_after_oda_group_per_hub_yaml(tmp_path):
     ]
 
     oda_index = order.index("ODA")
-    dcp_index = order.index("dcp-tools")
+    dcp_index = order.index("DCP tools")
     assert dcp_index > oda_index
 
     # sources.yaml itself lists dcp-tools before the ODA sources; the assertion above

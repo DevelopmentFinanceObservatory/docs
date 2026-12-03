@@ -93,6 +93,10 @@ class Source:
     A pattern matching nothing is an error rather than a no-op, so a pattern left behind by an
     upstream rename is reported instead of silently admitting the pages it used to hold out.
     """
+    docs_url: str | None = None
+    """On a `kind: docs` row, the base URL of the package's own published documentation. A kept
+    page's link to a page `exclude` held out is rewritten to this URL plus the page's path. It
+    takes precedence over `Sidecar.docs_url`."""
     internal_dir: str | None = None
     """On a `kind: skill` row, a second directory of skills beside `docs_dir`. Its skills are
     published like the rest and are not offered for install."""
