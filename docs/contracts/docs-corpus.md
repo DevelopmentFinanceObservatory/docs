@@ -1,0 +1,249 @@
+# Docs corpus contract
+
+The docs corpus is the directory of Markdown and nav files that the build writes and the DFO site serves at `developmentfinance.org/docs`. The site reads it at request time with Fumadocs' runtime Markdown source, [`@fumadocs/local-md`](https://fumadocs.dev/docs/next/integrations/content/local-md), and a version reaches the site by being published to a bucket and named in a pointer file. This page defines contract version 1: the layout, the page and folder files, the block syntax, and the published archive. The roadmap files stay outside it.
+
+The website repository holds a corpus that follows this contract, used by its tests, at `src/lib/docs/test/fixtures/corpus/`, and the list of docs URLs the site must keep answering at `src/lib/docs/test/fixtures/urls.json`.
+
+## Layout
+
+A page's path in the corpus is its URL path under `/docs`, with `.md` added. The site serves a page at its URL and its Markdown twin at the URL plus `.md`.
+
+| URL                              | File                          |
+| -------------------------------- | ----------------------------- |
+| `/docs`                          | `index.md`                    |
+| `/docs/build/share`              | `build/share.md`              |
+| `/docs/tools/oda-reader`         | `tools/oda-reader/index.md`   |
+| `/docs/tools/oda-reader/caching` | `tools/oda-reader/caching.md` |
+| `/docs/skills/oda-measures.zip`  | `skills/oda-measures.zip`     |
+
+A page with pages below it is the `index.md` of its folder. Every other page is a file named after its last URL segment. A corpus never holds both `x.md` and `x/index.md`.
+
+URL paths are fixed. Each path in the site's URL list keeps its page, and a page that moves leaves a redirect behind (see [Redirects](#redirects)).
+
+A folder whose name is in parentheses, such as `tools/(oda)`, is a nav group with no URL. It holds a `meta.json` and nothing else (see [Folders](#folders)).
+
+The corpus holds four kinds of file:
+
+- `.md` files, one per page.
+- `meta.json` files, one per folder that holds pages or groups them.
+- `corpus.json`, once, at the root.
+- Files the site serves as they are, at their path under `/docs`. The skill zips are the only such files.
+
+The build refuses any `.mdx`, `.js`, `.ts` or other `.json` file. `@fumadocs/local-md` compiles `.mdx` with `new Function` and imports `meta.js` and `meta.ts` as code, and the corpus gathers pages from repositories under three GitHub owners. The site passes `include: ['**/*.md', '**/meta.json']` to `localMd()`, so `local-md` reads nothing else, and the site reads `corpus.json` on its own.
+
+## Pages
+
+A page is a `.md` file that opens with YAML front matter. Values are strings, quoted where YAML would read them as another type, such as a timestamp.
+
+| Key             | Required              | Meaning                                                                                                                                                                                             |
+| --------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`            | yes                   | The page's id, unique in the corpus and stable when the page moves. It is the id the manifest gives the page, which the site and `dfo-docsync` refer to, such as `hub/build/share` or `oda_reader`. |
+| `title`         | yes                   | The page title, shown as its heading, in the nav, and in the browser tab.                                                                                                                           |
+| `description`   | no                    | One sentence, used as the meta description and in search results.                                                                                                                                   |
+| `kind`          | no                    | `page` (the default), `skill` for an agent skill's page, or `external` for a package documented elsewhere.                                                                                          |
+| `external_url`  | with `kind: external` | Where the package's own documentation lives.                                                                                                                                                        |
+| `source_repo`   | no                    | The GitHub repository the page comes from, as `owner/name`.                                                                                                                                         |
+| `source_path`   | no                    | The file's path in that repository.                                                                                                                                                                 |
+| `source_commit` | no                    | The commit the build read.                                                                                                                                                                          |
+| `last_modified` | no                    | When that file last changed, in UTC ISO 8601 with a trailing `Z`.                                                                                                                                   |
+
+The build refuses any other key. A skill's own front matter (`name`, `license`) stays in its repository and its zip. The build writes the skill page's header from it.
+
+The body starts below the title and holds no level-1 heading. The site renders `title` as the page heading and puts it at the top of the Markdown twin. Heading anchors are GitHub's slugs of the heading text, so a link written against GitHub keeps working. Fumadocs' custom anchor syntax, `## Heading [#id]`, is not used.
+
+The build removes HTML comments and refuses raw HTML outside code blocks, since the docs share an origin with signed-in sessions. HTML inside a fenced code block is code and stays.
+
+## Links
+
+A link is resolved against the path of the file it is written in.
+
+| Target                   | Written as                                                 | Example from `build/share.md`                                         |
+| ------------------------ | ---------------------------------------------------------- | --------------------------------------------------------------------- |
+| Another docs page        | A relative path to its `.md` file, with an optional anchor | `embed.md`, `../data/glossary.md#oda`, `../tools/oda-reader/index.md` |
+| A file in the corpus     | A relative path to the file                                | `../skills/oda-measures.zip`                                          |
+| Another page of the site | An absolute path                                           | `/data/sources`, `/studio`                                            |
+| Anything else            | An absolute URL                                            | `https://www.oecd.org/dac/`                                           |
+
+A link to a docs page through an absolute `/docs/...` path is rewritten by the build into the relative form, so the link check covers every link between docs pages. Since files sit at their URL paths, a relative link resolves to the same target in the corpus, in the published archive, and in an offline link check.
+
+A browser resolves a relative link against the page's URL instead, and an index page's URL has no trailing slash: in `/docs/tools/oda-reader`, `getting-started.md` would resolve to `/docs/tools/getting-started.md`. The site therefore rewrites each relative link to the target's absolute `/docs` URL, in the rendered page and in the Markdown twin.
+
+## Block syntax
+
+Pages are CommonMark with the GitHub extensions `@fumadocs/local-md` turns on for `.md` files: tables, task lists, strikethrough, and autolinks. Three more constructs are part of the contract.
+
+### Admonitions
+
+An admonition is a GitHub alert: a block quote whose first line is the kind marker alone.
+
+```md
+> [!WARNING]
+> Figures before 2010 use an older sector list.
+```
+
+The kinds are `NOTE`, `TIP`, `IMPORTANT`, `WARNING` and `CAUTION`. An alert carries no title. The build turns an MkDocs `!!! kind "Title"` block into an alert and its title into a bold first line, as `src/dfo_docs/normalise.py` does.
+
+Fumadocs ships no parser for GitHub alerts, so the site adds a remark plugin that turns each one into its callout component. Alerts are used because they render on GitHub, where source pages are written and reviewed, and read cleanly in the Markdown twin. Fumadocs' Docusaurus-style `:::note` blocks need `remark-directive`, which also reads any `:name` in prose as an inline directive. In `content/hub/build/api-keys.md` it turns `00:00 UTC` into a directive three times.
+
+### Tabs
+
+A tab set opens with a `:::tabs` line and closes with a `:::` line. A `::tab{label="Label"}` line starts each tab, and the blocks after it, up to the next tab line or the closing line, are its panel. Each of these lines stands alone, with a blank line before and after it.
+
+````md
+:::tabs
+
+::tab{label="uv"}
+
+```bash
+uv add oda-reader
+```
+
+::tab{label="pip"}
+
+Install it into the active environment:
+
+```bash
+pip install oda-reader
+```
+
+:::
+````
+
+A panel may hold any blocks, prose and lists included. A tab set may sit inside a list item, with its lines indented to the item's content. Tab sets do not nest. The build turns MkDocs Material tabs (`=== "Label"`) into this form.
+
+The site finds tab sets by these whole lines after parsing, as its `Markdown.tsx` renderer does, and does not load `remark-directive`, for the reason given under [Admonitions](#admonitions). Fumadocs' own code-block tabs (a `tab="..."` attribute on a fence) and its `npm` fence, which becomes a set of package-manager tabs, are not part of the contract. The site turns both off with `remarkCodeTabOptions: false` and `remarkNpmOptions: false`.
+
+### Code blocks
+
+A code block is a backtick fence with a lower-case language name. The only other text after the language is an optional `title="file name"`, which the site shows above the block. The build renames `py` to `python`. A fence with no language stays plain. A `mermaid` fence holds a diagram, which the site draws.
+
+## Folders
+
+A `meta.json` sets a folder's nav entry in Fumadocs' own [meta format](https://fumadocs.dev/docs/next/page-conventions#meta). The corpus uses two of its keys.
+
+```json
+{
+  "title": "Build with the DFO",
+  "pages": ["share", "embed", "use-data-in-code", "api-keys", "../api"]
+}
+```
+
+`title` is the folder's name in the nav. A folder with an `index.md` takes that page's title when `title` is absent, and its nav entry links to the page.
+
+`pages` lists the folder's nav entries in display order. Every entry is listed, and the rest syntax (`...`) is not used, so the order is the build's and a page left out of every list is a check failure. An entry takes one of four forms:
+
+| Entry                                                          | Meaning                                                                                                                             |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `share`                                                        | The page `share.md`, or the folder `share/`, in this folder.                                                                        |
+| `../api`                                                       | A page or folder one level up. A nav group lists its pages this way, and a folder can take in a sibling, as `build` takes in `api`. |
+| `...references`                                                | The entries of the folder `references/`, placed at this level. A skill uses it to list its reference pages directly under itself.   |
+| `external:[pydeflate](https://jm-rivera.github.io/pydeflate/)` | A nav link that opens another site.                                                                                                 |
+
+Each page appears in the nav once. When two folders list the same page, Fumadocs places it in the folder that lists it by path, and the build lists each page once. A nav group folder, such as `tools/(oda)`, sits in the folder whose pages it groups, and every entry in its `pages` starts with `../`. A group inside a group is listed the same way, as `../(domains)`.
+
+The root `meta.json` has the title `DFO Docs` and lists the top-level entries, with `index` first.
+
+The other keys of Fumadocs' meta format (`icon`, `defaultOpen`, `collapsible`, `root`, `pagesIndex`, `description`) are not used.
+
+## External packages
+
+A package that publishes its own documentation has two entries: a page and a nav link. The page, such as `tools/pydeflate.md`, has `kind: external` and `external_url`, and its body is one sentence that links to the package's docs. It keeps `/docs/tools/pydeflate` answering and gives search and the Markdown twin a line. Its folder's `meta.json` lists an `external:[Title](url)` entry with the same URL in place of the page, so the nav opens the package's site.
+
+## Skill zips
+
+A skill offered for install has a zip beside its folder, at `skills/<name>.zip`, served at `/docs/skills/<name>.zip`. The zip holds `<name>/SKILL.md` and `<name>/references/*.md` as committed in the skills repository. The skill's page links to it with `../<name>.zip`.
+
+## Redirects
+
+`corpus.json` lists redirects as page paths without a leading slash, where the empty string is the docs home.
+
+```json
+{ "from": "get-started/first-steps", "to": "get-started/get-data" }
+```
+
+The site answers `/docs/<from>` with a 308 to `/docs/<to>`, and `/docs/<from>.md` with a 308 to `/docs/<to>.md`. A `to` names a page in the corpus, and a `from` names no page. When a page's path changes, the build adds a redirect from the old path.
+
+## corpus.json
+
+The root `corpus.json` describes the corpus as a whole.
+
+```json
+{
+  "contract_version": 1,
+  "version": "20261203T090000Z-4c73448",
+  "generated_at": "2026-12-03T09:00:00Z",
+  "generator_commit": "4c7344877f0a5d79721509237cf89308a128e79f",
+  "redirects": []
+}
+```
+
+| Key                | Meaning                                                                                                             |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| `contract_version` | The version of this contract the corpus follows.                                                                    |
+| `version`          | The corpus version: the build's UTC start time and the first seven characters of the `dfo-docs` commit it ran from. |
+| `generated_at`     | The build's UTC start time, in ISO 8601 with a trailing `Z`.                                                        |
+| `generator_commit` | The full `dfo-docs` commit.                                                                                         |
+| `redirects`        | The redirects, as above.                                                                                            |
+
+## Published versions
+
+Each environment has its own bucket. A published version is immutable, and a pointer names the version the site serves.
+
+```text
+versions/<version>/corpus.tar.gz      every .md, meta.json and corpus.json
+versions/<version>/files/<path>       every other file, at its path under /docs
+current.json                          the pointer
+```
+
+`corpus.tar.gz` is a gzip tar of the corpus with paths relative to its root. The site downloads it, and streams the files under `files/` from the bucket on request, so a skill zip never reaches an instance's disk. A version is never overwritten.
+
+`current.json` names the version the site serves:
+
+```json
+{
+  "contract_version": 1,
+  "version": "20261203T090000Z-4c73448",
+  "archive": "versions/20261203T090000Z-4c73448/corpus.tar.gz",
+  "sha256": "9f2c…",
+  "files": "versions/20261203T090000Z-4c73448/files/",
+  "previous": "20261202T060000Z-41627bc",
+  "published_at": "2026-12-03T09:04:12Z"
+}
+```
+
+| Key                | Meaning                                                            |
+| ------------------ | ------------------------------------------------------------------ |
+| `contract_version` | The contract version of the corpus in the archive.                 |
+| `version`          | The version served.                                                |
+| `archive`          | The archive's object path in the bucket.                           |
+| `sha256`           | The archive's SHA-256, in lower-case hex.                          |
+| `files`            | The object path prefix of the version's files.                     |
+| `previous`         | The version this one replaced, or `null` for the first.            |
+| `published_at`     | When the pointer was written, in UTC ISO 8601 with a trailing `Z`. |
+
+The publisher uploads the archive and the files, then writes `current.json` as one object. A Cloud Storage object write is atomic, so a reader sees the old pointer or the new one. A rollback writes `current.json` naming an earlier version.
+
+Every build of the `dev` branch, whether started by a push, the daily schedule, or a source repository, publishes to the dev bucket and moves its pointer. A build of `main` publishes to the production bucket and moves only the production pointer, so production docs change when `dev` is merged into `main`. A pull request build publishes nothing.
+
+The site refuses a pointer or a `corpus.json` whose `contract_version` it does not know, and keeps serving the version it has.
+
+## Changing the contract
+
+Adding an optional front matter key or `corpus.json` key keeps the contract version. Any other change bumps it: a new required key, a renamed or removed key, a new value for `kind`, a new block construct, or a new file kind. The site learns to read a new version before the build emits it.
+
+## From the manifest
+
+The build's manifest (`manifest.json`, schema version 2) maps onto the contract field by field.
+
+| Manifest                                                               | Contract                                                                                                                                                                     |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pages[].id`                                                           | front matter `id`                                                                                                                                                            |
+| `pages[].path`                                                         | the file's path: `<path>.md`, or `<path>/index.md` for a page with pages below it                                                                                            |
+| `pages[].title`, `description`                                         | front matter `title`, `description`                                                                                                                                          |
+| `pages[].kind`                                                         | front matter `kind`                                                                                                                                                          |
+| `pages[].url`                                                          | front matter `external_url`, and an `external:` entry in the folder's `meta.json`                                                                                            |
+| `pages[].source_repo`, `source_path`, `source_commit`, `last_modified` | front matter of the same names                                                                                                                                               |
+| `pages[].corpus_path`                                                  | none: the file's path is its URL path                                                                                                                                        |
+| `pages[].bundle_path`                                                  | the zip at `skills/<name>.zip`                                                                                                                                               |
+| `nav`                                                                  | the `meta.json` files: a group with a URL segment becomes its folder's `title`, a group without one becomes a `(name)` folder, and `page_id` becomes the folder's `index.md` |
+| `redirects`                                                            | `corpus.json` `redirects`                                                                                                                                                    |

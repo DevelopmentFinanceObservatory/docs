@@ -2,7 +2,7 @@
 
 This repository holds the documentation of the [Development Finance Observatory](https://github.com/DevelopmentFinanceObservatory) (DFO), an initiative of [ONE Data](https://data.one.org) built on [Google Data Commons](https://datacommons.org). It also holds the build that gathers pages from the DFO's other repositories into one corpus for the DFO website.
 
-The published docs are at <https://developmentfinance.org/docs>. Public launch is expected in late 2026.
+The published docs are at <https://developmentfinance.org/docs>. The DFO launched in October 2026.
 
 This repository is under active development. Interfaces, schemas, and data may change without notice.
 
