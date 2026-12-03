@@ -1,5 +1,5 @@
 ---
-description: Add the DFO to Claude, ChatGPT, Gemini, Le Chat, Claude Code, Codex, or Gemini CLI so your assistant answers from DFO data and names its sources.
+description: Add the DFO to Claude, ChatGPT, Gemini, Mistral Vibe, Claude Code, Codex, or Gemini CLI so your assistant answers from DFO data and names its sources.
 ---
 
 # Connect an assistant
@@ -32,24 +32,25 @@ Start a new conversation, type **@** in the message box, and select DFO. Custom 
 
 ::tab{label="Gemini"}
 
-<!-- QUESTION for the owner: the Gemini app steps below (Settings, Connected Apps, Custom apps, Add a custom app, Next) come from the previous connect page and could not be checked against Google's help pages, and Google's account conditions for custom apps are left out. Confirm them in the Gemini app, or cut this tab. -->
+Custom apps work only in English, for users 18 or over in the US with a personal Google Account and Gemini's **History** on. [Google's help article](https://support.google.com/gemini/answer/17209137) has the current conditions.
 
-1. In [Gemini](https://gemini.google.com), open **Settings**, then **Connected Apps**.
-1. Under **Custom apps**, select **Add a custom app**.
-1. Paste the server address and select **Next**.
+1. On a computer, go to [Gemini](https://gemini.google.com).
+1. At the bottom, click **Settings**, then **Connected Apps**.
+1. Under **Custom apps**, click **Add a custom app**.
+1. Paste the server address, click **Next**, and follow the on-screen steps.
 
-Once you add the custom app on the web, it also works in the mobile app.
+To use the DFO in a chat, type **@** and select it. Once added, the DFO works in the Gemini mobile app too.
 
-::tab{label="Le Chat"}
+::tab{label="Mistral Vibe"}
 
-<!-- QUESTION for the owner: the Le Chat steps below come from the previous connect page and could not be checked against Mistral's help pages. Confirm them in Le Chat, or cut this tab. -->
+Only an administrator can add a connector. On Free, Pro, and Student plans, the account owner is the administrator.
 
-1. In [Le Chat](https://chat.mistral.ai), open **Intelligence**, then **Connectors**.
-1. Select **Add Connector**, then the **Custom MCP Connector** tab.
-1. Enter **DFO** as the name and paste the server address as the **Server URL**.
-1. Select **Connect**.
+1. In [Mistral Vibe](https://chat.mistral.ai), open the **Connectors** page.
+1. Click **+ Add Connector**, then open the **Custom MCP Connector** tab.
+1. Enter `dfo` as the **Connector name** and paste the server address as the **Server URL**.
+1. Click **Connect**. Vibe detects that the server needs no sign-in.
 
-Turn the connector on in the chat's tools before you ask a question.
+[Mistral's guide](https://docs.mistral.ai/vibe/work/web/connectors/mcp-connectors) has the current steps.
 
 ::tab{label="Claude Code"}
 
