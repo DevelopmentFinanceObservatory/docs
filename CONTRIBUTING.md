@@ -50,7 +50,7 @@ Use DFO values in examples, including `country/NGA`, CRS purpose 12220, finance 
 
 End every page with a `## Next` section of one or two links, each with a sentence saying what the reader gets there. Leave out boilerplate headings such as Overview, Summary or Conclusion.
 
-Use only three callouts, `!!! note`, `!!! tip` and `!!! warning`. Leave them untitled and indent the body four spaces. The build renders them as site alerts. A title becomes a bold lead sentence, so put the point in the body. Use callouts for optional material and keep required information in the page body.
+Use only three callouts, `!!! note`, `!!! tip` and `!!! warning`. Leave them untitled and indent the body four spaces. The build renders them as site alerts. A title becomes a bold line of its own straight after the alert marker, so put the point in the body. Use callouts for optional material and keep required information in the page body.
 
 ```markdown
 !!! warning

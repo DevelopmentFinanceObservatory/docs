@@ -361,8 +361,9 @@ def convert_admonitions(
     way as `!!!`. The defaults are the corpus dialect `normalise_markdown` writes.
 
     `warning`, `note`, and `tip` map to `WARNING`, `NOTE`, and `TIP`; `info` becomes
-    `NOTE`; `abstract` becomes `IMPORTANT`. A title folds into the body as a bold lead
-    sentence on the body's first line. The admonition type is matched
+    `NOTE`; `abstract` becomes `IMPORTANT`. A title becomes a bold line of its own
+    straight after the marker, above the body, as docs/contracts/docs-corpus.md
+    defines. The admonition type is matched
     case-insensitively; any other type is left untouched, as is any `!!!` line inside
     a fenced code block.
 
@@ -514,14 +515,8 @@ def _extract_unindented_body(
 
 def _render_alert(alert_kind: str, title: str | None, body: list[str]) -> list[str]:
     out = [f"> [!{alert_kind}]"]
-
-    if title:
-        lead = title.strip()
-        if lead and lead[-1] not in ".!?":
-            lead += "."
-        rest = f" {body[0]}" if body and body[0].strip() != "" else ""
-        body = [f"**{lead}**{rest}", *body[1:]] if body else [f"**{lead}**"]
-
+    if title and (lead := title.strip()):
+        body = [f"**{lead}**", *body]
     out.extend(f"> {line}" if line else ">" for line in body)
     return out
 

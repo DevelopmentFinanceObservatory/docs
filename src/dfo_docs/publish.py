@@ -2,12 +2,25 @@
 defines under "Published versions".
 
 `publish_site_corpus` reads a `--site-out` directory, refuses it when a corpus check
-fails or when a page the live version serves is gone without a redirect, and then writes
-the version in an order that keeps a half-published version invisible: every file under
-`versions/<version>/files/`, then `versions/<version>/corpus.tar.gz`, then `current.json`
-at the bucket root. A failure before the pointer write leaves the site on the old
-version. After the pointer moves, versions beyond the retention count are deleted,
-always keeping the live version and the one it replaced.
+fails, when a page the live version serves is gone without a redirect, or when the
+version is older than the live one, and then writes the version in an order that keeps
+a half-published version invisible: every file under `versions/<version>/files/`, then
+`versions/<version>/corpus.tar.gz`, then `current.json` at the bucket root. A failure
+before the pointer write leaves the site on the old version. After the pointer moves,
+complete versions beyond the retention count are deleted, always keeping the live
+version and the one it replaced; a failure there is reported as a warning, since the
+publish has happened.
+
+A version is complete once its archive exists, and a rerun picks up where a failed run
+stopped. With no archive, the run uploads the version, completing a partial upload.
+With the same archive bytes already there, it only writes `current.json`, which also
+rolls back to a kept version. With `current.json` already naming the version, it
+writes nothing. An archive with other bytes under the same version id is a different
+build, and the run refuses it.
+
+`promote_site_corpus` copies the version one bucket's `current.json` names (staging)
+into another bucket (production), byte for byte and under the same version id, with the
+same refusals and the same write order.
 
 A bucket is a `gs://<name>` location, reached through the Cloud Storage JSON API with
 Application Default Credentials, or a local directory (a path or `file://` URL) that
@@ -27,9 +40,11 @@ import re
 import sys
 import tarfile
 import tempfile
-from collections.abc import Iterable, Sequence
+import time
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from enum import Enum
 from pathlib import Path
 from typing import Protocol
 from urllib.parse import quote, unquote, urlparse
@@ -45,6 +60,7 @@ from dfo_docs.site_checks import (
     SiteChecksError,
     check_site_files,
     load_required_pages,
+    page_path,
 )
 from dfo_docs.site_corpus import CONTRACT_VERSION, CORPUS_FILE, META_FILE
 
@@ -63,11 +79,14 @@ _GCS_API = "https://storage.googleapis.com/storage/v1/b"
 _GCS_UPLOAD = "https://storage.googleapis.com/upload/storage/v1/b"
 _GCS_SCOPE = "https://www.googleapis.com/auth/devstorage.read_write"
 _TIMEOUT_SECONDS = 120
+# Cloud Storage asks clients to retry these with exponential backoff.
+_RETRY_STATUSES = frozenset({408, 429, 500, 502, 503, 504})
+_ATTEMPTS = 5
 
 
 class PublishError(RuntimeError):
-    """The corpus cannot be published: it is malformed, already published, or the
-    live version it would replace cannot be read."""
+    """The corpus cannot be published: it is malformed, already published, not newer
+    than the live version, or the live version it would replace cannot be read."""
 
 
 class CorpusRefusedError(PublishError):
@@ -139,17 +158,26 @@ class LocalBucket:
 
 
 class GcsBucket:
-    """A Cloud Storage bucket through the JSON API."""
+    """A Cloud Storage bucket through the JSON API.
 
-    def __init__(self, name: str, session: requests.Session) -> None:
+    A request that fails with 408, 429 or a 5xx status, or with a connection error or
+    timeout, is retried up to five times in all, waiting 1, 2, 4 and 8 seconds.
+    """
+
+    def __init__(
+        self,
+        name: str,
+        session: requests.Session,
+        *,
+        sleep: Callable[[float], None] = time.sleep,
+    ) -> None:
         self.name = name
         self.session = session
+        self.sleep = sleep
 
     def read(self, name: str) -> bytes | None:
-        response = self.session.get(
-            f"{_GCS_API}/{self.name}/o/{quote(name, safe='')}",
-            params={"alt": "media"},
-            timeout=_TIMEOUT_SECONDS,
+        response = self._request(
+            "GET", f"{_GCS_API}/{self.name}/o/{quote(name, safe='')}", alt="media"
         )
         if response.status_code == 404:
             return None
@@ -157,35 +185,72 @@ class GcsBucket:
         return response.content
 
     def write(self, name: str, data: bytes, *, content_type: str) -> None:
-        response = self.session.post(
+        response = self._request(
+            "POST",
             f"{_GCS_UPLOAD}/{self.name}/o",
-            params={"uploadType": "media", "name": name},
+            uploadType="media",
+            name=name,
             data=data,
-            headers={"Content-Type": content_type},
-            timeout=_TIMEOUT_SECONDS,
+            content_type=content_type,
         )
         _raise_for_status(response)
 
     def names(self, prefix: str) -> list[str]:
         found: list[str] = []
-        params = {"prefix": prefix, "fields": "items(name),nextPageToken"}
+        token: str | None = None
         while True:
-            response = self.session.get(
-                f"{_GCS_API}/{self.name}/o", params=params, timeout=_TIMEOUT_SECONDS
+            response = self._request(
+                "GET",
+                f"{_GCS_API}/{self.name}/o",
+                prefix=prefix,
+                fields="items(name),nextPageToken",
+                **({"pageToken": token} if token else {}),
             )
             _raise_for_status(response)
             body = response.json()
             found.extend(item["name"] for item in body.get("items", []))
             if not (token := body.get("nextPageToken")):
                 return found
-            params["pageToken"] = token
 
     def delete(self, name: str) -> None:
-        response = self.session.delete(
-            f"{_GCS_API}/{self.name}/o/{quote(name, safe='')}",
-            timeout=_TIMEOUT_SECONDS,
+        """Delete the object; an object that is already gone counts as deleted."""
+        response = self._request(
+            "DELETE", f"{_GCS_API}/{self.name}/o/{quote(name, safe='')}"
         )
-        _raise_for_status(response)
+        if response.status_code != 404:
+            _raise_for_status(response)
+
+    def _request(
+        self,
+        method: str,
+        url: str,
+        *,
+        data: bytes | None = None,
+        content_type: str | None = None,
+        **params: str,
+    ) -> requests.Response:
+        headers = {"Content-Type": content_type} if content_type else None
+        for attempt in range(_ATTEMPTS):
+            last = attempt == _ATTEMPTS - 1
+            try:
+                response = self.session.request(
+                    method,
+                    url,
+                    params=params,
+                    data=data,
+                    headers=headers,
+                    timeout=_TIMEOUT_SECONDS,
+                )
+            except (requests.ConnectionError, requests.Timeout) as exc:
+                if last:
+                    raise PublishError(
+                        f"{method} {url} failed after {_ATTEMPTS} attempts: {exc}"
+                    ) from exc
+            else:
+                if last or response.status_code not in _RETRY_STATUSES:
+                    return response
+            self.sleep(2**attempt)
+        raise AssertionError("unreachable")  # the last attempt returns or raises
 
 
 def _raise_for_status(response: requests.Response) -> None:
@@ -224,11 +289,14 @@ class Corpus:
 
 @dataclass(frozen=True)
 class Published:
-    """What a publish wrote and deleted."""
+    """What a publish wrote and deleted. `unchanged` is true when `current.json`
+    already named the version, and nothing was written."""
 
     pointer: dict[str, object]
     uploaded: tuple[str, ...]
     pruned: tuple[str, ...]
+    warnings: tuple[str, ...] = ()
+    unchanged: bool = False
 
 
 def read_corpus(root: Path) -> Corpus:
@@ -252,9 +320,7 @@ def read_corpus(root: Path) -> Corpus:
     version = meta.get("version")
     if not isinstance(version, str) or not _VERSION_RE.match(version):
         raise PublishError(f"{CORPUS_FILE} has a malformed version: {version!r}")
-    redirects = tuple(
-        Redirect(row["from"], row["to"]) for row in meta.get("redirects", [])
-    )
+    redirects = _redirects(meta)
 
     archived: list[str] = []
     served: list[str] = []
@@ -276,6 +342,22 @@ def read_corpus(root: Path) -> Corpus:
             "the corpus holds files the contract refuses: " + "; ".join(problems)
         )
     return Corpus(root, version, redirects, tuple(archived), tuple(served))
+
+
+def _redirects(meta: dict[str, object]) -> tuple[Redirect, ...]:
+    rows = meta.get("redirects", [])
+    if not isinstance(rows, list):
+        raise PublishError(f"{CORPUS_FILE}: redirects is not a list: {rows!r}")
+    redirects: list[Redirect] = []
+    for row in rows:
+        source = row.get("from") if isinstance(row, dict) else None
+        target = row.get("to") if isinstance(row, dict) else None
+        if not isinstance(source, str) or not isinstance(target, str):
+            raise PublishError(
+                f"{CORPUS_FILE}: every redirect needs a string from and to: {row!r}"
+            )
+        redirects.append(Redirect(source.strip("/"), target.strip("/")))
+    return tuple(redirects)
 
 
 def build_archive(corpus: Corpus) -> bytes:
@@ -308,15 +390,6 @@ def archive_page_paths(archive: bytes) -> set[str]:
         }
 
 
-def page_path(name: str) -> str:
-    """The URL path of a page file: `x.md` and `x/index.md` are `x`, and the root
-    `index.md` is the empty path."""
-    stem = name.removesuffix(".md")
-    if stem == "index":
-        return ""
-    return stem.removesuffix("/index")
-
-
 def check_corpus(corpus: Corpus, *, required_pages: Sequence[str]) -> list[Finding]:
     """The corpus checks the build runs, run again on the directory being published."""
     return check_site_files(
@@ -328,7 +401,13 @@ def check_live_paths(corpus: Corpus, *, live_paths: Iterable[str]) -> list[Findi
     """An error for each page the live version serves that the new corpus neither
     holds nor redirects."""
     pages = {page_path(name) for name in corpus.archived if name.endswith(".md")}
-    redirected = {redirect.source for redirect in corpus.redirects}
+    return _dropped_live_pages(pages, corpus.redirects, live_paths)
+
+
+def _dropped_live_pages(
+    pages: set[str], redirects: Iterable[Redirect], live_paths: Iterable[str]
+) -> list[Finding]:
+    redirected = {redirect.source for redirect in redirects}
     return [
         Finding(
             Severity.ERROR,
@@ -404,10 +483,16 @@ def publish_site_corpus(
     required_pages: Sequence[str],
     keep: int = DEFAULT_KEEP,
     check_live: bool = True,
+    rollback: bool = False,
     now: datetime | None = None,
 ) -> Published:
     """Check `corpus`, upload it as a new version, point `current.json` at it, and
     prune old versions.
+
+    A version is complete in the bucket once its archive exists. When the bucket holds
+    the version complete with the same archive bytes, only `current.json` is written;
+    when `current.json` already names it, nothing is. A version without its archive is
+    a partial upload, which this completes.
 
     Args:
         corpus: The site corpus to publish, from `read_corpus`.
@@ -418,75 +503,356 @@ def publish_site_corpus(
         check_live: Compare against the version `current.json` names. Turn it off
             only to replace a live version whose archive is missing or corrupt; the
             missing-page check does not run then.
+        rollback: Publish a version older than the live one.
         now: The publish time, for tests.
 
     Raises:
-        PublishError: a check failed, the version is already in the bucket, or the
-            live version cannot be read while `check_live` is on. Nothing is written.
+        PublishError: a check failed, the bucket holds the version with a different
+            archive, it is older than the live one without `rollback`, or the live
+            version cannot be read while `check_live` is on. Nothing is written.
     """
     if keep < 1:
         raise PublishError(f"keep must be at least 1, got {keep}")
-    version_prefix = f"{VERSIONS_PREFIX}{corpus.version}/"
-    if bucket.names(version_prefix):
-        raise PublishError(
-            f"{version_prefix} already exists; a version is never rewritten"
-        )
+    archive = build_archive(corpus)
+    pointer = _live_pointer(bucket, check_live=check_live)
+    state = _target_state(bucket, corpus.version, archive=archive, pointer=pointer)
+    if state is _State.LIVE:
+        assert pointer is not None  # LIVE means the pointer names this version
+        return Published(pointer, (), (), unchanged=True)
 
     findings = check_corpus(corpus, required_pages=required_pages)
-    previous: str | None = None
-    if check_live:
-        pointer = read_pointer(bucket)
-        if pointer is not None:
-            previous = str(pointer["version"])
-            findings.extend(
-                check_live_paths(corpus, live_paths=live_page_paths(bucket, pointer))
-            )
-    else:
-        with contextlib.suppress(PublishError):
-            pointer = read_pointer(bucket)
-            previous = str(pointer["version"]) if pointer else None
+    _refuse_older(corpus.version, pointer, rollback=rollback)
+    if check_live and pointer is not None:
+        findings.extend(
+            check_live_paths(corpus, live_paths=live_page_paths(bucket, pointer))
+        )
     if guard_failed(findings):
         raise CorpusRefusedError(findings)
 
-    uploaded: list[str] = []
-    for name in corpus.served:
-        object_name = f"{version_prefix}{FILES_DIR}{name}"
-        bucket.write(
-            object_name,
-            (corpus.root / name).read_bytes(),
-            content_type=_content_type(name),
+    uploaded: tuple[str, ...] = ()
+    if state is _State.ABSENT:
+        uploaded = _upload_version(
+            bucket,
+            corpus.version,
+            served=corpus.served,
+            read_served=lambda name: (corpus.root / name).read_bytes(),
+            archive=archive,
         )
+    return _point_and_prune(
+        bucket,
+        corpus.version,
+        archive=archive,
+        previous=_version_of(pointer),
+        uploaded=uploaded,
+        keep=keep,
+        now=now,
+    )
+
+
+def promote_site_corpus(
+    source: Bucket,
+    target: Bucket,
+    *,
+    keep: int = DEFAULT_KEEP,
+    check_live: bool = True,
+    rollback: bool = False,
+    now: datetime | None = None,
+) -> Published:
+    """Copy the version `source`'s `current.json` names into `target` unchanged, under
+    the same version id, point `target`'s `current.json` at it, and prune `target`.
+
+    `target` is handled as `publish_site_corpus` handles its bucket: a version already
+    complete there with the same archive only moves the pointer, and a version its
+    `current.json` already names is left as it is.
+
+    Args:
+        source: The bucket whose live version is promoted (staging).
+        target: The bucket it is promoted to (production).
+        keep: As for `publish_site_corpus`, applied to `target`.
+        check_live: As for `publish_site_corpus`, against `target`'s live version.
+        rollback: Promote a version older than `target`'s live one.
+        now: The pointer's publish time, for tests.
+
+    Raises:
+        PublishError: `source` has no pointer, its version is incomplete or does not
+            match the pointer, `target` holds the version with a different archive, it
+            is older than `target`'s live one without `rollback`, or a live page would
+            be dropped without a redirect. Nothing is written to `target`.
+    """
+    if keep < 1:
+        raise PublishError(f"keep must be at least 1, got {keep}")
+    source_pointer = read_pointer(source)
+    if source_pointer is None:
+        raise PublishError(f"the source bucket has no {POINTER}; nothing to promote")
+    version = str(source_pointer["version"])
+    if not _VERSION_RE.match(version):
+        raise PublishError(
+            f"the source {POINTER} names a malformed version: {version!r}"
+        )
+    if source_pointer.get("contract_version") != CONTRACT_VERSION:
+        raise PublishError(
+            f"the source {POINTER} has contract_version "
+            f"{source_pointer.get('contract_version')!r}; this publisher writes "
+            f"version {CONTRACT_VERSION}"
+        )
+    prefix = _version_prefix(version)
+    if (
+        source_pointer["archive"] != f"{prefix}{ARCHIVE_NAME}"
+        or source_pointer.get("files") != f"{prefix}{FILES_DIR}"
+    ):
+        raise PublishError(
+            f"the source {POINTER} names objects outside {prefix}: {source_pointer!r}"
+        )
+    archive = source.read(f"{prefix}{ARCHIVE_NAME}")
+    if archive is None:
+        raise PublishError(
+            f"source version {version} is incomplete: {prefix}{ARCHIVE_NAME} is missing"
+        )
+    if hashlib.sha256(archive).hexdigest() != source_pointer.get("sha256"):
+        raise PublishError(
+            f"source {prefix}{ARCHIVE_NAME} does not match the SHA-256 in its {POINTER}"
+        )
+    pages, redirects = _archive_contents(archive, version=version)
+
+    pointer = _live_pointer(target, check_live=check_live)
+    state = _target_state(target, version, archive=archive, pointer=pointer)
+    if state is _State.LIVE:
+        assert pointer is not None  # LIVE means the pointer names this version
+        return Published(pointer, (), (), unchanged=True)
+    _refuse_older(version, pointer, rollback=rollback)
+    if check_live and pointer is not None:
+        findings = _dropped_live_pages(
+            pages, redirects, live_page_paths(target, pointer)
+        )
+        if guard_failed(findings):
+            raise CorpusRefusedError(findings)
+
+    files_prefix = f"{prefix}{FILES_DIR}"
+
+    def read_served(name: str) -> bytes:
+        data = source.read(f"{files_prefix}{name}")
+        if data is None:
+            raise PublishError(f"source {files_prefix}{name} vanished while promoting")
+        return data
+
+    uploaded: tuple[str, ...] = ()
+    if state is _State.ABSENT:
+        uploaded = _upload_version(
+            target,
+            version,
+            served=[
+                name.removeprefix(files_prefix) for name in source.names(files_prefix)
+            ],
+            read_served=read_served,
+            archive=archive,
+        )
+    return _point_and_prune(
+        target,
+        version,
+        archive=archive,
+        previous=_version_of(pointer),
+        uploaded=uploaded,
+        keep=keep,
+        now=now,
+    )
+
+
+def _version_prefix(version: str) -> str:
+    return f"{VERSIONS_PREFIX}{version}/"
+
+
+class _State(Enum):
+    """Where a version stands in the bucket it is published to."""
+
+    ABSENT = "absent"  # no archive: nothing yet, or a partial upload
+    COMPLETE = "complete"  # its archive is there with the same bytes
+    LIVE = "live"  # complete, and `current.json` names it
+
+
+def _target_state(
+    bucket: Bucket,
+    version: str,
+    *,
+    archive: bytes,
+    pointer: dict[str, object] | None,
+) -> _State:
+    """Where `version`, with archive bytes `archive`, stands in `bucket`.
+
+    Raises:
+        PublishError: the bucket holds the version, or `current.json` names it, with
+            another archive: a different build under the same version id.
+    """
+    sha256 = hashlib.sha256(archive).hexdigest()
+    archive_name = f"{_version_prefix(version)}{ARCHIVE_NAME}"
+    existing = (
+        bucket.read(archive_name)
+        if archive_name in bucket.names(archive_name)
+        else None
+    )
+    named = pointer is not None and pointer["version"] == version
+    if (existing is not None and hashlib.sha256(existing).hexdigest() != sha256) or (
+        named and pointer is not None and pointer.get("sha256") != sha256
+    ):
+        raise PublishError(
+            f"version {version} is already in the bucket with another archive; it is "
+            "a different build under the same version id, and a version is never "
+            "rewritten"
+        )
+    if existing is None:
+        return _State.ABSENT
+    return _State.LIVE if named else _State.COMPLETE
+
+
+def _live_pointer(bucket: Bucket, *, check_live: bool) -> dict[str, object] | None:
+    """The bucket's pointer. With `check_live` off, an unreadable pointer counts as
+    none, so a broken live version can be replaced."""
+    if check_live:
+        return read_pointer(bucket)
+    with contextlib.suppress(PublishError):
+        return read_pointer(bucket)
+    return None
+
+
+def _refuse_older(
+    version: str, pointer: dict[str, object] | None, *, rollback: bool
+) -> None:
+    """Refuse a version older than the live one, unless `rollback`. Version ids
+    start with the build's UTC time, so they sort by age. The live version itself
+    reaches here only when its archive is missing, and is let through to restore it."""
+    live = _version_of(pointer)
+    if live is not None and version < live and not rollback:
+        raise PublishError(
+            f"version {version} is older than the live version {live}; pass "
+            "--rollback to publish it anyway"
+        )
+
+
+def _version_of(pointer: dict[str, object] | None) -> str | None:
+    return str(pointer["version"]) if pointer is not None else None
+
+
+def _archive_contents(
+    archive: bytes, *, version: str
+) -> tuple[set[str], tuple[Redirect, ...]]:
+    """The page paths and redirects in a published archive, whose `corpus.json` must
+    name `version`."""
+    try:
+        with tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as tar:
+            pages = {
+                page_path(member.name)
+                for member in tar.getmembers()
+                if member.isfile() and member.name.endswith(".md")
+            }
+            member = tar.extractfile(CORPUS_FILE)
+            meta = json.loads(member.read()) if member is not None else None
+    except (tarfile.TarError, OSError, KeyError, json.JSONDecodeError) as exc:
+        raise PublishError(f"the archive of {version} cannot be read: {exc}") from exc
+    if not isinstance(meta, dict) or meta.get("version") != version:
+        raise PublishError(
+            f"the archive of {version} holds a {CORPUS_FILE} for another version"
+        )
+    return pages, _redirects(meta)
+
+
+def _upload_version(
+    bucket: Bucket,
+    version: str,
+    *,
+    served: Sequence[str],
+    read_served: Callable[[str], bytes],
+    archive: bytes,
+) -> tuple[str, ...]:
+    """Write a version's files, then its archive, and return the names written.
+
+    Objects a failed earlier run left under the version's prefix that this version
+    does not hold are deleted first.
+    """
+    prefix = _version_prefix(version)
+    archive_name = f"{prefix}{ARCHIVE_NAME}"
+    wanted = {f"{prefix}{FILES_DIR}{name}" for name in served}
+    for leftover in sorted(set(bucket.names(prefix)) - wanted):
+        bucket.delete(leftover)
+
+    uploaded: list[str] = []
+    for name in served:
+        object_name = f"{prefix}{FILES_DIR}{name}"
+        bucket.write(object_name, read_served(name), content_type=_content_type(name))
         uploaded.append(object_name)
-    archive = build_archive(corpus)
-    archive_name = f"{version_prefix}{ARCHIVE_NAME}"
     bucket.write(archive_name, archive, content_type="application/gzip")
     uploaded.append(archive_name)
+    return tuple(uploaded)
 
-    new_pointer: dict[str, object] = {
+
+def _point_and_prune(
+    bucket: Bucket,
+    version: str,
+    *,
+    archive: bytes,
+    previous: str | None,
+    uploaded: tuple[str, ...],
+    keep: int,
+    now: datetime | None,
+) -> Published:
+    """Write `current.json` naming the complete `version`, then prune."""
+    prefix = _version_prefix(version)
+    pointer: dict[str, object] = {
         "contract_version": CONTRACT_VERSION,
-        "version": corpus.version,
-        "archive": archive_name,
+        "version": version,
+        "archive": f"{prefix}{ARCHIVE_NAME}",
         "sha256": hashlib.sha256(archive).hexdigest(),
-        "files": f"{version_prefix}{FILES_DIR}",
+        "files": f"{prefix}{FILES_DIR}",
         "previous": previous,
         "published_at": (now or datetime.now(UTC)).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
     bucket.write(
         POINTER,
-        (json.dumps(new_pointer, indent=2) + "\n").encode(),
+        (json.dumps(pointer, indent=2) + "\n").encode(),
         content_type="application/json",
     )
 
-    names = bucket.names(VERSIONS_PREFIX)
-    versions = {name.removeprefix(VERSIONS_PREFIX).split("/", 1)[0] for name in names}
-    pruned = versions_to_prune(
-        versions, live=corpus.version, previous=previous, keep=keep
-    )
-    doomed = {f"{VERSIONS_PREFIX}{version}/" for version in pruned}
-    for name in names:
-        if any(name.startswith(prefix) for prefix in doomed):
-            bucket.delete(name)
-    return Published(new_pointer, tuple(uploaded), tuple(pruned))
+    pruned, warnings = _prune(bucket, live=version, previous=previous, keep=keep)
+    return Published(pointer, uploaded, pruned, warnings)
+
+
+_BUCKET_ERRORS = (PublishError, OSError, requests.RequestException)
+
+
+def _prune(
+    bucket: Bucket, *, live: str, previous: str | None, keep: int
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """Delete complete versions beyond `keep`, and return the versions deleted and a
+    warning for each failure.
+
+    This runs after the pointer moved, so a failure is a warning: the version is
+    published either way. Each version's archive goes last, so a version a failed
+    delete leaves behind still counts as complete and the next publish prunes it.
+    """
+    try:
+        names = bucket.names(VERSIONS_PREFIX)
+    except _BUCKET_ERRORS as exc:
+        return (), (f"could not list versions to prune: {exc}",)
+    complete = {
+        name.removeprefix(VERSIONS_PREFIX).removesuffix(f"/{ARCHIVE_NAME}")
+        for name in names
+        if name.endswith(f"/{ARCHIVE_NAME}")
+        and name.count("/") == VERSIONS_PREFIX.count("/") + 1
+    }
+    pruned: list[str] = []
+    warnings: list[str] = []
+    for version in versions_to_prune(complete, live=live, previous=previous, keep=keep):
+        prefix = _version_prefix(version)
+        archive_name = f"{prefix}{ARCHIVE_NAME}"
+        doomed = [name for name in names if name.startswith(prefix)]
+        doomed.sort(key=lambda name: name == archive_name)
+        for name in doomed:
+            try:
+                bucket.delete(name)
+            except _BUCKET_ERRORS as exc:
+                warnings.append(f"could not delete {name} while pruning: {exc}")
+                break
+        else:
+            pruned.append(version)
+    return tuple(pruned), tuple(warnings)
 
 
 def _content_type(name: str) -> str:
@@ -494,24 +860,28 @@ def _content_type(name: str) -> str:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Entry point for `dfo-docs-publish`. Returns 0 on publish and 1 on refusal."""
-    args = _parse_args(argv)
-    repo_root = args.repo_root or Path.cwd()
+    """Entry point for `dfo-docs-publish`. Returns 0 on publish and 1 on refusal.
+
+    `dfo-docs-publish promote ...` promotes a bucket's live version to another
+    bucket; any other arguments publish a site corpus directory.
+    """
+    args_list = list(sys.argv[1:] if argv is None else argv)
+    promoting = args_list[:1] == ["promote"]
     try:
-        corpus = read_corpus(args.site_out)
-        if args.version is not None and args.version != corpus.version:
-            raise PublishError(
-                f"--version {args.version} differs from {CORPUS_FILE}'s "
-                f"{corpus.version}"
+        if promoting:
+            args = _parse_promote_args(args_list[1:])
+            bucket = args.bucket
+            published = promote_site_corpus(
+                open_bucket(args.source),
+                open_bucket(args.bucket),
+                keep=args.keep,
+                check_live=not args.no_live_check,
+                rollback=args.rollback,
             )
-        required_pages = load_required_pages(repo_root / REQUIRED_PAGES_FILE)
-        published = publish_site_corpus(
-            corpus,
-            open_bucket(args.bucket),
-            required_pages=required_pages,
-            keep=args.keep,
-            check_live=not args.no_live_check,
-        )
+        else:
+            args = _parse_args(args_list)
+            bucket = args.bucket
+            published = _publish_from_args(args)
     except CorpusRefusedError as exc:
         print(f"dfo-docs-publish: {exc}", file=sys.stderr)
         for finding in exc.findings:
@@ -526,19 +896,48 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1
 
     pointer = published.pointer
-    print(f"Published {pointer['version']} to {args.bucket}")
+    if published.unchanged:
+        print(f"{pointer['version']} is already live in {bucket}; nothing written")
+        return 0
+    print(
+        f"{'Promoted' if promoting else 'Published'} {pointer['version']} to {bucket}"
+    )
     print(f"  objects written: {len(published.uploaded)} and {POINTER}")
     print(f"  previous: {pointer['previous']}")
     print(f"  pruned: {', '.join(published.pruned) or 'none'}")
+    for warning in published.warnings:
+        print(f"dfo-docs-publish: warning: {warning}", file=sys.stderr)
     return 0
 
 
-def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
+def _publish_from_args(args: argparse.Namespace) -> Published:
+    repo_root = args.repo_root or Path.cwd()
+    corpus = read_corpus(args.site_out)
+    if args.version is not None and args.version != corpus.version:
+        raise PublishError(
+            f"--version {args.version} differs from {CORPUS_FILE}'s {corpus.version}"
+        )
+    required_pages = load_required_pages(repo_root / REQUIRED_PAGES_FILE)
+    return publish_site_corpus(
+        corpus,
+        open_bucket(args.bucket),
+        required_pages=required_pages,
+        keep=args.keep,
+        check_live=not args.no_live_check,
+        rollback=args.rollback,
+    )
+
+
+def _parse_args(argv: Sequence[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="dfo-docs-publish",
         description=(
             "Upload a site corpus to a docs bucket as a new version and point "
             "current.json at it."
+        ),
+        epilog=(
+            "`dfo-docs-publish promote --from <bucket> --bucket <bucket>` copies the "
+            "first bucket's live version to the second instead."
         ),
     )
     parser.add_argument(
@@ -561,6 +960,41 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         ),
     )
     parser.add_argument(
+        "--repo-root",
+        type=Path,
+        default=None,
+        help=f"Directory holding {REQUIRED_PAGES_FILE} (default: the current directory).",
+    )
+    _add_shared_args(parser)
+    return parser.parse_args(argv)
+
+
+def _parse_promote_args(argv: Sequence[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        prog="dfo-docs-publish promote",
+        description=(
+            "Copy the version the --from bucket's current.json names into --bucket "
+            "unchanged, under the same version, and point --bucket's current.json "
+            "at it."
+        ),
+    )
+    parser.add_argument(
+        "--from",
+        dest="source",
+        required=True,
+        help="The bucket to promote from: gs://<bucket>, or a local directory.",
+    )
+    parser.add_argument(
+        "--bucket",
+        required=True,
+        help="The bucket to promote to: gs://<bucket>, or a local directory.",
+    )
+    _add_shared_args(parser)
+    return parser.parse_args(argv)
+
+
+def _add_shared_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
         "--keep",
         type=int,
         default=DEFAULT_KEEP,
@@ -570,10 +1004,12 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         ),
     )
     parser.add_argument(
-        "--repo-root",
-        type=Path,
-        default=None,
-        help=f"Directory holding {REQUIRED_PAGES_FILE} (default: the current directory).",
+        "--rollback",
+        action="store_true",
+        help=(
+            "Allow a version older than the live one. Without it, a version not "
+            "newer than the live one is refused."
+        ),
     )
     parser.add_argument(
         "--no-live-check",
@@ -584,7 +1020,6 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
             "keeps its URL does not run."
         ),
     )
-    return parser.parse_args(argv)
 
 
 if __name__ == "__main__":
