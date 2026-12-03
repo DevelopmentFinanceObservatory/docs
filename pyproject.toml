@@ -18,6 +18,7 @@ dependencies = [
 
 [project.scripts]
 dfo-docs-build = "dfo_docs.cli:main"
+dfo-docs-publish = "dfo_docs.publish:main"
 dfo-docsync = "dfo_docs.docsync.cli:main"
 
 [build-system]

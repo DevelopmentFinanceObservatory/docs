@@ -29,9 +29,24 @@ The build clones every enabled repository over HTTPS without credentials, normal
 
 `docs/contracts/docs-corpus.md` is the contract for the corpus the website reads from the docs bucket: its file layout, `meta.json`, front matter, block syntax, version archive and `current.json` pointer.
 
-`--site-out <dir>` also writes that layout into `<dir>`, built from the same pages as `corpus/` in the same run: each page at its URL path, one `meta.json` per folder, the skill zips, and `corpus.json`. `required-pages.yaml` lists the pages the website links to from outside the docs, and `redirects.yaml` lists moved pages and is copied into `corpus.json`. The build replaces `<dir>` whole, so it refuses a directory that holds files and no `corpus.json`. The CI build does not pass it.
+`--site-out <dir>` also writes that layout into `<dir>`, built from the same pages as `corpus/` in the same run: each page at its URL path, one `meta.json` per folder, the skill zips, and `corpus.json`. `required-pages.yaml` lists the pages the website links to from outside the docs, and `redirects.yaml` lists moved pages and is copied into `corpus.json`. The build replaces `<dir>` whole, so it refuses a directory that holds files and no `corpus.json`. The CI build passes it.
 
 The build also runs in CI every day at 06:00 UTC.
+
+## Publishing the site corpus
+
+```bash
+uv run python scripts/build.py --out published --site-out published-site
+uv run dfo-docs-publish --site-out published-site --bucket ./bucket
+```
+
+`dfo-docs-publish` uploads a site corpus to a docs bucket as the version its `corpus.json` names, in the layout the contract gives under "Published versions": the skill zips under `versions/<version>/files/`, then `versions/<version>/corpus.tar.gz`, then `current.json` at the bucket root. The pointer moves only after every object of the version is written, so a failed upload leaves the site on the version it had. `--bucket` takes `gs://<name>`, reached with Application Default Credentials, or a local directory that stands in for a bucket.
+
+It refuses to publish, and writes nothing, when a corpus check fails, when the version is already in the bucket, or when a page the live version serves is missing from the new corpus without a `redirects.yaml` row. It reads the live version's pages from the archive `current.json` names and refuses when that archive is missing or does not match the pointer's SHA-256. `--no-live-check` skips that read to replace a broken live version, and the missing-page check does not run then.
+
+After the pointer moves, it deletes old versions and keeps the live one, the one it replaced, and the newest others up to `--keep` versions besides the live one (default 2). A rollback writes `current.json` naming an earlier version that is still in the bucket.
+
+In CI, the `publish-site-corpus` job in `.github/workflows/build.yml` publishes every build of `dev` to the staging bucket from GitHub Environment `corpus-staging`, and every build of `main` to the production bucket from `corpus-production`. It signs in through Workload Identity Federation as the docs publisher service account. Each environment holds the variables `GCP_WIF_PROVIDER`, `DOCS_CORPUS_BUCKET` and `DOCS_PUBLISHER_SERVICE_ACCOUNT`, which dfo-infra's `scripts/handoff.sh <dfo-dev|dfo-prod> docs-corpus` writes. Pull requests build and check the site corpus and publish nothing.
 
 ## Editing in Google Docs
 
