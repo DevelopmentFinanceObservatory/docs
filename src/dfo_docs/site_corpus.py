@@ -30,6 +30,7 @@ from markdown_it import MarkdownIt
 from dfo_docs.guards import Finding, Severity
 from dfo_docs.models import Manifest, NavKind, NavNode, Page, PageKind
 from dfo_docs.normalise import FRONTMATTER_RE, convert_admonitions
+from dfo_docs.site_checks import Redirect, check_site_files
 
 CONTRACT_VERSION = 1
 CORPUS_FILE = "corpus.json"
@@ -112,15 +113,19 @@ def build_site_corpus(
     manifest_root: Path,
     out_dir: Path,
     root_title: str,
+    required_pages: Sequence[str],
+    redirects: Sequence[Redirect],
 ) -> list[Finding]:
     """Write the contract layout of `manifest`'s pages to `out_dir`.
 
     `manifest_root` is the directory each `Page.corpus_path` and `Page.bundle_path` is
-    relative to. `root_title` is the root `meta.json` title. Returns a warning for each
-    relative or `/docs` link that names no page or file, left as written, and an error
-    for each contract rule the pages break: two pages at one file, a level-1 heading
-    below the leading one, a group with a landing page and no pages below it, a folder
+    relative to. `root_title` is the root `meta.json` title. Returns an error for each
+    relative or `/docs` link that names no page or file, and for each contract rule the
+    pages break: two pages at one file, a level-1 heading below the leading one, a group with a landing page and no pages below it, a folder
     of pages with no `meta.json`, and a build with no `dfo-docs` commit to version.
+    `site_checks.check_site_files` adds the errors for raw HTML, pages no `meta.json`
+    lists, a page of `required_pages` missing, and a redirect whose target is not a
+    page or whose source still is one. `redirects` go into `corpus.json`.
     """
     layout = _Layout(manifest.pages)
     findings: list[Finding] = list(layout.findings)
@@ -146,6 +151,9 @@ def build_site_corpus(
             json.dumps(meta, indent=2, ensure_ascii=False) + "\n",
         )
     findings.extend(_folders_without_meta(out_dir))
+    findings.extend(
+        check_site_files(out_dir, required_pages=required_pages, redirects=redirects)
+    )
 
     if manifest.generator_commit is None:
         findings.append(
@@ -159,7 +167,10 @@ def build_site_corpus(
         _write(
             out_dir / CORPUS_FILE,
             json.dumps(
-                _corpus_json(manifest.generated_at, manifest.generator_commit), indent=2
+                _corpus_json(
+                    manifest.generated_at, manifest.generator_commit, redirects
+                ),
+                indent=2,
             )
             + "\n",
         )
@@ -172,13 +183,17 @@ def corpus_version(generated_at: str, generator_commit: str) -> str:
     return f"{re.sub(r'[-:]', '', generated_at)}-{generator_commit[:7]}"
 
 
-def _corpus_json(generated_at: str, generator_commit: str) -> dict[str, object]:
+def _corpus_json(
+    generated_at: str, generator_commit: str, redirects: Sequence[Redirect]
+) -> dict[str, object]:
     return {
         "contract_version": CONTRACT_VERSION,
         "version": corpus_version(generated_at, generator_commit),
         "generated_at": generated_at,
         "generator_commit": generator_commit,
-        "redirects": [],
+        "redirects": [
+            {"from": redirect.source, "to": redirect.target} for redirect in redirects
+        ],
     }
 
 
@@ -414,7 +429,8 @@ def _rewrite_target(
     target: str, page: Page, layout: _Layout, findings: list[Finding]
 ) -> str:
     """A link target relative to `page`'s new file, or `target` itself when it is
-    external, a site path outside `/docs`, an anchor, or names nothing in the corpus."""
+    external, a site path outside `/docs`, an anchor, or names nothing in the corpus
+    (an error finding)."""
     path, hash_, fragment = target.partition("#")
     if (
         _SCHEME_RE.match(target)
@@ -429,9 +445,9 @@ def _rewrite_target(
         return _relative(from_file, to_file) + anchor
     findings.append(
         Finding(
-            Severity.WARNING,
+            Severity.ERROR,
             f"{page.id!r} links to {target!r}, which names no page or file in the "
-            "corpus; left as written",
+            "corpus",
             path=from_file,
         )
     )

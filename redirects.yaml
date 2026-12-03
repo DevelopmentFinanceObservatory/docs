@@ -1,0 +1,4 @@
+# Pages that moved, as paths under /docs. The site answers each `from` with a permanent
+# redirect to its `to`, and the build copies the list into corpus.json. A `to` names a
+# page in the corpus and a `from` names none.
+redirects: []

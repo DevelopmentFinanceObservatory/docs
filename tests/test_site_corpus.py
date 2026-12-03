@@ -126,8 +126,14 @@ _USAGE = """\
 """
 
 
-def _registry(root: Path) -> Path:
-    """A dfo-docs-shaped registry under `root`, with its source repositories beside it."""
+_REQUIRED_PAGES = "pages:\n  - path: ''\n  - path: guide/start\n"
+_NO_REDIRECTS = "redirects: []\n"
+
+
+def _registry(root: Path, *, override: dict[str, str] | None = None) -> Path:
+    """A dfo-docs-shaped registry under `root`, with its source repositories beside it.
+
+    `override` replaces or adds files of the registry by path."""
     pkg = _repo(
         root / "pkg-repo",
         {
@@ -173,7 +179,9 @@ def _registry(root: Path) -> Path:
             "  - title: Guide\n    children:\n"
             "      - title: Start\n        page: guide/start.md\n"
             "      - title: Next\n        page: guide/next.md\n"
-            "  - title: Skills\n    children:\n      - mount: dfo-skills\n"
+            "  - title: Skills\n    children:\n"
+            "      - title: Use in your agent\n        page: skills/use-in-your-agent.md\n"
+            "      - mount: dfo-skills\n"
             "  - title: Python packages\n    children:\n"
             "      - title: ODA\n        children:\n          - mount: pkg\n"
             "      - external: ext\n"
@@ -181,8 +189,12 @@ def _registry(root: Path) -> Path:
         "content/hub/index.md": "# Home\n\nStart with [the guide](guide/start.md).\n",
         "content/hub/guide/start.md": _START,
         "content/hub/guide/next.md": "# Next\n",
+        "content/hub/skills/use-in-your-agent.md": "# Use in your agent\n",
         "roadmap/index.yaml": "- id: data\n  label: Data\n",
         "roadmap/data.yaml": "track: data\ncategories: []\nentries: []\n",
+        "required-pages.yaml": _REQUIRED_PAGES,
+        "redirects.yaml": _NO_REDIRECTS,
+        **(override or {}),
     }
     for name, text in files.items():
         (registry / name).parent.mkdir(parents=True, exist_ok=True)
@@ -220,6 +232,7 @@ def test_files_sit_at_their_url_paths(built):
         "guide/start.md",
         "guide/next.md",
         "skills/meta.json",
+        "skills/use-in-your-agent.md",
         "skills/(all-skills)/meta.json",
         "skills/(sources)/meta.json",
         "skills/(domains)/meta.json",
@@ -253,7 +266,7 @@ def test_meta_json_orders_the_nav_with_group_folders_and_external_links(built):
     assert metas == {
         ".": {"title": "DFO Docs", "pages": ["index", "guide", "skills", "tools"]},
         "guide": {"title": "Guide", "pages": ["start", "next"]},
-        "skills": {"title": "Skills", "pages": ["(all-skills)"]},
+        "skills": {"title": "Skills", "pages": ["use-in-your-agent", "(all-skills)"]},
         "skills/(all-skills)": {
             "title": "All skills",
             "pages": ["../(sources)", "../(domains)"],
@@ -385,3 +398,63 @@ def test_site_out_holding_other_files_is_refused_untouched(tmp_path):
     assert main([*argv, "--site-out", str(site)]) == 2
     assert [path.name for path in site.iterdir()] == ["keep.txt"]
     assert not (tmp_path / "out" / "manifest.json").exists()
+
+
+def _refused(tmp_path: Path, capsys, override: dict[str, str]) -> str:
+    """Run a build whose registry carries `override`; return its report. The build
+    must exit 2 and leave `--site-out` unwritten."""
+    registry = _registry(tmp_path, override=override)
+    site = tmp_path / "site"
+    argv = ["--repo-root", str(registry), "--out", str(tmp_path / "out")]
+    assert main([*argv, "--site-out", str(site)]) == 2
+    assert not site.exists()
+    return capsys.readouterr().out
+
+
+def test_an_unresolved_link_refuses_the_build(tmp_path, capsys):
+    report = _refused(
+        tmp_path, capsys, {"content/hub/guide/next.md": "# Next\n\n[x](gone.md)\n"}
+    )
+    assert "[error]" in report
+    assert "gone.md" in report
+
+
+def test_redirects_are_copied_into_corpus_json(tmp_path):
+    registry = _registry(
+        tmp_path,
+        override={
+            "redirects.yaml": ("redirects:\n  - from: guide/old\n    to: guide/next\n")
+        },
+    )
+    site = tmp_path / "site"
+    argv = ["--repo-root", str(registry), "--out", str(tmp_path / "out")]
+    assert main([*argv, "--site-out", str(site)]) == 0
+    corpus = json.loads((site / "corpus.json").read_text())
+    assert corpus["redirects"] == [{"from": "guide/old", "to": "guide/next"}]
+
+
+def test_a_redirect_to_no_page_refuses_the_build(tmp_path, capsys):
+    report = _refused(
+        tmp_path,
+        capsys,
+        {"redirects.yaml": "redirects:\n  - from: guide/old\n    to: guide/none\n"},
+    )
+    assert "target is not a page" in report
+
+
+def test_a_redirect_from_a_page_refuses_the_build(tmp_path, capsys):
+    report = _refused(
+        tmp_path,
+        capsys,
+        {"redirects.yaml": "redirects:\n  - from: guide/next\n    to: guide/start\n"},
+    )
+    assert "source is still a page" in report
+
+
+def test_a_missing_required_page_refuses_the_build(tmp_path, capsys):
+    report = _refused(
+        tmp_path,
+        capsys,
+        {"required-pages.yaml": "pages:\n  - path: build/share\n"},
+    )
+    assert "/docs/build/share" in report

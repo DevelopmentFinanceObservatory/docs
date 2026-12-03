@@ -75,6 +75,14 @@ from dfo_docs.normalise import NormaliseError
 from dfo_docs.registry import RegistryError, enabled_sources, load_hub, load_sources
 from dfo_docs.roadmap import RoadmapError, RoadmapTrackContent, load_roadmap
 from dfo_docs.sidecar import SidecarError, load_sidecar
+from dfo_docs.site_checks import (
+    REDIRECTS_FILE,
+    REQUIRED_PAGES_FILE,
+    Redirect,
+    SiteChecksError,
+    load_redirects,
+    load_required_pages,
+)
 from dfo_docs.site_corpus import (
     SiteCorpusError,
     build_site_corpus,
@@ -185,6 +193,7 @@ def _run(args: argparse.Namespace, *, repo_root: Path) -> int:
         NormaliseError,
         SchemaError,
         SiteCorpusError,
+        SiteChecksError,
     ) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -378,8 +387,12 @@ def _report_roadmap(findings: Sequence[Finding]) -> None:
 def _run_corpus(args: argparse.Namespace, *, repo_root: Path) -> int:
     """Publish the corpus and manifest.json, and the site corpus when `--site-out` is
     given. Returns 0 or 2; see `_run`."""
+    required_pages: tuple[str, ...] = ()
+    redirects: tuple[Redirect, ...] = ()
     if args.site_out is not None:
         check_site_out(args.site_out)
+        required_pages = load_required_pages(repo_root / REQUIRED_PAGES_FILE)
+        redirects = load_redirects(repo_root / REDIRECTS_FILE)
     sources = load_sources(repo_root / _SOURCES_FILE)
     hub = load_hub(repo_root / _HUB_FILE)
     disabled = {
@@ -485,6 +498,8 @@ def _run_corpus(args: argparse.Namespace, *, repo_root: Path) -> int:
                         manifest_root=staging_root,
                         out_dir=staging_site,
                         root_title=hub.title or "",
+                        required_pages=required_pages,
+                        redirects=redirects,
                     )
                 )
 
