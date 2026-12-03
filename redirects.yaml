@@ -2,6 +2,32 @@
 # redirect to its `to`, and the build copies the list into corpus.json. A `to` names a
 # page in the corpus and a `from` names none.
 redirects:
+  - from: about/cite-and-licence
+    to: data/cite
+  - from: api/quickstart
+    to: build/quickstart
+  - from: build/api-keys
+    to: build/keys-and-limits
+  - from: build/share
+    to: use/studio
+  - from: data/glossary
+    to: data/reading-figures
+  - from: data/knowledge-graph
+    to: data/ontology
+  - from: get-started/get-data
+    to: use/find-a-figure
+  - from: get-started/use-studio
+    to: use/studio
+  - from: mcp/connect
+    to: use/connect-an-assistant
+  - from: mcp/what-you-can-ask
+    to: use/connect-an-assistant
+  - from: skills/dfo-faq
+    to: use/how-the-dfo-answers
+  - from: skills/use-in-your-agent
+    to: use/skills-in-your-agent
+  - from: skills/what-a-skill-is
+    to: use/skills
   - from: tools/oda-reader/advanced
     to: tools/oda-reader
   - from: tools/oda-reader/caching

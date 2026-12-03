@@ -94,7 +94,7 @@ The descriptor follows the Data Package v2 profile. It holds one resource per da
 
 ## `CITATION.cff`
 
-A [Citation File Format](https://citation-file-format.github.io/) (CFF) 1.2.0 file, a standard format for machine-readable citations. It is written as YAML. The DFO is the author of the extract. Each source publisher appears as a reference with its own licence, link, and attribution text. To cite the data in a report, use a snapshot link in the form [Cite and licence](../about/cite-and-licence.md) gives.
+A [Citation File Format](https://citation-file-format.github.io/) (CFF) 1.2.0 file, a standard format for machine-readable citations. It is written as YAML. The DFO is the author of the extract. Each source publisher appears as a reference with its own licence, link, and attribution text. To cite the data in a report, use a snapshot link in the form [Cite the DFO](cite.md) gives.
 
 ## Licences
 

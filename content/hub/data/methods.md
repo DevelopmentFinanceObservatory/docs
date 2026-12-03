@@ -4,7 +4,7 @@ description: How the DFO stores amounts in the currency and prices the source re
 
 # Methods
 
-A facet identifies an edition of a number, and a provenance records its publisher, licence, and last refresh date. [The knowledge graph](knowledge-graph.md) explains both.
+A facet identifies an edition of a number, and a provenance records its publisher, licence, and last refresh date. [The ontology and the knowledge graph](ontology.md) explains both.
 
 ## Currency and price basis
 
@@ -114,4 +114,4 @@ The [Sources](/data/sources) page lists the graph's sources with their publisher
 ## Next
 
 - [Versions and snapshots](versions.md) explains the `content_version` a conversion changes.
-- [Cite and licence](../about/cite-and-licence.md) says which licence covers each source and how to credit it.
+- [Cite the DFO](cite.md) says which licence covers each source and how to credit it.

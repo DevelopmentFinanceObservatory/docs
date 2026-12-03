@@ -48,7 +48,7 @@ from dfo_docs.skills import Skill, load_skills, skill_page_text, write_skill_bun
 _HUB_SOURCE_NAME = "hub"
 _HUB_SOURCE_REPO = "DevelopmentFinanceObservatory/docs"
 # The hub page each generated skill header links to, relative to the hub's content root.
-_SKILL_INSTALL_PAGE = "skills/use-in-your-agent.md"
+_SKILL_INSTALL_PAGE = "use/skills-in-your-agent.md"
 
 _SLUG_RE = re.compile(r"[^a-z0-9]+")
 

@@ -41,7 +41,6 @@ def test_disabled_rows_loaded_but_excluded():
         "bblocks",
         "bblocks-projects",
         "dfo-apis",
-        "dfo-ai",
         "dfo-skills",
         "sdk",
     }
@@ -54,12 +53,11 @@ def test_disabled_rows_loaded_but_excluded():
     assert sources["bblocks-projects"].reason
 
     live = enabled_sources(sources)
-    assert len(live) == 9  # six docs rows, one skill row, two external rows
+    assert len(live) == 8  # five docs rows, one skill row, two external rows
     assert "bblocks_data_importers" not in live
     assert "bblocks" not in live
     assert "bblocks-projects" not in live
     assert "dfo-apis" in live
-    assert "dfo-ai" in live
     assert "dfo-skills" in live
     assert sources["dfo-skills"].internal_dir == "internal/skills"
 
@@ -226,12 +224,11 @@ def test_skill_row_requires_docs_dir_path_and_title(tmp_path: Path, field_name: 
         load_sources(path)
 
 
-def test_skill_row_may_not_exclude(tmp_path: Path):
+def test_skill_row_exclude_loads(tmp_path: Path):
     path = tmp_path / "sources.yaml"
-    path.write_text(_SKILL_ROW + "    exclude:\n      - _template/*\n")
+    path.write_text(_SKILL_ROW + "    exclude:\n      - dfo-faq\n")
 
-    with pytest.raises(RegistryError, match="may not carry exclude"):
-        load_sources(path)
+    assert load_sources(path)["dfo-skills"].exclude == ("dfo-faq",)
 
 
 def test_skill_row_internal_dir_is_optional(tmp_path: Path):

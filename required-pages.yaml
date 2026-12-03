@@ -3,31 +3,29 @@
 pages:
   - path: ""
     used_by: header Docs link, docs home
-  - path: mcp/connect
-    used_by: Docs menu (AI assistants section), build tools
-  - path: get-started/get-data
+  - path: use/connect-an-assistant
+    used_by: Docs menu (AI assistants section), build tools; llms.txt task router
+  - path: use/find-a-figure
     used_by: Docs menu (Get started section)
-  - path: build/share
+  - path: use/studio
     used_by: Docs menu (Build with the DFO section)
   - path: data/where-the-numbers-come-from
     used_by: Docs menu (Data section)
-  - path: skills/what-a-skill-is
+  - path: use/skills
     used_by: Docs menu (Skills section)
   - path: tools/oda-reader
     used_by: Docs menu (Python packages section), build tools
-  - path: about/cite-and-licence
+  - path: data/cite
     used_by: Docs menu (About section)
-  - path: api/quickstart
+  - path: build/quickstart
     used_by: build tools
   - path: build/embed
     used_by: build tools
-  - path: build/api-keys
+  - path: build/keys-and-limits
     used_by: API keys panel, API key problem responses
   - path: api/conventions
     used_by: llms.txt task router
   - path: build/use-data-in-code
     used_by: llms.txt task router
-  - path: mcp/what-you-can-ask
-    used_by: llms.txt task router
-  - path: skills/use-in-your-agent
+  - path: use/skills-in-your-agent
     used_by: llms.txt task router

@@ -11,10 +11,10 @@ title: DFO Docs
 tabs:
   - title: Use the DFO
     icon: note
-    paths: [use, get-started, mcp, skills/what-a-skill-is, skills/use-in-your-agent, build/share]
+    paths: [use]
   - title: Data
     icon: list
-    paths: [data, about]
+    paths: [data]
   - title: Build with the DFO
     icon: embed
     paths: [build, api, tools]
@@ -51,23 +51,12 @@ nav:
       - title: The MCP server
         page: reference/mcp.md
 
-  - mount: dfo-ai
-
-  - title: Get started
-    children:
-      - title: Get data
-        page: get-started/get-data.md
-      - title: Use DFO Studio
-        page: get-started/use-studio.md
-
   - title: Build with the DFO
     children:
       - title: SDK quickstart
         page: build/quickstart.md
       - title: Keys and limits
         page: build/keys-and-limits.md
-      - title: Share live data or a snapshot
-        page: build/share.md
       - title: Embed a chart
         page: build/embed.md
       - title: Build an agent
@@ -78,8 +67,6 @@ nav:
         page: build/packages.md
       - title: Use DFO data in your code
         page: build/use-data-in-code.md
-      - title: Use an API key
-        page: build/api-keys.md
       - mount: dfo-apis
 
   - title: Data
@@ -98,23 +85,15 @@ nav:
         page: data/ontology.md
       - title: Cite the DFO
         page: data/cite.md
-      - title: The knowledge graph
-        page: data/knowledge-graph.md
       - title: Versions and snapshots
         page: data/versions.md
       - title: The data bundle
         page: data/bundle.md
       - title: Methods
         page: data/methods.md
-      - title: Glossary
-        page: data/glossary.md
 
   - title: Skills
     children:
-      - title: What a skill is
-        page: skills/what-a-skill-is.md
-      - title: Use skills in your own agent
-        page: skills/use-in-your-agent.md
       - mount: dfo-skills
 
   - title: Python packages
@@ -129,8 +108,3 @@ nav:
 
       - external: pydeflate
       - external: resolvekit
-
-  - title: About
-    children:
-      - title: Cite and licence
-        page: about/cite-and-licence.md

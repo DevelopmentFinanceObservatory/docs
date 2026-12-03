@@ -23,7 +23,7 @@ Name: value, dtype: float64
 ## Before you start
 
 - Python with `pandas` and `pyarrow`, or R with `arrow`, `readr`, and `dplyr`.
-- A download. On `/data`, search for "CRS disbursements to Nigeria for health". Open **Download options**, the arrow beside the download button, choose **Parquet** under **Format**, and leave **README** and **Sources & Citations** ticked. Select **Download Parquet**. [Get data](../get-started/get-data.md) walks through the search.
+- A download. On `/data`, search for "CRS disbursements to Nigeria for health". Open **Download options**, the arrow beside the download button, choose **Parquet** under **Format**, and leave **README** and **Sources & Citations** ticked. Select **Download Parquet**. [Find a figure](../use/find-a-figure.md) walks through the search.
 
 The file name carries the sources, the date the DFO first prepared the version, the format, and the first six characters of the `content_version`, the id of the exact rows in the file. Your numbers match this page when your file is `dfo_oecd-creditor-reporting-system_<YYYY-MM-DD>_parquet_b785be.zip`. A different last part means the rows changed, whether the source was revised or the DFO's processing changed. [The data bundle](../data/bundle.md#file-names) explains each part.
 
