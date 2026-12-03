@@ -13,8 +13,7 @@ content/hub/     hub pages, written here: Get started, Build, Data, Skills, Abou
 roadmap/         the DFO roadmap, one YAML file per track
 hub.yaml         the site nav: hub pages, grouping headings, and source mounts
 sources.yaml     the registry of repositories whose docs the build fetches
-docsync.yaml     the sources published as Google Docs for editors who do not use GitHub
-src/dfo_docs/    the build and the docsync tool
+src/dfo_docs/    the build
 scripts/         build.py and check_nav.py
 tests/           the test suite
 ```
@@ -30,12 +29,12 @@ uv sync
 uv run python scripts/build.py --out /tmp/dfo-docs-build
 ```
 
-The build writes `corpus/` and `manifest.json` under the output directory. The Google Docs sync (`dfo-docsync`) needs ONE credentials and is for maintainers.
+The build writes `corpus/` and `manifest.json` under the output directory.
 
 ## Documentation
 
 - [CONTRIBUTING.md](CONTRIBUTING.md) explains how to edit a hub page, page modes, style, the link rules, and how a repository publishes its docs.
-- [docs/development.md](docs/development.md) holds maintainer notes: the source registry, build failures, and the Google Docs sync.
+- [docs/development.md](docs/development.md) holds maintainer notes: the source registry, the build and its publication, and build failures.
 
 ## Contributing
 

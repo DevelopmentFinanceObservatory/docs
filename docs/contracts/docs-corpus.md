@@ -35,17 +35,17 @@ The build refuses any `.mdx`, `.js`, `.ts` or other `.json` file. `@fumadocs/loc
 
 A page is a `.md` file that opens with YAML front matter. Values are strings, quoted where YAML would read them as another type, such as a timestamp.
 
-| Key             | Required              | Meaning                                                                                                                                                                                             |
-| --------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`            | yes                   | The page's id, unique in the corpus and stable when the page moves. It is the id the manifest gives the page, which the site and `dfo-docsync` refer to, such as `hub/build/share` or `oda_reader`. |
-| `title`         | yes                   | The page title, shown as its heading, in the nav, and in the browser tab.                                                                                                                           |
-| `description`   | no                    | One sentence, used as the meta description and in search results.                                                                                                                                   |
-| `kind`          | no                    | `page` (the default), `skill` for an agent skill's page, or `external` for a package documented elsewhere.                                                                                          |
-| `external_url`  | with `kind: external` | Where the package's own documentation lives.                                                                                                                                                        |
-| `source_repo`   | no                    | The GitHub repository the page comes from, as `owner/name`.                                                                                                                                         |
-| `source_path`   | no                    | The file's path in that repository.                                                                                                                                                                 |
-| `source_commit` | no                    | The commit the build read.                                                                                                                                                                          |
-| `last_modified` | no                    | When that file last changed, in UTC ISO 8601 with a trailing `Z`.                                                                                                                                   |
+| Key             | Required              | Meaning                                                                                                                                                                            |
+| --------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`            | yes                   | The page's id, unique in the corpus and stable when the page moves. It is the id the manifest gives the page, which the site refers to, such as `hub/build/share` or `oda_reader`. |
+| `title`         | yes                   | The page title, shown as its heading, in the nav, and in the browser tab.                                                                                                          |
+| `description`   | no                    | One sentence, used as the meta description and in search results.                                                                                                                  |
+| `kind`          | no                    | `page` (the default), `skill` for an agent skill's page, or `external` for a package documented elsewhere.                                                                         |
+| `external_url`  | with `kind: external` | Where the package's own documentation lives.                                                                                                                                       |
+| `source_repo`   | no                    | The GitHub repository the page comes from, as `owner/name`.                                                                                                                        |
+| `source_path`   | no                    | The file's path in that repository.                                                                                                                                                |
+| `source_commit` | no                    | The commit the build read.                                                                                                                                                         |
+| `last_modified` | no                    | When that file last changed, in UTC ISO 8601 with a trailing `Z`.                                                                                                                  |
 
 The build refuses any other key. A skill's own front matter (`name`, `license`) stays in its repository and its zip. The build writes the skill page's header from it.
 
