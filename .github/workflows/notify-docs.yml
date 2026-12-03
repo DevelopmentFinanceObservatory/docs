@@ -1,0 +1,68 @@
+# Tells dfo-docs that a source repository's docs changed, so its build and staging publish
+# run within minutes. A source repository in the DevelopmentFinanceObservatory
+# organisation calls this workflow on a push to its default branch (the caller snippet is in
+# CONTRIBUTING.md, "Rebuilding on a source merge").
+#
+# The workflow sends a `source-docs-updated` `repository_dispatch` to
+# DevelopmentFinanceObservatory/docs with the client payload
+# `{"source": "<owner/repo>", "sha": "<commit>"}`; build.yml logs both. The dispatch token
+# is minted each run from the organisation variable `DOCS_DISPATCH_APP_CLIENT_ID` and the
+# organisation secret `DOCS_DISPATCH_APP_PRIVATE_KEY`, which belong to a GitHub App with
+# contents write on the `docs` repository only. The caller passes the secret with
+# `secrets: inherit`. A missing variable or secret fails the run with a message naming it.
+name: Notify dfo-docs of a source merge
+
+on:
+  workflow_call:
+    secrets:
+      DOCS_DISPATCH_APP_PRIVATE_KEY:
+        description: The private key of the GitHub App that may dispatch to dfo-docs.
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      # An unset variable or secret expands to an empty string, so this step names the
+      # missing one before the token action runs.
+      - name: Check the dispatch credentials
+        env:
+          DOCS_DISPATCH_APP_CLIENT_ID: ${{ vars.DOCS_DISPATCH_APP_CLIENT_ID }}
+          DOCS_DISPATCH_APP_PRIVATE_KEY: ${{ secrets.DOCS_DISPATCH_APP_PRIVATE_KEY }}
+        run: |
+          missing=0
+          if [ -z "$DOCS_DISPATCH_APP_CLIENT_ID" ]; then
+            echo "::error::The DOCS_DISPATCH_APP_CLIENT_ID organisation variable is not set or not visible to this repository."
+            missing=1
+          fi
+          if [ -z "$DOCS_DISPATCH_APP_PRIVATE_KEY" ]; then
+            echo "::error::The DOCS_DISPATCH_APP_PRIVATE_KEY organisation secret is not set, not visible to this repository, or the caller omitted 'secrets: inherit'."
+            missing=1
+          fi
+          exit "$missing"
+
+      - name: Mint a token for dfo-docs
+        id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.DOCS_DISPATCH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.DOCS_DISPATCH_APP_PRIVATE_KEY }}
+          owner: DevelopmentFinanceObservatory
+          repositories: docs
+          permission-contents: write
+
+      - name: Send the dispatch
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          SOURCE: ${{ github.repository }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          gh api --method POST repos/DevelopmentFinanceObservatory/docs/dispatches \
+            -f event_type=source-docs-updated \
+            -f "client_payload[source]=$SOURCE" \
+            -f "client_payload[sha]=$SOURCE_SHA"
+          echo "Sent source-docs-updated for $SOURCE at $SOURCE_SHA."
