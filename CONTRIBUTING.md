@@ -138,6 +138,28 @@ uv run python scripts/check_nav.py /path/to/source-repo
 lychee --offline /path/to/source-repo/docs/guide/
 ```
 
+## Rebuilding on a source merge
+
+The build workflow runs when a source repository sends a `repository_dispatch` event of type `source-docs-updated` to this repository, with the client payload `{"source": "<owner/repo>", "sha": "<commit>"}`. The run log names both. A run on `dev` publishes the staging corpus; production promotes that version after approval. Runs queue per branch, so a burst of merges ends with one run that includes the last of them.
+
+A source repository in the DevelopmentFinanceObservatory organisation sends the event by calling the reusable workflow. Add this file as `.github/workflows/notify-docs.yml`:
+
+```yaml
+name: Notify dfo-docs
+on:
+  push:
+    branches: [main]   # the repository's default branch
+
+jobs:
+  notify:
+    uses: DevelopmentFinanceObservatory/docs/.github/workflows/notify-docs.yml@dev
+    secrets: inherit
+```
+
+The workflow reads the organisation variable `DOCS_DISPATCH_APP_CLIENT_ID` and the organisation secret `DOCS_DISPATCH_APP_PRIVATE_KEY`, which belong to a GitHub App with contents write on this repository only. It fails with a message naming whichever is missing.
+
+An hourly scheduled run rebuilds from the registry's branches, which covers repositories that send no event. It writes nothing when the corpus is unchanged.
+
 ## Checking a change here
 
 ```bash

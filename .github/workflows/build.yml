@@ -3,28 +3,30 @@
 # ready to the publish branch (`corpus` by default; see `publish_branch` below).
 #
 # The roadmap and the corpus are two independent artefacts (see src/dfo_docs/cli.py's
-# module docstring), and this workflow's own exit-status handling and publish step
-# preserve that split rather than collapsing it. `scripts/build.py` itself returns one of
-# four exit codes: 0 (everything published), 1 (nothing published; the roadmap itself
+# module docstring), and this workflow's exit-status handling and publish step keep them
+# apart. `scripts/build.py` itself returns one of four exit codes: 0 (everything published), 1 (nothing published; the roadmap itself
 # failed or something before it did), 2 (the roadmap published, the corpus half did not),
 # or 3 (the roadmap and the corpus published, the site corpus did not). The
 # corpus half additionally depends on lychee, which runs outside the CLI, so "the corpus
 # half is good" here means build exit 0 *and* lychee passing; this workflow is the one
 # place that conjunction is formed. A build exit of 1 leaves nothing to publish and the
 # job fails outright. A build exit of 2, or a lychee failure on top of a clean build,
-# still publishes the roadmap and leaves the previous corpus and manifest in place, and
-# still fails the job so the failure is visible. A build exit of 3 publishes the roadmap
+# publishes the roadmap, leaves the previous corpus and manifest in place, and fails
+# the job so the failure is visible. A build exit of 3 publishes the roadmap
 # and the corpus to the `corpus` branch, keeps the site corpus out of the bucket, and
 # fails the job.
 #
-# Freshness: a source docs merge is expected to reach the published corpus within 24
-# hours (the daily `schedule` run below), or immediately once that source repository
-# sends a `source-docs-updated` `repository_dispatch`. Sending that dispatch is each
-# source repository's own concern and is not set up here.
+# Freshness: a merge in a source repository reaches the staging corpus within minutes when
+# that repository sends a `source-docs-updated` `repository_dispatch` with the client
+# payload `{"source": "<owner/repo>", "sha": "<commit>"}` (CONTRIBUTING.md, "Rebuilding
+# on a source merge"). The hourly `schedule` run covers repositories that send nothing, such
+# as package repositories outside the organisation. Both runs build from the default
+# branch, `dev`. A run that finds the corpus unchanged leaves the `corpus` branch alone
+# (the commit step finds no diff) and `dfo-docs-publish` finds the version already in the
+# bucket by its SHA-256, so an hourly run with nothing new writes nothing.
 #
-# Every step that can fail captures its exit status into an output rather than failing
-# outright, because a step runs under bash -e and a failing command in a plain assignment
-# would kill the shell before its status could be read. Guarding the assignment with an
+# Every step that can fail captures its exit status into an output, because a step runs
+# under bash -e and a failing command in a plain assignment would kill the shell before its status could be read. Guarding the assignment with an
 # if, which bash does not treat as a failure, captures the build's three-way exit status
 # and lychee's, below.
 #
@@ -69,13 +71,16 @@ on:
         required: false
         default: corpus
   schedule:
-    - cron: "0 6 * * *"
+    - cron: "17 * * * *"
   repository_dispatch:
     types: [source-docs-updated]
 
 # Each ref gets its own group. Runs of `dev` queue one behind another, so a push landing
 # mid-publish waits for the run ahead of it to finish writing the `corpus` branch and the
-# staging bucket. A `main` run waiting for the production approval holds only the `main`
+# staging bucket. GitHub keeps one pending run per group and replaces an older pending run
+# with a newer one, so a burst of source merges costs two runs (the one in flight and the
+# last one queued) and the last merge always publishes. The run in flight is never
+# cancelled. A `main` run waiting for the production approval holds only the `main`
 # group, so `dev` builds keep publishing to staging meanwhile. A new push to a pull
 # request cancels the run it supersedes, since a pull request build writes nothing.
 concurrency:
@@ -88,15 +93,26 @@ permissions:
 jobs:
   build:
     # `main` promotes what staging published (see `promote-site-corpus`) and builds
-    # nothing; a pull request into `main` still builds and checks.
+    # nothing; a pull request into `main` builds and checks.
     if: github.event.pull_request.draft != true && github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
-      # Every place the publish branch's name is needed reads this rather than a literal
-      # `corpus`, so a `workflow_dispatch` can rehearse a failure against a throwaway
-      # branch.
+      # Every place that needs the publish branch's name reads this variable, so a
+      # `workflow_dispatch` can rehearse a failure against a throwaway branch.
       PUBLISH_BRANCH: ${{ inputs.publish_branch || 'corpus' }}
     steps:
+      - name: Log what started the run
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          SOURCE: ${{ github.event.client_payload.source }}
+          SOURCE_SHA: ${{ github.event.client_payload.sha }}
+        run: |
+          if [ "$EVENT_NAME" = "repository_dispatch" ]; then
+            echo "Triggered by a merge in ${SOURCE:-<unknown source>} at ${SOURCE_SHA:-<unknown commit>}."
+          else
+            echo "Triggered by $EVENT_NAME."
+          fi
+
       - name: Check out dfo-docs
         uses: actions/checkout@v7
 
@@ -115,7 +131,8 @@ jobs:
       - name: Build the roadmap and the corpus
         id: build
         # This step runs under bash -e, so the build's exit code (0, 1, or 2; see
-        # src/dfo_docs/cli.py's main()) is read from an if rather than from a bare $?.
+        # src/dfo_docs/cli.py's main()) is read from an if, since a bare $? is lost under
+        # bash -e.
         run: |
           set -uo pipefail
           if uv run python scripts/build.py --out published --site-out published-site; then
@@ -135,10 +152,8 @@ jobs:
         id: lychee
         # A build exit of 1 means nothing published at all, and a build exit of 2 means
         # the roadmap published but the corpus half did not, so published/corpus/ does
-        # not exist either way; skip lychee rather than have it fail on a missing
-        # directory and obscure the build's own error. Checking for the directory
-        # itself, rather than the build status, is what covers both exit codes. Captured
-        # the same way as the build's own status above, for the same bash -e reason.
+        # not exist either way; skip lychee, so a missing directory does not obscure the
+        # build's own error. The directory check covers both exit codes. Captured the same way as the build's own status above, for the same bash -e reason.
         run: |
           set -uo pipefail
           if [ ! -d published/corpus ]; then
@@ -163,8 +178,7 @@ jobs:
 
           # A build exit other than 1 means the roadmap phase itself passed and wrote
           # its files (see src/dfo_docs/cli.py's _run), but asserting the file is here
-          # rather than trusting the status alone catches a typo in this step before
-          # it silently publishes an empty roadmap.
+          # catches a typo in this step before it silently publishes an empty roadmap.
           if [ ! -f published/roadmap.json ]; then
             echo "::error::published/roadmap.json is missing despite build status ${{ steps.build.outputs.status }}; refusing to publish."
             exit 1
@@ -229,10 +243,9 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      # Every step above captures its own exit status into an output rather than letting
-      # a non-zero exit fail the step outright, which is what lets the roadmap still
-      # publish on a corpus-half failure. Nothing above this point fails the job on its
-      # own, so this is the one place that still happens, and it must run whether or not
+      # Every step above captures its own exit status into an output, so the roadmap
+      # publishes on a corpus-half failure. Nothing above this point fails the job on its
+      # own, so this is the one place that does, and it must run whether or not
       # an earlier step's condition skipped it.
       - name: Fail the job on a build or link-check problem
         if: always()
