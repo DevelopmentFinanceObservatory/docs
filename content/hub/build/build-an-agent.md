@@ -110,11 +110,11 @@ In the MCP client examples, `search` returns its reading of the question and the
 confidence high · 24 observations · has data
 ```
 
-Read the tool list from the server at run time, because the available tools can change. The tools table in [Connect your AI assistant](../../dfo-ai/connect.md#tools) lists them.
+Read the tool list from the server at run time, because the available tools can change. [The MCP server](../reference/mcp.md#tools) lists them.
 
 ## Load DFO skills
 
-Tool descriptions tell a model what each tool does. Skills tell it how to choose and interpret DFO data, such as which measure of aid answers a question. A `search` result names the skills that apply to its data, and `get_skill` loads a skill by id. [Use skills in your own agent](../skills/use-in-your-agent.md) covers loading skills over MCP or from the skills repository.
+Tool descriptions tell a model what each tool does. Skills tell it how to choose and interpret DFO data, such as which measure of aid answers a question. A `search` result names the skills that apply to its data, and `get_skill` loads a skill by id. [Use skills in your own agent](../use/skills-in-your-agent.md) covers loading skills over MCP or from the skills repository.
 
 ## Handle refusals
 

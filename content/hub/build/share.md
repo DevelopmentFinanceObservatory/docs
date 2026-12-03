@@ -29,10 +29,10 @@ Opening a link loads [`/data`](/data) with the original query sentence and resul
 - **A live link** stores your question. `/data` fetches the latest data each time the link is opened.
 - **A snapshot link** stores the captured rows, so `/data` returns those exact rows.
 
-To see how the Datasets API identifies live queries and snapshots, see [Versions and snapshots](../data/versions.md).
+To see how the Datasets API identifies live queries and snapshots, see [Updates and revisions](../data/updates-and-revisions.md).
 
 !!! warning
-    Cite a snapshot link in a report, in the form [Cite and licence](../about/cite-and-licence.md) provides. A reader who opens a live link next year will see the latest figures, which may differ from your report.
+    Cite a snapshot link in a report, in the form [Cite the DFO](../data/cite.md) provides. A reader who opens a live link next year will see the latest figures, which may differ from your report.
 
 ## Share from Studio
 
@@ -106,6 +106,6 @@ A live link can stand with a card the dialog could not check. The dialog then sa
 
 ## Next
 
-- [Cite and licence](../about/cite-and-licence.md): How to cite a snapshot link.
-- [Versions and snapshots](../data/versions.md): The IDs behind live and snapshot links, for fetching exact rows in code.
+- [Cite the DFO](../data/cite.md): How to cite a snapshot link.
+- [Updates and revisions](../data/updates-and-revisions.md): The IDs behind live and snapshot links, for fetching exact rows in code.
 - [Embed a chart](embed.md): Put a Studio canvas or card on your own website.

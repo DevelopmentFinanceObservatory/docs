@@ -11,7 +11,7 @@ title: DFO Docs
 tabs:
   - title: Use the DFO
     icon: note
-    paths: [get-started, mcp, skills/what-a-skill-is, skills/use-in-your-agent, build/share]
+    paths: [use, get-started, mcp, skills/what-a-skill-is, skills/use-in-your-agent, build/share]
   - title: Data
     icon: list
     paths: [data, about]
@@ -20,7 +20,7 @@ tabs:
     paths: [build, api, tools]
   - title: Reference
     icon: book
-    paths: [skills]
+    paths: [reference, skills]
   - title: Technical blog
     icon: edit
     paths: []

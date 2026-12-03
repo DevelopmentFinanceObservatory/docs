@@ -62,7 +62,7 @@ The file name carries the sources, the date the DFO first prepared the version, 
 
    Each row in this CRS download represents one donor, one year, and one series. `value` uses the currency named in `unit`, here `CurrencyUSD`. The `crs…` columns (`crsPurpose`, `crsCooperationModality`, `crsTypeOfFinance`, and `crsTypeOfFlow`) hold the codes for the series' purpose, modality, type of finance, and type of flow, and each has a `_label` column beside it with the code's name. `CRSTypeOfFlow10` is official development assistance. `data/codes.csv` gives the plain name of each code, such as `country/KEN` for Kenya, and `SOURCES.md` gives each source's licence and the steps the DFO applied.
 
-1. Keep the citation with your results. The script in step 2 copies `CITATION.cff` next to `nga-health-oda.csv`. To cite the data in a report, use a snapshot link in the form [Cite and licence](../about/cite-and-licence.md) indicates.
+1. Keep the citation with your results. The script in step 2 copies `CITATION.cff` next to `nga-health-oda.csv`. To cite the data in a report, use a snapshot link in the form [Cite the DFO](../data/cite.md) indicates.
 
 ### Load the CSV instead
 
