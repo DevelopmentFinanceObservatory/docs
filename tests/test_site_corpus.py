@@ -1,0 +1,387 @@
+"""Tests for the site corpus `--site-out` writes, against docs/contracts/docs-corpus.md.
+
+One build runs per module: `cli.main` over a small registry of real local `git init`
+repositories (a docs source with a nested group, a skill source with categories and
+references, and an external row), as `test_cli.py` builds them. Each test reads the
+output and checks one rule of the contract.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import zipfile
+from pathlib import Path
+
+import pytest
+import yaml
+from markdown_it import MarkdownIt
+
+from dfo_docs.cli import main
+
+_DATE = "2026-08-14T16:43:28+00:00"
+_FRONTMATTER_RE = re.compile(r"\A---\n(?P<body>.*?)\n---\n", re.DOTALL)
+_ALLOWED_KEYS = {
+    "id",
+    "title",
+    "description",
+    "kind",
+    "external_url",
+    "source_repo",
+    "source_path",
+    "source_commit",
+    "last_modified",
+}
+
+
+def _git(repo: Path, *args: str) -> None:
+    env = {
+        **os.environ,
+        "GIT_AUTHOR_DATE": _DATE,
+        "GIT_COMMITTER_DATE": _DATE,
+        "GIT_AUTHOR_NAME": "Test",
+        "GIT_AUTHOR_EMAIL": "test@example.com",
+        "GIT_COMMITTER_NAME": "Test",
+        "GIT_COMMITTER_EMAIL": "test@example.com",
+    }
+    subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True, env=env)
+
+
+def _repo(path: Path, files: dict[str, str]) -> Path:
+    for name, text in files.items():
+        (path / name).parent.mkdir(parents=True, exist_ok=True)
+        (path / name).write_text(text)
+    _git(path, "init", "-q")
+    _git(path, "add", "-A")
+    _git(path, "commit", "-q", "-m", "init")
+    _git(path, "branch", "-M", "main")
+    return path
+
+
+_START = """\
+---
+description: Start here.
+---
+
+# Start
+
+Keys reset at 00:00 UTC each day.
+
+!!! warning "Mind the gap"
+    Figures before 2010 use an older sector list.
+
+!!! danger
+    Hot.
+
+??? tip "Folded"
+    Hidden by default.
+
+:::tabs
+
+::tab{label="uv"}
+
+```bash
+uv add pkg
+```
+
+::tab{label="pip"}
+
+```bash
+pip install pkg
+```
+
+:::
+
+Run it as [usage shows](/docs/tools/pkg/usage#run), browse [/data](/data), or read
+[the next page](next.md) and [the package](../../pkg/index.md).
+
+```python
+# A comment, not a heading
+print("[x](next.md)")
+```
+"""
+
+_USAGE = """\
+# Usage
+
+1. Install it.
+
+    === "uv"
+
+        ```bash
+        uv add pkg
+        ```
+
+    === "pip"
+
+        Into the active environment:
+
+        ```bash
+        pip install pkg
+        ```
+
+2. Run it.
+"""
+
+
+def _registry(root: Path) -> Path:
+    """A dfo-docs-shaped registry under `root`, with its source repositories beside it."""
+    pkg = _repo(
+        root / "pkg-repo",
+        {
+            "mkdocs.yml": (
+                "site_name: tools/pkg\ntitle: Pkg\nnav:\n  - index.md\n"
+                "  - Usage: usage.md\n  - Guides:\n"
+                "      - A: how-to/a.md\n      - B: how-to/b.md\n"
+            ),
+            "docs/index.md": "# Pkg\n\nSee [usage](usage.md).\n",
+            "docs/usage.md": _USAGE,
+            "docs/how-to/a.md": "# A\n\nBack to [usage](../usage.md).\n",
+            "docs/how-to/b.md": "# B\n",
+        },
+    )
+    skills = _repo(
+        root / "skills-repo",
+        {
+            "skills/alpha/SKILL.md": (
+                "---\nname: alpha\ndescription: Covers alpha. More.\n---\n\n"
+                "## References\n\n- [flow types](references/flow-types.md)\n"
+            ),
+            "skills/alpha/references/flow-types.md": "# Flow types\n",
+            "skills/alpha/references/price-basis.md": "# Price basis\n",
+            "skills/beta/SKILL.md": "---\nname: beta\ndescription: Covers beta.\n---\n",
+            "skills/categories.yaml": (
+                "sources:\n  - beta\ndomains:\n  debt:\n    - alpha\n"
+            ),
+        },
+    )
+    registry = root / "registry"
+    files = {
+        "sources.yaml": (
+            "sources:\n"
+            f"  - name: pkg\n    repo: {pkg}\n    path: tools/pkg\n"
+            f"  - name: dfo-skills\n    repo: {skills}\n    kind: skill\n"
+            "    docs_dir: skills\n    path: skills\n    title: All skills\n"
+            "  - name: ext\n    repo: owner/ext\n    kind: external\n"
+            "    url: https://ext.example/\n    path: tools/ext\n    title: Ext\n"
+        ),
+        "hub.yaml": (
+            "title: DFO Docs\nnav:\n"
+            "  - title: Home\n    page: index.md\n"
+            "  - title: Guide\n    children:\n"
+            "      - title: Start\n        page: guide/start.md\n"
+            "      - title: Next\n        page: guide/next.md\n"
+            "  - title: Skills\n    children:\n      - mount: dfo-skills\n"
+            "  - title: Python packages\n    children:\n"
+            "      - title: ODA\n        children:\n          - mount: pkg\n"
+            "      - external: ext\n"
+        ),
+        "content/hub/index.md": "# Home\n\nStart with [the guide](guide/start.md).\n",
+        "content/hub/guide/start.md": _START,
+        "content/hub/guide/next.md": "# Next\n",
+        "roadmap/index.yaml": "- id: data\n  label: Data\n",
+        "roadmap/data.yaml": "track: data\ncategories: []\nentries: []\n",
+    }
+    for name, text in files.items():
+        (registry / name).parent.mkdir(parents=True, exist_ok=True)
+        (registry / name).write_text(text)
+    return registry
+
+
+@pytest.fixture(scope="module")
+def built(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
+    """`(out, site)`: the manifest output and the site corpus of one build."""
+    root = tmp_path_factory.mktemp("site")
+    registry = _registry(root)
+    out, site = root / "out", root / "site"
+    argv = ["--repo-root", str(registry), "--out", str(out), "--site-out", str(site)]
+    assert main(argv) == 0
+    return out, site
+
+
+def _page(site: Path, file: str) -> tuple[dict[str, str], str]:
+    text = (site / file).read_text()
+    match = _FRONTMATTER_RE.match(text)
+    assert match is not None, file
+    return yaml.safe_load(match.group("body")), text[match.end() :].removeprefix("\n")
+
+
+def test_files_sit_at_their_url_paths(built):
+    _, site = built
+    files = {path.relative_to(site).as_posix() for path in site.rglob("*")}
+    files = {file for file in files if (site / file).is_file()}
+    assert files == {
+        "corpus.json",
+        "meta.json",
+        "index.md",
+        "guide/meta.json",
+        "guide/start.md",
+        "guide/next.md",
+        "skills/meta.json",
+        "skills/(all-skills)/meta.json",
+        "skills/(sources)/meta.json",
+        "skills/(domains)/meta.json",
+        "skills/(debt)/meta.json",
+        "skills/alpha/index.md",
+        "skills/alpha/meta.json",
+        "skills/alpha/references/meta.json",
+        "skills/alpha/references/flow-types.md",
+        "skills/alpha/references/price-basis.md",
+        "skills/alpha.zip",
+        "skills/beta.md",
+        "skills/beta.zip",
+        "tools/meta.json",
+        "tools/(oda)/meta.json",
+        "tools/ext.md",
+        "tools/pkg/index.md",
+        "tools/pkg/meta.json",
+        "tools/pkg/usage.md",
+        "tools/pkg/how-to/meta.json",
+        "tools/pkg/how-to/a.md",
+        "tools/pkg/how-to/b.md",
+    }
+
+
+def test_meta_json_orders_the_nav_with_group_folders_and_external_links(built):
+    _, site = built
+    metas = {
+        path.parent.relative_to(site).as_posix(): json.loads(path.read_text())
+        for path in site.rglob("meta.json")
+    }
+    assert metas == {
+        ".": {"title": "DFO Docs", "pages": ["index", "guide", "skills", "tools"]},
+        "guide": {"title": "Guide", "pages": ["start", "next"]},
+        "skills": {"title": "Skills", "pages": ["(all-skills)"]},
+        "skills/(all-skills)": {
+            "title": "All skills",
+            "pages": ["../(sources)", "../(domains)"],
+        },
+        "skills/(sources)": {"title": "Sources", "pages": ["../beta"]},
+        "skills/(domains)": {"title": "Domains", "pages": ["../(debt)"]},
+        "skills/(debt)": {"title": "Debt", "pages": ["../alpha"]},
+        "skills/alpha": {"title": "alpha", "pages": ["...references"]},
+        "skills/alpha/references": {"pages": ["flow-types", "price-basis"]},
+        "tools": {
+            "title": "Python packages",
+            "pages": ["(oda)", "external:[Ext](https://ext.example/)"],
+        },
+        "tools/(oda)": {"title": "ODA", "pages": ["../pkg"]},
+        "tools/pkg": {"title": "Pkg", "pages": ["usage", "how-to"]},
+        "tools/pkg/how-to": {"title": "Guides", "pages": ["a", "b"]},
+    }
+
+
+def test_front_matter_holds_only_contract_keys_as_strings(built):
+    _, site = built
+    for path in site.rglob("*.md"):
+        front, _ = _page(site, path.relative_to(site).as_posix())
+        assert set(front) <= _ALLOWED_KEYS, path
+        assert {"id", "title"} <= set(front), path
+        assert all(isinstance(value, str) for value in front.values()), path
+
+    start, _ = _page(site, "guide/start.md")
+    assert start == {
+        "id": "hub/guide/start",
+        "title": "Start",
+        "description": "Start here.",
+        "source_repo": "DevelopmentFinanceObservatory/docs",
+        "source_path": "content/hub/guide/start.md",
+    }
+    alpha, _ = _page(site, "skills/alpha/index.md")
+    assert alpha["kind"] == "skill"
+    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", alpha["last_modified"])
+    ext, body = _page(site, "tools/ext.md")
+    assert (ext["kind"], ext["external_url"]) == ("external", "https://ext.example/")
+    assert "(https://ext.example/)" in body
+
+
+def test_bodies_hold_no_level_one_heading(built):
+    _, site = built
+    parser = MarkdownIt("commonmark")
+    for path in site.rglob("*.md"):
+        _, body = _page(site, path.relative_to(site).as_posix())
+        tags = [
+            token.tag for token in parser.parse(body) if token.type == "heading_open"
+        ]
+        assert "h1" not in tags, path
+
+
+def test_blocks_become_alerts_and_tab_sets(built):
+    _, site = built
+    _, start = _page(site, "guide/start.md")
+    assert "Keys reset at 00:00 UTC each day." in start
+    assert (
+        "> [!WARNING]\n> **Mind the gap.** Figures before 2010 use an older sector list."
+    ) in start
+    assert "> [!CAUTION]\n> Hot." in start
+    assert "> [!TIP]\n> **Folded.** Hidden by default." in start
+    assert ':::tabs\n\n::tab{label="uv"}\n\n```bash\nuv add pkg\n```\n\n' in start
+    assert '::tab{label="pip"}\n\n```bash\npip install pkg\n```\n\n:::\n' in start
+    assert "# A comment, not a heading" in start
+
+    _, usage = _page(site, "tools/pkg/usage.md")
+    assert usage == (
+        "1. Install it.\n\n"
+        "    :::tabs\n\n"
+        '    ::tab{label="uv"}\n\n'
+        "    ```bash\n    uv add pkg\n    ```\n\n"
+        '    ::tab{label="pip"}\n\n'
+        "    Into the active environment:\n\n"
+        "    ```bash\n    pip install pkg\n    ```\n\n"
+        "    :::\n\n"
+        "2. Run it.\n"
+    )
+
+
+def test_links_point_at_site_files(built):
+    _, site = built
+    _, start = _page(site, "guide/start.md")
+    assert "[usage shows](../tools/pkg/usage.md#run)" in start
+    assert "[/data](/data)" in start
+    assert "[the next page](next.md)" in start
+    assert "[the package](../tools/pkg/index.md)" in start
+    assert 'print("[x](next.md)")' in start
+    _, home = _page(site, "index.md")
+    assert "[the guide](guide/start.md)" in home
+    _, a = _page(site, "tools/pkg/how-to/a.md")
+    assert "[usage](../usage.md)" in a
+    _, alpha = _page(site, "skills/alpha/index.md")
+    assert "[flow types](references/flow-types.md)" in alpha
+    assert "[Download this skill as a zip](../alpha.zip)" in alpha
+
+
+def test_skill_zip_holds_the_skill_files(built):
+    _, site = built
+    with zipfile.ZipFile(site / "skills/alpha.zip") as bundle:
+        assert bundle.namelist() == [
+            "alpha/SKILL.md",
+            "alpha/references/flow-types.md",
+            "alpha/references/price-basis.md",
+        ]
+
+
+def test_corpus_json_names_the_version_and_redirects(built):
+    out, site = built
+    corpus = json.loads((site / "corpus.json").read_text())
+    manifest = json.loads((out / "manifest.json").read_text())
+    stamp = re.sub(r"[-:]", "", manifest["generated_at"])
+    assert corpus == {
+        "contract_version": 1,
+        "version": f"{stamp}-{manifest['generator_commit'][:7]}",
+        "generated_at": manifest["generated_at"],
+        "generator_commit": manifest["generator_commit"],
+        "redirects": [],
+    }
+
+
+def test_site_out_holding_other_files_is_refused_untouched(tmp_path):
+    registry = _registry(tmp_path)
+    site = tmp_path / "not-a-corpus"
+    site.mkdir()
+    (site / "keep.txt").write_text("mine")
+    argv = ["--repo-root", str(registry), "--out", str(tmp_path / "out")]
+    assert main([*argv, "--site-out", str(site)]) == 2
+    assert [path.name for path in site.iterdir()] == ["keep.txt"]
+    assert not (tmp_path / "out" / "manifest.json").exists()

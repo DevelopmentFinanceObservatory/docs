@@ -75,6 +75,12 @@ from dfo_docs.normalise import NormaliseError
 from dfo_docs.registry import RegistryError, enabled_sources, load_hub, load_sources
 from dfo_docs.roadmap import RoadmapError, RoadmapTrackContent, load_roadmap
 from dfo_docs.sidecar import SidecarError, load_sidecar
+from dfo_docs.site_corpus import (
+    SiteCorpusError,
+    build_site_corpus,
+    check_site_out,
+    publish_site_corpus,
+)
 from dfo_docs.skills import (
     SkillError,
     check_internal_dir,
@@ -91,6 +97,7 @@ _CORPUS_DIR = "corpus"
 _MANIFEST_FILE = "manifest.json"
 _SCHEMA_DEST_FILE = "manifest.schema.json"
 _SCHEMA_PACKAGE_DIR = "schema"
+_SITE_STAGING_DIR = "site"
 
 _ROADMAP_DIR = "roadmap"
 _ROADMAP_INDEX_FILE = "roadmap.json"
@@ -177,6 +184,7 @@ def _run(args: argparse.Namespace, *, repo_root: Path) -> int:
         ManifestError,
         NormaliseError,
         SchemaError,
+        SiteCorpusError,
     ) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -368,7 +376,10 @@ def _report_roadmap(findings: Sequence[Finding]) -> None:
 
 
 def _run_corpus(args: argparse.Namespace, *, repo_root: Path) -> int:
-    """Publish the corpus and manifest.json. Returns 0 or 2; see `_run`."""
+    """Publish the corpus and manifest.json, and the site corpus when `--site-out` is
+    given. Returns 0 or 2; see `_run`."""
+    if args.site_out is not None:
+        check_site_out(args.site_out)
     sources = load_sources(repo_root / _SOURCES_FILE)
     hub = load_hub(repo_root / _HUB_FILE)
     disabled = {
@@ -466,8 +477,21 @@ def _run_corpus(args: argparse.Namespace, *, repo_root: Path) -> int:
                     )
                 )
 
+            staging_site = staging_root / _SITE_STAGING_DIR
+            if args.site_out is not None:
+                findings.extend(
+                    build_site_corpus(
+                        manifest,
+                        manifest_root=staging_root,
+                        out_dir=staging_site,
+                        root_title=hub.title or "",
+                    )
+                )
+
             if not guard_failed(findings):
                 _publish(staging_root, out_dir=args.out)
+                if args.site_out is not None:
+                    publish_site_corpus(staging_site, out_dir=args.site_out)
 
     _report(disabled=disabled, pages=pages, findings=findings)
     # The roadmap has already published by the time this line runs (see `_run`), so
@@ -594,6 +618,16 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
             "Directory holding sources.yaml, hub.yaml, roadmap/, and "
             "content/hub (default: the current directory). Point it at a copy to try "
             "a registry change without editing the real one."
+        ),
+    )
+    parser.add_argument(
+        "--site-out",
+        type=Path,
+        default=None,
+        help=(
+            "Also write the corpus in the layout docs/contracts/docs-corpus.md "
+            "defines, from the same pages, into this directory, replacing it. It must "
+            "be absent, empty, or an earlier site corpus."
         ),
     )
     parser.add_argument(
