@@ -29,6 +29,8 @@ The build clones every enabled repository over HTTPS without credentials, normal
 
 `docs/contracts/docs-corpus.md` is the contract for the corpus the website reads from the docs bucket: its file layout, `meta.json`, front matter, block syntax, version archive and `current.json` pointer.
 
+`--site-out <dir>` also writes that layout into `<dir>`, built from the same pages as `corpus/` in the same run: each page at its URL path, one `meta.json` per folder, the skill zips, and `corpus.json`. The build replaces `<dir>` whole, so it refuses a directory that holds files and no `corpus.json`. The CI build does not pass it.
+
 The build also runs in CI every day at 06:00 UTC.
 
 ## Editing in Google Docs

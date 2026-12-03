@@ -12,7 +12,7 @@ from __future__ import annotations
 import posixpath
 import re
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import NamedTuple
 
@@ -34,6 +34,10 @@ _ADMONITION_TYPES = {
 
 _ADMONITION_MARKER_RE = re.compile(
     r'^!!!\s+(?P<type>\S+)(?:\s+"(?P<title>[^"]*)")?\s*$'
+)
+# The same marker, also matching the collapsible `???` and `???+` forms.
+_ANY_ADMONITION_MARKER_RE = re.compile(
+    r'^(?:!!!|\?\?\?\+?)\s+(?P<type>\S+)(?:\s+"(?P<title>[^"]*)")?\s*$'
 )
 _HEADING_RE = re.compile(r"^#{1,6}(\s|$)")
 _FENCE_RE = re.compile(r"^(?P<indent>\s*)```(?P<info>.*)$")
@@ -344,8 +348,17 @@ def _is_blankish(line: str) -> bool:
     return line.strip(" \t>") == ""
 
 
-def convert_admonitions(text: str) -> str:
+def convert_admonitions(
+    text: str,
+    *,
+    types: Mapping[str, str] = _ADMONITION_TYPES,
+    collapsible: bool = False,
+) -> str:
     """Convert `!!!` admonitions to GFM alerts.
+
+    `types` maps a lower-case admonition type to its alert kind, and a type it leaves
+    out stays as written. With `collapsible`, a `???` or `???+` marker converts the same
+    way as `!!!`. The defaults are the corpus dialect `normalise_markdown` writes.
 
     `warning`, `note`, and `tip` map to `WARNING`, `NOTE`, and `TIP`; `info` becomes
     `NOTE`; `abstract` becomes `IMPORTANT`. A title folds into the body as a bold lead
@@ -386,6 +399,7 @@ def convert_admonitions(text: str) -> str:
     list item. An indented `!!!` line that CommonMark reads as an indented code block,
     as part of a fence, or as the continuation of another paragraph is left untouched.
     """
+    marker_re = _ANY_ADMONITION_MARKER_RE if collapsible else _ADMONITION_MARKER_RE
     lines = text.split("\n")
     nested_markers = _list_item_paragraph_lines(text)
     out_lines: list[str] = []
@@ -405,10 +419,8 @@ def convert_admonitions(text: str) -> str:
         indent = line[: len(line) - len(line.lstrip(" "))]
         match = None
         if not in_fence and (not indent or i in nested_markers):
-            match = _ADMONITION_MARKER_RE.match(line[len(indent) :])
-        alert_kind = (
-            _ADMONITION_TYPES.get(match.group("type").lower()) if match else None
-        )
+            match = marker_re.match(line[len(indent) :])
+        alert_kind = types.get(match.group("type").lower()) if match else None
 
         if match is None or alert_kind is None:
             out_lines.append(line)
