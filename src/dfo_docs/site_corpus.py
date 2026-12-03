@@ -30,7 +30,7 @@ from markdown_it import MarkdownIt
 from dfo_docs.guards import Finding, Severity
 from dfo_docs.models import Manifest, NavKind, NavNode, Page, PageKind
 from dfo_docs.normalise import FRONTMATTER_RE, convert_admonitions
-from dfo_docs.site_checks import Redirect, check_site_files
+from dfo_docs.site_checks import Baseline, Redirect, check_site_files
 
 CONTRACT_VERSION = 1
 CORPUS_FILE = "corpus.json"
@@ -116,6 +116,7 @@ def build_site_corpus(
     root_title: str,
     required_pages: Sequence[str],
     redirects: Sequence[Redirect],
+    baseline: Baseline,
 ) -> list[Finding]:
     """Write the contract layout of `manifest`'s pages to `out_dir`.
 
@@ -126,8 +127,9 @@ def build_site_corpus(
     group with a landing page and no pages below it, a folder of pages with no
     `meta.json`, and a build with no `dfo-docs` commit to version.
     `site_checks.check_site_files` adds the errors for raw HTML, pages no `meta.json`
-    lists, a page of `required_pages` missing, and a redirect whose target is not a
-    page or whose source still is one. `redirects` go into `corpus.json`.
+    lists, a page of `required_pages` missing, a redirect whose target is not a
+    page or whose source is a page, and a `baseline` page or file the corpus
+    neither serves nor redirects. `redirects` go into `corpus.json`.
     """
     layout = _Layout(manifest.pages)
     findings: list[Finding] = list(layout.findings)
@@ -154,7 +156,12 @@ def build_site_corpus(
         )
     findings.extend(_folders_without_meta(out_dir))
     findings.extend(
-        check_site_files(out_dir, required_pages=required_pages, redirects=redirects)
+        check_site_files(
+            out_dir,
+            required_pages=required_pages,
+            redirects=redirects,
+            baseline=baseline,
+        )
     )
 
     if manifest.generator_commit is None:

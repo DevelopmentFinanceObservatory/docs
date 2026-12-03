@@ -298,9 +298,10 @@ jobs:
           service_account: ${{ vars.DOCS_PUBLISHER_SERVICE_ACCOUNT }}
 
       # dfo-docs-publish runs the corpus checks again, refuses a corpus that drops a
-      # page the live version serves without a redirect or is older than it, uploads
-      # the version, writes current.json last, and prunes old versions. A rerun picks
-      # up where a failed run stopped.
+      # page or skill zip the live version or baseline-urls.yaml lists without a
+      # redirect, or is older than the live version, uploads the version, writes
+      # current.json last, and prunes old versions. A rerun picks up where a failed
+      # run stopped.
       - name: Publish the site corpus
         env:
           DOCS_CORPUS_BUCKET: ${{ vars.DOCS_CORPUS_BUCKET }}
@@ -342,9 +343,9 @@ jobs:
 
       # dfo-docs-publish promote refuses when staging has no current.json or its version
       # is incomplete, when production holds that version with another archive or
-      # serves a newer one, and when the version drops a page production serves without
-      # a redirect. It writes production's current.json last and prunes old production
-      # versions. A rerun, after success or a failed pointer write, finishes cleanly.
+      # serves a newer one, and when the version drops a page or skill zip that
+      # production serves or baseline-urls.yaml lists, without a redirect. It writes
+      # production's current.json last and prunes old production versions. A rerun, after success or a failed pointer write, finishes cleanly.
       - name: Promote the staging site corpus
         env:
           DOCS_CORPUS_BUCKET: ${{ vars.DOCS_CORPUS_BUCKET }}

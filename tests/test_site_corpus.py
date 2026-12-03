@@ -138,6 +138,7 @@ _USAGE = """\
 
 _REQUIRED_PAGES = "pages:\n  - path: ''\n  - path: guide/start\n"
 _NO_REDIRECTS = "redirects: []\n"
+_BASELINE = "pages:\n  - path: guide/next\nfiles:\n  - path: skills/alpha.zip\n"
 
 
 def _registry(root: Path, *, override: dict[str, str] | None = None) -> Path:
@@ -204,6 +205,7 @@ def _registry(root: Path, *, override: dict[str, str] | None = None) -> Path:
         "roadmap/data.yaml": "track: data\ncategories: []\nentries: []\n",
         "required-pages.yaml": _REQUIRED_PAGES,
         "redirects.yaml": _NO_REDIRECTS,
+        "baseline-urls.yaml": _BASELINE,
         **(override or {}),
     }
     for name, text in files.items():
@@ -478,8 +480,16 @@ def test_a_missing_required_page_refuses_the_build(tmp_path, capsys):
     assert "/docs/build/share" in report
 
 
-def test_an_unreadable_required_pages_file_refuses_only_the_site_corpus(
-    tmp_path, capsys
-):
-    report = _refused(tmp_path, capsys, {"required-pages.yaml": "pages: [\n"})
-    assert "required-pages.yaml" in report
+@pytest.mark.parametrize("file", ["required-pages.yaml", "baseline-urls.yaml"])
+def test_an_unreadable_url_list_refuses_only_the_site_corpus(tmp_path, capsys, file):
+    report = _refused(tmp_path, capsys, {file: "pages: [\n"})
+    assert file in report
+
+
+def test_a_dropped_baseline_url_refuses_the_build(tmp_path, capsys):
+    report = _refused(
+        tmp_path,
+        capsys,
+        {"baseline-urls.yaml": "pages:\n  - path: guide/gone\nfiles: []\n"},
+    )
+    assert "/docs/guide/gone" in report

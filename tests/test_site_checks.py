@@ -9,11 +9,17 @@ from pathlib import Path
 import pytest
 
 from dfo_docs.site_checks import (
+    BASELINE_FILE,
+    Baseline,
     Redirect,
     SiteChecksError,
     check_site_files,
+    load_baseline,
     load_required_pages,
 )
+
+_REPO = Path(__file__).resolve().parent.parent
+_NO_BASELINE = Baseline(pages=(), files=())
 
 _PAGE = '---\nid: "x"\ntitle: "X"\n---\n\n'
 
@@ -57,7 +63,10 @@ def _valid(root: Path) -> Path:
 
 def _messages(root: Path, **kwargs) -> list[str]:
     findings = check_site_files(
-        root, required_pages=kwargs.get("required_pages", ()), redirects=()
+        root,
+        required_pages=kwargs.get("required_pages", ()),
+        redirects=(),
+        baseline=_NO_BASELINE,
     )
     return [finding.message for finding in findings]
 
@@ -74,6 +83,7 @@ def test_a_valid_corpus_passes(tmp_path):
                 "skills/alpha/references/flow",
             ],
             redirects=[Redirect("old", "guide/one")],
+            baseline=Baseline(pages=("old", "extra"), files=()),
         )
         == []
     )
@@ -86,7 +96,9 @@ def test_raw_html_outside_code_is_an_error(tmp_path):
         + "Fine.\nPress <kbd>Ctrl</kbd>.\n\n<div>block</div>\n\n"
         + "```html\n<b>code</b>\n```\n"
     )
-    findings = check_site_files(root, required_pages=(), redirects=())
+    findings = check_site_files(
+        root, required_pages=(), redirects=(), baseline=_NO_BASELINE
+    )
     assert [(f.path, f.line) for f in findings] == [("extra.md", 7), ("extra.md", 9)]
 
 
@@ -96,14 +108,19 @@ def test_a_page_no_meta_lists_is_an_error(tmp_path):
     (root / "(orphan)").mkdir()
     (root / "(orphan)/meta.json").write_text(_meta("../lost"))
     (root / "lost.md").write_text(_PAGE)
-    findings = check_site_files(root, required_pages=(), redirects=())
+    findings = check_site_files(
+        root, required_pages=(), redirects=(), baseline=_NO_BASELINE
+    )
     assert [f.path for f in findings] == ["guide/two.md", "lost.md"]
 
 
 def test_a_missing_required_page_is_an_error(tmp_path):
     root = _valid(tmp_path)
     findings = check_site_files(
-        root, required_pages=["guide/one", "build"], redirects=()
+        root,
+        required_pages=["guide/one", "build"],
+        redirects=(),
+        baseline=_NO_BASELINE,
     )
     assert [f.path for f in findings] == ["build"]
 
@@ -118,6 +135,7 @@ def test_redirects_need_a_page_target_and_a_pageless_source(tmp_path):
             Redirect("guide/one", "extra"),
             Redirect("fine", "extra"),
         ],
+        baseline=_NO_BASELINE,
     )
     assert [f.path for f in findings] == ["guide/gone", "guide/one"]
 
@@ -127,3 +145,10 @@ def test_required_pages_file_rejects_a_row_without_a_path(tmp_path):
     file.write_text("pages:\n  - used_by: header\n")
     with pytest.raises(SiteChecksError):
         load_required_pages(file)
+
+
+def test_the_baseline_file_holds_the_urls_production_served():
+    baseline = load_baseline(_REPO / BASELINE_FILE)
+    assert (len(set(baseline.pages)), len(set(baseline.files))) == (108, 14)
+    assert "" in baseline.pages
+    assert all(name.endswith(".zip") for name in baseline.files)
