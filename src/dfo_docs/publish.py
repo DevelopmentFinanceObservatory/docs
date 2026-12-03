@@ -542,7 +542,7 @@ def publish_site_corpus(
         bucket,
         corpus.version,
         archive=archive,
-        previous=_version_of(pointer),
+        replaced=pointer,
         uploaded=uploaded,
         keep=keep,
         now=now,
@@ -650,7 +650,7 @@ def promote_site_corpus(
         target,
         version,
         archive=archive,
-        previous=_version_of(pointer),
+        replaced=pointer,
         uploaded=uploaded,
         keep=keep,
         now=now,
@@ -788,13 +788,18 @@ def _point_and_prune(
     version: str,
     *,
     archive: bytes,
-    previous: str | None,
+    replaced: dict[str, object] | None,
     uploaded: tuple[str, ...],
     keep: int,
     now: datetime | None,
 ) -> Published:
-    """Write `current.json` naming the complete `version`, then prune."""
+    """Write `current.json` naming the complete `version`, then prune.
+
+    `replaced` is the pointer being overwritten. Its version and archive hash become
+    `previous` and `previous_sha256`, so the site can check the fallback archive.
+    """
     prefix = _version_prefix(version)
+    previous = _version_of(replaced)
     pointer: dict[str, object] = {
         "contract_version": CONTRACT_VERSION,
         "version": version,
@@ -802,6 +807,7 @@ def _point_and_prune(
         "sha256": hashlib.sha256(archive).hexdigest(),
         "files": f"{prefix}{FILES_DIR}",
         "previous": previous,
+        "previous_sha256": replaced.get("sha256") if replaced is not None else None,
         "published_at": (now or datetime.now(UTC)).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
     bucket.write(

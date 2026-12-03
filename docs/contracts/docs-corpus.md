@@ -207,6 +207,7 @@ current.json                          the pointer
   "sha256": "9f2c…",
   "files": "versions/20261203T090000Z-4c73448/files/",
   "previous": "20261202T060000Z-41627bc",
+  "previous_sha256": "e41a…",
   "published_at": "2026-12-03T09:04:12Z"
 }
 ```
@@ -219,13 +220,14 @@ current.json                          the pointer
 | `sha256`           | The archive's SHA-256, in lower-case hex.                          |
 | `files`            | The object path prefix of the version's files.                     |
 | `previous`         | The version this one replaced, or `null` for the first.            |
+| `previous_sha256`  | The SHA-256 of the archive `previous` names, or `null` with it.    |
 | `published_at`     | When the pointer was written, in UTC ISO 8601 with a trailing `Z`. |
 
 The publisher uploads the archive and the files, then writes `current.json` as one object. A Cloud Storage object write is atomic, so a reader sees the old pointer or the new one. A rollback writes `current.json` naming an earlier version.
 
 Every build of the `dev` branch, whether started by a push, the daily schedule, or a source repository, publishes to the dev bucket and moves its pointer. A push to `main` builds nothing. After the production approval, it promotes the version the dev bucket's pointer names: it copies that version's archive and files unchanged into the production bucket under the same version, then moves the production pointer. Production docs change when `dev` is merged into `main`, and production serves the exact version staging served. A pull request build publishes nothing.
 
-The site refuses a pointer or a `corpus.json` whose `contract_version` it does not know, and keeps serving the version it has.
+The site refuses a pointer or a `corpus.json` whose `contract_version` it does not know, and keeps serving the version it has. When the archive `version` names fails its checks and the site has nothing loaded, it loads `previous` instead and checks it against `previous_sha256`.
 
 ## Changing the contract
 
