@@ -28,15 +28,27 @@
 # Sources: every registered repository is public, so the build clones them all anonymously
 # and the job holds no secret beyond the workflow token that publishes the `corpus` branch.
 #
-# Branches: `dev` is the integration branch and the only one that publishes. A pull request
-# into `dev` or `main` runs everything except the publish step.
+# Branches: `dev` is the integration branch and the only one that publishes the `corpus`
+# branch. A pull request into `dev` or `main` runs everything except the publish steps.
+#
+# Site corpus: the build also writes the corpus in the layout docs/contracts/docs-corpus.md
+# defines (`--site-out`), and the `publish-site-corpus` job uploads it to the docs bucket
+# with `dfo-docs-publish` and moves that bucket's `current.json`, which the website polls.
+# A build of `dev` publishes to the staging bucket from GitHub Environment
+# `corpus-staging`, and a build of `main` to the production bucket from
+# `corpus-production`, so production docs change when `dev` is merged into `main`. Each
+# environment holds the variables `GCP_WIF_PROVIDER`, `DOCS_CORPUS_BUCKET` and
+# `DOCS_PUBLISHER_SERVICE_ACCOUNT`, which dfo-infra's `scripts/handoff.sh <env>
+# docs-corpus` writes. The publisher account's Workload Identity binding admits only that
+# branch together with that environment. The job runs only when the build job passed, so
+# a failed build or link check leaves the bucket alone.
 #
 # A draft pull request skips the build; marking it ready starts the run.
 name: Build and publish corpus
 
 on:
   push:
-    branches: [dev]
+    branches: [dev, main]
   pull_request:
     branches: [dev, main]
     types: [opened, synchronize, reopened, ready_for_review]
@@ -96,7 +108,7 @@ jobs:
         # src/dfo_docs/cli.py's main()) is read from an if rather than from a bare $?.
         run: |
           set -uo pipefail
-          if uv run python scripts/build.py --out published; then
+          if uv run python scripts/build.py --out published --site-out published-site; then
             build_status=0
           else
             build_status=$?
@@ -193,6 +205,18 @@ jobs:
             git push origin "$PUBLISH_BRANCH"
           fi
 
+      # The site corpus exists only when the corpus half passed (build exit 0), and the
+      # final step below fails the job, which skips `publish-site-corpus`, on a link
+      # check failure.
+      - name: Keep the site corpus for the publish job
+        if: steps.build.outputs.status == '0' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+        uses: actions/upload-artifact@v7
+        with:
+          name: site-corpus
+          path: published-site/
+          if-no-files-found: error
+          retention-days: 7
+
       # Every step above captures its own exit status into an output rather than letting
       # a non-zero exit fail the step outright, which is what lets the roadmap still
       # publish on a corpus-half failure. Nothing above this point fails the job on its
@@ -212,3 +236,52 @@ jobs:
             echo "::error::build exited $build_status, $lychee_detail."
             exit 1
           fi
+
+  publish-site-corpus:
+    needs: build
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    environment: ${{ github.ref == 'refs/heads/main' && 'corpus-production' || 'corpus-staging' }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check out dfo-docs
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.0.0
+
+      - name: Set up Python 3.13
+        run: uv python install '3.13'
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Fetch the site corpus
+        uses: actions/download-artifact@v8
+        with:
+          name: site-corpus
+          path: published-site
+
+      - name: Authenticate to Google
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.DOCS_PUBLISHER_SERVICE_ACCOUNT }}
+
+      # dfo-docs-publish runs the corpus checks again, refuses a corpus that drops a
+      # page the live version serves without a redirect, uploads the version, writes
+      # current.json last, and prunes old versions.
+      - name: Publish the site corpus
+        env:
+          DOCS_CORPUS_BUCKET: ${{ vars.DOCS_CORPUS_BUCKET }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DOCS_CORPUS_BUCKET" ]; then
+            echo "::error::DOCS_CORPUS_BUCKET is not set in this GitHub Environment; run dfo-infra's scripts/handoff.sh <env> docs-corpus."
+            exit 1
+          fi
+          uv run dfo-docs-publish --site-out published-site --bucket "gs://$DOCS_CORPUS_BUCKET"
