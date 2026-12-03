@@ -30,7 +30,8 @@ def test_indented_admonition_with_title_converts():
     assert "!!!" not in result
     assert "> [!WARNING]" in result
     assert (
-        "> **Heads up.** SDR and WEO order their date arguments differently." in result
+        "> [!WARNING]\n> **Heads up**\n> SDR and WEO order their date arguments "
+        "differently." in result
     )
     # The heading that follows the admonition is untouched.
     assert "## What just happened" in result
@@ -62,15 +63,16 @@ def test_unindented_admonition_folds_title_and_stops_at_paragraph_boundary():
     alert_start = lines.index("> [!WARNING]")
     # The alert body ends at the blank line before the next heading; the heading and the
     # paragraph after it are untouched, not folded into the alert.
-    assert lines[alert_start + 1] == (
-        "> **Heads up.** DAC1 is a zipped CSV, so `as_iterator=True` leaves peak memory "
+    assert lines[alert_start + 1] == "> **Heads up**"
+    assert lines[alert_start + 2] == (
+        "> DAC1 is a zipped CSV, so `as_iterator=True` leaves peak memory "
         "unchanged. It reads the whole"
     )
-    assert lines[alert_start + 5] == (
+    assert lines[alert_start + 6] == (
         "> what you accumulate chunk-by-chunk afterward is bounded."
     )
-    assert lines[alert_start + 6] == ""
-    assert lines[alert_start + 7] == "## DAC2b Bulk Download"
+    assert lines[alert_start + 7] == ""
+    assert lines[alert_start + 8] == "## DAC2b Bulk Download"
 
 
 def test_admonition_inside_fence_is_not_converted():
@@ -81,7 +83,10 @@ def test_admonition_inside_fence_is_not_converted():
     assert "must not be converted" in result
     # The real admonition outside the fence still converts.
     assert "> [!NOTE]" in result
-    assert "> **Real one.** This one is outside the fence and should convert." in result
+    assert (
+        "> [!NOTE]\n> **Real one**\n> This one is outside the fence and should convert."
+        in result
+    )
 
 
 @pytest.mark.parametrize(
@@ -103,7 +108,8 @@ def test_admonition_inside_fence_is_not_converted():
             "3. Apply the code.\n"
             "\n"
             "    > [!WARNING]\n"
-            "    > **Both roles.** A provider name resolves.\n"
+            "    > **Both roles**\n"
+            "    > A provider name resolves.\n"
             "    >\n"
             "    > ```python\n"
             "    > import tossd_reader as tossd\n"

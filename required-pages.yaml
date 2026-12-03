@@ -23,3 +23,11 @@ pages:
     used_by: build tools
   - path: build/api-keys
     used_by: API keys panel, API key problem responses
+  - path: api/conventions
+    used_by: llms.txt task router
+  - path: build/use-data-in-code
+    used_by: llms.txt task router
+  - path: mcp/what-you-can-ask
+    used_by: llms.txt task router
+  - path: skills/use-in-your-agent
+    used_by: llms.txt task router

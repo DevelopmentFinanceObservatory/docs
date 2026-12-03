@@ -223,7 +223,7 @@ current.json                          the pointer
 
 The publisher uploads the archive and the files, then writes `current.json` as one object. A Cloud Storage object write is atomic, so a reader sees the old pointer or the new one. A rollback writes `current.json` naming an earlier version.
 
-Every build of the `dev` branch, whether started by a push, the daily schedule, or a source repository, publishes to the dev bucket and moves its pointer. A build of `main` publishes to the production bucket and moves only the production pointer, so production docs change when `dev` is merged into `main`. A pull request build publishes nothing.
+Every build of the `dev` branch, whether started by a push, the daily schedule, or a source repository, publishes to the dev bucket and moves its pointer. A push to `main` builds nothing. After the production approval, it promotes the version the dev bucket's pointer names: it copies that version's archive and files unchanged into the production bucket under the same version, then moves the production pointer. Production docs change when `dev` is merged into `main`, and production serves the exact version staging served. A pull request build publishes nothing.
 
 The site refuses a pointer or a `corpus.json` whose `contract_version` it does not know, and keeps serving the version it has.
 

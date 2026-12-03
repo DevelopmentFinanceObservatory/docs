@@ -134,13 +134,21 @@ def _page_path(value: str) -> str:
     return value.strip("/")
 
 
+def page_path(name: str) -> str:
+    """The URL path of a page file: `x.md` and `x/index.md` are `x`, and the root
+    `index.md` is the empty path."""
+    stem = name.removesuffix(".md")
+    if stem == "index":
+        return ""
+    return stem.removesuffix("/index")
+
+
 def _page_paths(out_dir: Path) -> set[str]:
-    """The URL path of every page file: `x.md` and `x/index.md` are `x`."""
-    paths: set[str] = set()
-    for file in out_dir.rglob("*.md"):
-        relative = file.relative_to(out_dir).as_posix().removesuffix(".md")
-        paths.add(relative.removesuffix("index").rstrip("/"))
-    return paths
+    """The URL path of every page file under `out_dir`."""
+    return {
+        page_path(file.relative_to(out_dir).as_posix())
+        for file in out_dir.rglob("*.md")
+    }
 
 
 def _raw_html(out_dir: Path) -> list[Finding]:
@@ -156,9 +164,13 @@ def _raw_html(out_dir: Path) -> list[Finding]:
         for token in _MARKDOWN.parse(body):
             if token.type in _HTML_TOKENS and token.map is not None:
                 lines.add(token.map[0] + 1 + offset)
+            # Inline tokens carry no line map; count the line breaks before each one.
+            breaks = 0
             for child in token.children or []:
-                if child.type in _HTML_TOKENS and token.map is not None:
-                    lines.add(token.map[0] + 1 + offset)
+                if child.type in {"softbreak", "hardbreak"}:
+                    breaks += 1
+                elif child.type in _HTML_TOKENS and token.map is not None:
+                    lines.add(token.map[0] + 1 + offset + breaks)
         findings.extend(
             Finding(
                 Severity.ERROR,
@@ -186,11 +198,13 @@ def _unlisted_pages(out_dir: Path) -> list[Finding]:
         return [entry for entry in pages if isinstance(entry, str)]
 
     def walk(directory: str, *, spread: bool = False) -> None:
+        # A folder listed by name lists its index page, even when a `...` spread
+        # reached the folder first.
+        if directory and not spread and (out_dir / directory / "index.md").is_file():
+            listed.add(posixpath.join(directory, "index.md"))
         if directory in visited:
             return
         visited.add(directory)
-        if directory and not spread and (out_dir / directory / "index.md").is_file():
-            listed.add(posixpath.join(directory, "index.md"))
         for entry in read_entries(directory):
             if entry.startswith("external:"):
                 continue

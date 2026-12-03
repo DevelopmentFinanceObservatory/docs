@@ -10,13 +10,16 @@ import tarfile
 from pathlib import Path
 
 import pytest
+import requests
 
 from dfo_docs.publish import (
     POINTER,
     CorpusRefusedError,
+    GcsBucket,
     LocalBucket,
     PublishError,
     main,
+    promote_site_corpus,
     publish_site_corpus,
     read_corpus,
     versions_to_prune,
@@ -27,6 +30,7 @@ V1 = "20261201T060000Z-1111111"
 V2 = "20261202T060000Z-2222222"
 V3 = "20261203T060000Z-3333333"
 V4 = "20261204T060000Z-4444444"
+V0 = "20261130T060000Z-0000000"
 
 
 class FakeBucket:
@@ -36,6 +40,8 @@ class FakeBucket:
         self.objects: dict[str, bytes] = {}
         self.writes: list[str] = []
         self.fail_on: str | None = None
+        self.fail_delete: str | None = None
+        self.fail_list: str | None = None
 
     def read(self, name: str) -> bytes | None:
         return self.objects.get(name)
@@ -48,9 +54,13 @@ class FakeBucket:
         self.objects[name] = data
 
     def names(self, prefix: str) -> list[str]:
+        if prefix == self.fail_list:
+            raise PublishError(f"listing {prefix} failed")
         return sorted(name for name in self.objects if name.startswith(prefix))
 
     def delete(self, name: str) -> None:
+        if self.fail_delete is not None and name.endswith(self.fail_delete):
+            raise PublishError(f"delete of {name} failed")
         del self.objects[name]
 
     def versions(self) -> set[str]:
@@ -121,18 +131,94 @@ def test_writes_the_files_then_the_archive_then_the_pointer(tmp_path):
         ]
 
 
-@pytest.mark.parametrize("failing", ["alpha.zip", "corpus.tar.gz", POINTER])
-def test_a_failed_upload_leaves_the_pointer_unchanged(tmp_path, failing):
+@pytest.mark.parametrize(
+    ("failing", "rerun_uploads"),
+    [("alpha.zip", True), ("corpus.tar.gz", True), (POINTER, False)],
+)
+def test_a_failed_upload_leaves_the_pointer_unchanged_and_a_rerun_finishes(
+    tmp_path, failing, rerun_uploads
+):
     bucket = FakeBucket()
     _publish(tmp_path, bucket, V1)
     before = bucket.objects[POINTER]
 
     bucket.fail_on = failing
+    bucket.objects[f"versions/{V2}/files/stale.zip"] = b"left by an earlier run"
     with pytest.raises(PublishError):
         _publish(tmp_path, bucket, V2)
 
     assert bucket.objects[POINTER] == before
     assert V1 in bucket.versions()
+
+    # A version without its archive is a partial upload, which a rerun completes; a
+    # version whose archive is there gets only its pointer.
+    bucket.fail_on = None
+    bucket.writes.clear()
+    assert _publish(tmp_path, bucket, V2)["version"] == V2
+    assert (bucket.writes != [POINTER]) == rerun_uploads
+    assert bucket.names(f"versions/{V2}/") == [
+        f"versions/{V2}/corpus.tar.gz",
+        f"versions/{V2}/files/skills/alpha.zip",
+    ]
+
+
+def test_refuses_a_version_older_than_the_live_one_unless_rolling_back(tmp_path):
+    bucket = FakeBucket()
+    _publish(tmp_path, bucket, V2)
+    corpus = read_corpus(_corpus(tmp_path / V1, V1))
+
+    with pytest.raises(PublishError, match="older"):
+        publish_site_corpus(corpus, bucket, required_pages=[])
+    assert bucket.versions() == {V2}
+
+    published = publish_site_corpus(corpus, bucket, required_pages=[], rollback=True)
+    assert (published.pointer["version"], published.pointer["previous"]) == (V1, V2)
+
+
+def test_rolls_back_to_a_kept_version_by_moving_the_pointer(tmp_path):
+    bucket = FakeBucket()
+    for version in (V1, V2):
+        _publish(tmp_path, bucket, version)
+    bucket.writes.clear()
+
+    published = publish_site_corpus(
+        read_corpus(tmp_path / V1), bucket, required_pages=[], rollback=True
+    )
+
+    assert bucket.writes == [POINTER]
+    assert published.uploaded == ()
+    assert (published.pointer["version"], published.pointer["previous"]) == (V1, V2)
+
+
+def test_a_failed_prune_warns_after_the_pointer_moves(tmp_path):
+    bucket = FakeBucket()
+    for version in (V1, V2, V3):
+        _publish(tmp_path, bucket, version)
+
+    bucket.fail_delete = "alpha.zip"
+    published = publish_site_corpus(
+        read_corpus(_corpus(tmp_path / V4, V4)), bucket, required_pages=[]
+    )
+    assert json.loads(bucket.objects[POINTER])["version"] == V4
+    assert published.pruned == ()
+    assert len(published.warnings) == 1
+    # The archive goes last, so the version stays complete for the next prune.
+    assert f"versions/{V1}/corpus.tar.gz" in bucket.objects
+
+    bucket.fail_delete = None
+    bucket.fail_list = "versions/"
+    corpus = read_corpus(_corpus(tmp_path / "v5", "20261205T060000Z-5555555"))
+    published = publish_site_corpus(corpus, bucket, required_pages=[])
+    assert published.pointer["version"] == "20261205T060000Z-5555555"
+    assert len(published.warnings) == 1
+
+
+def test_prunes_only_complete_versions(tmp_path):
+    bucket = FakeBucket()
+    bucket.objects[f"versions/{V0}/files/skills/alpha.zip"] = b"partial"
+    for version in (V1, V2, V3, V4):
+        _publish(tmp_path, bucket, version)
+    assert bucket.versions() == {V0, V2, V3, V4}
 
 
 def test_names_the_replaced_version_as_previous(tmp_path):
@@ -209,13 +295,46 @@ def test_refuses_when_the_live_archive_is_corrupt_unless_told_to_skip(tmp_path):
     assert published.pointer["previous"] == V1
 
 
-def test_refuses_a_version_already_in_the_bucket(tmp_path):
+def test_republishing_the_live_version_writes_nothing(tmp_path):
     bucket = FakeBucket()
     _publish(tmp_path, bucket, V1)
-    with pytest.raises(PublishError):
+    before, bucket.writes = dict(bucket.objects), []
+
+    published = publish_site_corpus(
+        read_corpus(tmp_path / V1), bucket, required_pages=[]
+    )
+
+    assert published.unchanged
+    assert bucket.writes == []
+    assert bucket.objects == before
+
+
+@pytest.mark.parametrize("live", [True, False])
+def test_refuses_another_build_under_a_published_version_id(tmp_path, live):
+    bucket = FakeBucket()
+    _publish(tmp_path, bucket, V1)
+    if not live:
+        _publish(tmp_path, bucket, V2)
+    before = dict(bucket.objects)
+    other = _corpus(tmp_path / "other", V1, extra={"guide/one.md": _PAGE + "More.\n"})
+
+    with pytest.raises(PublishError, match="another archive"):
         publish_site_corpus(
-            read_corpus(tmp_path / V1), bucket, required_pages=[], check_live=False
+            read_corpus(other), bucket, required_pages=[], rollback=True
         )
+    assert bucket.objects == before
+
+
+@pytest.mark.parametrize(
+    "redirects",
+    [[{"from": "a"}], [["a", "b"]], {"from": "a", "to": "b"}],
+)
+def test_refuses_a_malformed_redirect_in_corpus_json(tmp_path, redirects):
+    root = _corpus(tmp_path / V1, V1)
+    meta = json.loads((root / "corpus.json").read_text())
+    (root / "corpus.json").write_text(json.dumps({**meta, "redirects": redirects}))
+    with pytest.raises(PublishError, match="redirect"):
+        read_corpus(root)
 
 
 def test_refuses_a_file_the_contract_does_not_serve(tmp_path):
@@ -248,3 +367,163 @@ def test_cli_publishes_to_a_local_directory(tmp_path):
         main(["--site-out", str(site), "--bucket", str(bucket_dir), "--version", V2])
         == 1
     )
+
+
+def _staging(tmp_path: Path, *versions: str) -> FakeBucket:
+    bucket = FakeBucket()
+    for version in versions:
+        _publish(tmp_path / "staging", bucket, version)
+    return bucket
+
+
+def test_promote_copies_the_staging_version_unchanged(tmp_path):
+    staging = _staging(tmp_path, V1, V2)
+    production = FakeBucket()
+
+    published = promote_site_corpus(staging, production)
+
+    pointer = json.loads(staging.objects[POINTER])
+    assert production.writes == [
+        f"versions/{V2}/files/skills/alpha.zip",
+        f"versions/{V2}/corpus.tar.gz",
+        POINTER,
+    ]
+    for name in production.writes[:2]:
+        assert production.objects[name] == staging.objects[name]
+    unchanged = {"contract_version", "version", "archive", "sha256", "files"}
+    assert {key: published.pointer[key] for key in unchanged} == {
+        key: pointer[key] for key in unchanged
+    }
+    assert published.pointer["previous"] is None
+
+    production.writes.clear()
+    rerun = promote_site_corpus(staging, production)
+    assert rerun.unchanged
+    assert production.writes == []
+
+
+def test_promote_after_a_failed_pointer_write_writes_only_the_pointer(tmp_path):
+    staging = _staging(tmp_path, V1)
+    production = FakeBucket()
+    production.fail_on = POINTER
+    with pytest.raises(PublishError):
+        promote_site_corpus(staging, production)
+
+    production.fail_on = None
+    production.writes.clear()
+    assert promote_site_corpus(staging, production).pointer["version"] == V1
+    assert production.writes == [POINTER]
+
+
+def test_promote_refuses_another_build_under_the_same_version_id(tmp_path):
+    production = _staging(tmp_path / "prod", V1)
+    staging = FakeBucket()
+    _publish(
+        tmp_path / "other",
+        staging,
+        V1,
+        extra={"guide/one.md": _PAGE + "More.\n"},
+    )
+    before = dict(production.objects)
+    with pytest.raises(PublishError, match="another archive"):
+        promote_site_corpus(staging, production)
+    assert production.objects == before
+
+
+def test_promote_refuses_an_empty_or_incomplete_staging_bucket(tmp_path):
+    with pytest.raises(PublishError, match="no current"):
+        promote_site_corpus(FakeBucket(), FakeBucket())
+
+    staging = _staging(tmp_path, V1)
+    del staging.objects[f"versions/{V1}/corpus.tar.gz"]
+    production = FakeBucket()
+    with pytest.raises(PublishError, match="incomplete"):
+        promote_site_corpus(staging, production)
+    assert production.objects == {}
+
+
+def test_promote_refuses_an_older_version_and_a_dropped_live_page(tmp_path):
+    production = _staging(tmp_path / "prod", V1, V2)
+    with pytest.raises(PublishError, match="older"):
+        promote_site_corpus(_staging(tmp_path / "a", V1), production)
+    # V1 is kept in production with the same archive, so the rollback moves only
+    # the pointer.
+    production.writes.clear()
+    rolled_back = promote_site_corpus(
+        _staging(tmp_path / "b", V1), production, rollback=True
+    )
+    assert rolled_back.pointer["previous"] == V2
+    assert production.writes == [POINTER]
+
+    staging = FakeBucket()
+    _publish(tmp_path / "c", staging, V3, drop_guide=True)
+    with pytest.raises(CorpusRefusedError):
+        promote_site_corpus(staging, production)
+    assert json.loads(production.objects[POINTER])["version"] == V1
+
+
+def test_cli_promotes_between_local_directories(tmp_path):
+    staging_dir, production_dir = tmp_path / "staging", tmp_path / "production"
+    assert (
+        main(["promote", "--from", str(staging_dir), "--bucket", str(production_dir)])
+        == 1
+    )
+    (tmp_path / "required-pages.yaml").write_text("pages: []\n")
+    site = _corpus(tmp_path / "site", V1)
+    argv = ["--site-out", str(site), "--repo-root", str(tmp_path)]
+    assert main([*argv, "--bucket", str(staging_dir)]) == 0
+
+    code = main(
+        ["promote", "--from", f"file://{staging_dir}", "--bucket", str(production_dir)]
+    )
+
+    assert code == 0
+    pointer = json.loads(LocalBucket(production_dir).read(POINTER) or b"")
+    assert pointer["version"] == V1
+    assert (production_dir / pointer["files"] / "skills/alpha.zip").is_file()
+
+
+class _FakeSession:
+    """Answers each request with the next status in `statuses`."""
+
+    def __init__(self, statuses: list[int | type[Exception]]) -> None:
+        self.statuses = statuses
+        self.calls = 0
+
+    def request(self, method: str, url: str, **kwargs) -> requests.Response:
+        status = self.statuses[self.calls]
+        self.calls += 1
+        if not isinstance(status, int):
+            raise status("connection reset")
+        response = requests.Response()
+        response.status_code = status
+        response._content = b"{}"
+        response.url = url
+        response.request = requests.Request(method, url).prepare()
+        return response
+
+
+@pytest.mark.parametrize(
+    ("statuses", "outcome", "sleeps"),
+    [
+        ([503, 429, requests.ConnectionError, 200], "ok", [1, 2, 4]),
+        ([500, 500, 500, 500, 500], "error", [1, 2, 4, 8]),
+        ([403], "error", []),
+    ],
+)
+def test_gcs_bucket_retries_throttling_and_server_errors(statuses, outcome, sleeps):
+    slept: list[float] = []
+    session = _FakeSession(statuses)
+    bucket = GcsBucket("b", session, sleep=slept.append)
+
+    if outcome == "ok":
+        bucket.write("x", b"data", content_type="text/plain")
+    else:
+        with pytest.raises(PublishError):
+            bucket.write("x", b"data", content_type="text/plain")
+    assert slept == sleeps
+    assert session.calls == len(statuses)
+
+
+def test_gcs_bucket_delete_ignores_a_missing_object():
+    GcsBucket("b", _FakeSession([404]), sleep=lambda _: None).delete("gone")

@@ -30,15 +30,20 @@ def _meta(*pages: str) -> str:
 
 
 def _valid(root: Path) -> Path:
-    """A corpus that breaks no rule: a nav group, a skill spread and a folder page."""
+    """A corpus that breaks no rule: a nav group, skill spreads, a folder page, a page
+    whose name ends in `index`, and a folder spread before it is listed by name."""
     return _corpus(
         root,
         {
             "index.md": _PAGE,
-            "meta.json": _meta("index", "guide", "skills", "(group)"),
+            "meta.json": _meta("index", "...shared", "guide", "skills", "(group)"),
             "guide/index.md": _PAGE,
-            "guide/meta.json": _meta("one"),
+            "guide/meta.json": _meta("one", "search-index", "../shared"),
             "guide/one.md": _PAGE,
+            "guide/search-index.md": _PAGE,
+            "shared/index.md": _PAGE,
+            "shared/meta.json": _meta("page"),
+            "shared/page.md": _PAGE,
             "(group)/meta.json": _meta("../extra"),
             "extra.md": _PAGE,
             "skills/meta.json": _meta("alpha"),
@@ -62,7 +67,12 @@ def test_a_valid_corpus_passes(tmp_path):
     assert (
         check_site_files(
             root,
-            required_pages=["", "guide/one", "skills/alpha/references/flow"],
+            required_pages=[
+                "",
+                "guide/one",
+                "guide/search-index",
+                "skills/alpha/references/flow",
+            ],
             redirects=[Redirect("old", "guide/one")],
         )
         == []
@@ -73,10 +83,11 @@ def test_raw_html_outside_code_is_an_error(tmp_path):
     root = _valid(tmp_path)
     (root / "extra.md").write_text(
         _PAGE
-        + "Fine <kbd>Ctrl</kbd>.\n\n<div>block</div>\n\n```html\n<b>code</b>\n```\n"
+        + "Fine.\nPress <kbd>Ctrl</kbd>.\n\n<div>block</div>\n\n"
+        + "```html\n<b>code</b>\n```\n"
     )
     findings = check_site_files(root, required_pages=(), redirects=())
-    assert [(f.path, f.line) for f in findings] == [("extra.md", 6), ("extra.md", 8)]
+    assert [(f.path, f.line) for f in findings] == [("extra.md", 7), ("extra.md", 9)]
 
 
 def test_a_page_no_meta_lists_is_an_error(tmp_path):

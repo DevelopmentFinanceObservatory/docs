@@ -65,6 +65,7 @@ _TITLED_ALERT_RE = re.compile(
 )
 _MATERIAL_TAB_RE = re.compile(r'^(?P<pad>\s*)===\s+"(?P<label>[^"]*)"\s*$')
 _INLINE_LINK_RE = re.compile(r"\]\((?P<target>[^)\s]+)(?P<title>\s+\"[^\"]*\")?\)")
+_CODE_SPAN_RE = re.compile(r"(`+).+?\1")
 _REFERENCE_LINK_RE = re.compile(r"^(?P<head>\s*\[[^\]]+\]:\s+)(?P<target>\S+)")
 _SCHEME_RE = re.compile(r"^[a-z][a-z0-9+.-]*:", re.IGNORECASE)
 _SLUG_RE = re.compile(r"[^a-z0-9]+")
@@ -408,15 +409,26 @@ def _drop_leading_h1(text: str) -> tuple[str, list[int]]:
 
 def _rewrite_links(text: str, *, rewrite: Callable[[str], str]) -> str:
     """Apply `rewrite` to every inline link target and link reference definition
-    outside fenced code."""
+    outside fenced code and inline code spans."""
+
+    def rewrite_inline(segment: str) -> str:
+        return _INLINE_LINK_RE.sub(
+            lambda m: f"]({rewrite(m.group('target'))}{m.group('title') or ''})",
+            segment,
+        )
+
     out: list[str] = []
     for line, fenced in _lines_outside_fences(text):
         if fenced:
             out.append(line)
             continue
-        inline = _INLINE_LINK_RE.sub(
-            lambda m: f"]({rewrite(m.group('target'))}{m.group('title') or ''})", line
-        )
+        pieces: list[str] = []
+        end = 0
+        for span in _CODE_SPAN_RE.finditer(line):
+            pieces.extend((rewrite_inline(line[end : span.start()]), span.group()))
+            end = span.end()
+        pieces.append(rewrite_inline(line[end:]))
+        inline = "".join(pieces)
         out.append(
             _REFERENCE_LINK_RE.sub(
                 lambda m: m.group("head") + rewrite(m.group("target")), inline

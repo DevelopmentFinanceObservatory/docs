@@ -25,7 +25,8 @@ And one run reports every problem in each half it reaches. Nav-drift findings ar
 collected across every fetched source, and the guards run once against the whole
 build, rather than either one stopping at the first thing it finds.
 
-See `main` for the three-way exit code this split produces.
+See `main` for the exit codes this split produces. The site corpus (`--site-out`)
+publishes only with the corpus, and its own checks hold back only the site corpus.
 """
 
 from __future__ import annotations
@@ -78,7 +79,6 @@ from dfo_docs.sidecar import SidecarError, load_sidecar
 from dfo_docs.site_checks import (
     REDIRECTS_FILE,
     REQUIRED_PAGES_FILE,
-    Redirect,
     SiteChecksError,
     load_redirects,
     load_required_pages,
@@ -138,15 +138,17 @@ def _load_schema_bytes(filename: str) -> bytes:
 def main(argv: Sequence[str] | None = None) -> int:
     """Run one build. Returns the process exit code.
 
-    Three-way, because the roadmap and the corpus are two independent artefacts (see
-    the module docstring) and either can publish while the other does not.
+    The roadmap, the corpus and the site corpus can each fail while the one before
+    it publishes (see the module docstring), so each has its own code.
 
-    0 if both the roadmap and the corpus published cleanly. 1 if the roadmap failed
+    0 if the roadmap, the corpus and any site corpus published cleanly. 1 if the roadmap failed
     to load or its own guards found a `Severity.ERROR`, or if anything before the
     roadmap is even written failed outright; nothing is published at all. 2 if the
     roadmap published but the corpus half then failed: any finding is a
     `Severity.ERROR` (nav drift, a leaked directive, a duplicate id), or fetching or
-    loading the registry failed outright.
+    loading the registry failed outright. 3 if the roadmap and the corpus published
+    and the site corpus `--site-out` asks for did not: a site corpus check found an
+    error, or `required-pages.yaml` or `redirects.yaml` could not be read.
     """
     args = _parse_args(argv)
     repo_root = args.repo_root or Path.cwd()
@@ -386,13 +388,9 @@ def _report_roadmap(findings: Sequence[Finding]) -> None:
 
 def _run_corpus(args: argparse.Namespace, *, repo_root: Path) -> int:
     """Publish the corpus and manifest.json, and the site corpus when `--site-out` is
-    given. Returns 0 or 2; see `_run`."""
-    required_pages: tuple[str, ...] = ()
-    redirects: tuple[Redirect, ...] = ()
+    given. Returns 0, 2 or 3; see `main`."""
     if args.site_out is not None:
         check_site_out(args.site_out)
-        required_pages = load_required_pages(repo_root / REQUIRED_PAGES_FILE)
-        redirects = load_redirects(repo_root / REDIRECTS_FILE)
     sources = load_sources(repo_root / _SOURCES_FILE)
     hub = load_hub(repo_root / _HUB_FILE)
     disabled = {
@@ -490,28 +488,42 @@ def _run_corpus(args: argparse.Namespace, *, repo_root: Path) -> int:
                     )
                 )
 
+            # The site corpus is built before the manifest corpus moves out of
+            # staging, since it reads from there. Its own checks and errors gate only
+            # the site corpus, so the manifest corpus publishes on the findings it
+            # has always been held to.
             staging_site = staging_root / _SITE_STAGING_DIR
+            site_findings: list[Finding] = []
+            site_failed = False
             if args.site_out is not None:
-                findings.extend(
-                    build_site_corpus(
+                try:
+                    site_findings = build_site_corpus(
                         manifest,
                         manifest_root=staging_root,
                         out_dir=staging_site,
                         root_title=hub.title or "",
-                        required_pages=required_pages,
-                        redirects=redirects,
+                        required_pages=load_required_pages(
+                            repo_root / REQUIRED_PAGES_FILE
+                        ),
+                        redirects=load_redirects(repo_root / REDIRECTS_FILE),
                     )
-                )
+                except (SiteCorpusError, SiteChecksError) as exc:
+                    print(f"error: site corpus: {exc}", file=sys.stderr)
+                    site_failed = True
+                site_failed = site_failed or guard_failed(site_findings)
 
-            if not guard_failed(findings):
+            corpus_failed = guard_failed(findings)
+            if not corpus_failed:
                 _publish(staging_root, out_dir=args.out)
-                if args.site_out is not None:
+                if args.site_out is not None and not site_failed:
                     publish_site_corpus(staging_site, out_dir=args.site_out)
 
-    _report(disabled=disabled, pages=pages, findings=findings)
+    _report(disabled=disabled, pages=pages, findings=[*findings, *site_findings])
     # The roadmap has already published by the time this line runs (see `_run`), so
     # a corpus-half failure here is 2, not 1: partial publish, not "nothing written".
-    return 2 if guard_failed(findings) else 0
+    if corpus_failed:
+        return 2
+    return 3 if site_failed else 0
 
 
 def _run_guards(

@@ -75,6 +75,15 @@ Keys reset at 00:00 UTC each day.
 !!! danger
     Hot.
 
+!!! danger "Live wire"
+    Do not touch.
+
+!!! example "Worked example"
+    Sum the flows.
+
+??? question "Why two lists?"
+    The sector codes changed.
+
 ??? tip "Folded"
     Hidden by default.
 
@@ -95,7 +104,8 @@ pip install pkg
 :::
 
 Run it as [usage shows](/docs/tools/pkg/usage#run), browse [/data](/data), or read
-[the next page](next.md) and [the package](../../pkg/index.md).
+[the next page](next.md) and [the package](../../pkg/index.md). Write a link as
+`[x](gone.md)` or ``[y](`gone.md`)``.
 
 ```python
 # A comment, not a heading
@@ -325,11 +335,15 @@ def test_blocks_become_alerts_and_tab_sets(built):
     _, site = built
     _, start = _page(site, "guide/start.md")
     assert "Keys reset at 00:00 UTC each day." in start
-    assert (
-        "> [!WARNING]\n> **Mind the gap.** Figures before 2010 use an older sector list."
-    ) in start
-    assert "> [!CAUTION]\n> Hot." in start
-    assert "> [!TIP]\n> **Folded.** Hidden by default." in start
+    for alert in (
+        "> [!WARNING]\n> **Mind the gap**\n> Figures before 2010 use an older sector list.",
+        "> [!CAUTION]\n> Hot.",
+        "> [!CAUTION]\n> **Live wire**\n> Do not touch.",
+        "> [!NOTE]\n> **Worked example**\n> Sum the flows.",
+        "> [!IMPORTANT]\n> **Why two lists?**\n> The sector codes changed.",
+        "> [!TIP]\n> **Folded**\n> Hidden by default.",
+    ):
+        assert f"\n{alert}\n" in start, alert
     assert ':::tabs\n\n::tab{label="uv"}\n\n```bash\nuv add pkg\n```\n\n' in start
     assert '::tab{label="pip"}\n\n```bash\npip install pkg\n```\n\n:::\n' in start
     assert "# A comment, not a heading" in start
@@ -355,6 +369,7 @@ def test_links_point_at_site_files(built):
     assert "[/data](/data)" in start
     assert "[the next page](next.md)" in start
     assert "[the package](../tools/pkg/index.md)" in start
+    assert "`[x](gone.md)` or ``[y](`gone.md`)``" in start
     assert 'print("[x](next.md)")' in start
     _, home = _page(site, "index.md")
     assert "[the guide](guide/start.md)" in home
@@ -401,14 +416,17 @@ def test_site_out_holding_other_files_is_refused_untouched(tmp_path):
 
 
 def _refused(tmp_path: Path, capsys, override: dict[str, str]) -> str:
-    """Run a build whose registry carries `override`; return its report. The build
-    must exit 2 and leave `--site-out` unwritten."""
+    """Run a build whose registry carries `override`; return its report and errors.
+    The build must exit 3, publish the manifest corpus, and leave `--site-out`
+    unwritten."""
     registry = _registry(tmp_path, override=override)
     site = tmp_path / "site"
     argv = ["--repo-root", str(registry), "--out", str(tmp_path / "out")]
-    assert main([*argv, "--site-out", str(site)]) == 2
+    assert main([*argv, "--site-out", str(site)]) == 3
     assert not site.exists()
-    return capsys.readouterr().out
+    assert (tmp_path / "out" / "manifest.json").is_file()
+    captured = capsys.readouterr()
+    return captured.out + captured.err
 
 
 def test_an_unresolved_link_refuses_the_build(tmp_path, capsys):
@@ -458,3 +476,10 @@ def test_a_missing_required_page_refuses_the_build(tmp_path, capsys):
         {"required-pages.yaml": "pages:\n  - path: build/share\n"},
     )
     assert "/docs/build/share" in report
+
+
+def test_an_unreadable_required_pages_file_refuses_only_the_site_corpus(
+    tmp_path, capsys
+):
+    report = _refused(tmp_path, capsys, {"required-pages.yaml": "pages: [\n"})
+    assert "required-pages.yaml" in report

@@ -5,14 +5,17 @@
 # The roadmap and the corpus are two independent artefacts (see src/dfo_docs/cli.py's
 # module docstring), and this workflow's own exit-status handling and publish step
 # preserve that split rather than collapsing it. `scripts/build.py` itself returns one of
-# three exit codes: 0 (both published), 1 (nothing published; the roadmap itself failed
-# or something before it did), or 2 (the roadmap published, the corpus half did not). The
+# four exit codes: 0 (everything published), 1 (nothing published; the roadmap itself
+# failed or something before it did), 2 (the roadmap published, the corpus half did not),
+# or 3 (the roadmap and the corpus published, the site corpus did not). The
 # corpus half additionally depends on lychee, which runs outside the CLI, so "the corpus
 # half is good" here means build exit 0 *and* lychee passing; this workflow is the one
 # place that conjunction is formed. A build exit of 1 leaves nothing to publish and the
 # job fails outright. A build exit of 2, or a lychee failure on top of a clean build,
 # still publishes the roadmap and leaves the previous corpus and manifest in place, and
-# still fails the job so the failure is visible.
+# still fails the job so the failure is visible. A build exit of 3 publishes the roadmap
+# and the corpus to the `corpus` branch, keeps the site corpus out of the bucket, and
+# fails the job.
 #
 # Freshness: a source docs merge is expected to reach the published corpus within 24
 # hours (the daily `schedule` run below), or immediately once that source repository
@@ -32,16 +35,20 @@
 # branch. A pull request into `dev` or `main` runs everything except the publish steps.
 #
 # Site corpus: the build also writes the corpus in the layout docs/contracts/docs-corpus.md
-# defines (`--site-out`), and the `publish-site-corpus` job uploads it to the docs bucket
-# with `dfo-docs-publish` and moves that bucket's `current.json`, which the website polls.
-# A build of `dev` publishes to the staging bucket from GitHub Environment
-# `corpus-staging`, and a build of `main` to the production bucket from
-# `corpus-production`, so production docs change when `dev` is merged into `main`. Each
+# defines (`--site-out`). On `dev`, the `publish-site-corpus` job uploads it to the
+# staging bucket with `dfo-docs-publish` and moves that bucket's `current.json`, from
+# GitHub Environment `corpus-staging`. It runs only when the build job passed, so a
+# failed build or link check leaves the bucket alone. A push to `main` builds nothing:
+# the `promote-site-corpus` job, from Environment `corpus-production` and after its
+# approval, copies the version the staging bucket's `current.json` names into the
+# production bucket unchanged with `dfo-docs-publish promote` and moves the production
+# `current.json`. Production therefore serves exactly what staging served. Each
 # environment holds the variables `GCP_WIF_PROVIDER`, `DOCS_CORPUS_BUCKET` and
 # `DOCS_PUBLISHER_SERVICE_ACCOUNT`, which dfo-infra's `scripts/handoff.sh <env>
-# docs-corpus` writes. The publisher account's Workload Identity binding admits only that
-# branch together with that environment. The job runs only when the build job passed, so
-# a failed build or link check leaves the bucket alone.
+# docs-corpus` writes; `corpus-production` also holds `DOCS_CORPUS_STAGING_BUCKET`, the
+# staging bucket's name, and its publisher account needs read access to that bucket. The
+# publisher account's Workload Identity binding admits only that branch together with
+# that environment.
 #
 # A draft pull request skips the build; marking it ready starts the run.
 name: Build and publish corpus
@@ -66,10 +73,11 @@ on:
   repository_dispatch:
     types: [source-docs-updated]
 
-# Publishing builds share one group, so a push landing mid-publish waits behind the one
-# ahead of it onto the publish branch rather than racing it. A pull request build writes
-# nothing, so each one gets its own group keyed by ref: it never queues behind a publish,
-# and a new push to the same pull request cancels the run it supersedes.
+# Each ref gets its own group. Runs of `dev` queue one behind another, so a push landing
+# mid-publish waits for the run ahead of it to finish writing the `corpus` branch and the
+# staging bucket. A `main` run waiting for the production approval holds only the `main`
+# group, so `dev` builds keep publishing to staging meanwhile. A new push to a pull
+# request cancels the run it supersedes, since a pull request build writes nothing.
 concurrency:
   group: dfo-docs-build-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -79,7 +87,9 @@ permissions:
 
 jobs:
   build:
-    if: github.event.pull_request.draft != true
+    # `main` promotes what staging published (see `promote-site-corpus`) and builds
+    # nothing; a pull request into `main` still builds and checks.
+    if: github.event.pull_request.draft != true && github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
       # Every place the publish branch's name is needed reads this rather than a literal
@@ -188,7 +198,9 @@ jobs:
           cp "$GITHUB_WORKSPACE/published/roadmap.schema.json" ./roadmap.schema.json
           cp "$GITHUB_WORKSPACE/published/roadmap-track.schema.json" ./roadmap-track.schema.json
 
-          if [ "${{ steps.build.outputs.status }}" = "0" ] && [ "${{ steps.lychee.outputs.status }}" = "0" ]; then
+          # Exit 3 means only the site corpus failed, which this branch does not carry.
+          build_status="${{ steps.build.outputs.status }}"
+          if { [ "$build_status" = "0" ] || [ "$build_status" = "3" ]; } && [ "${{ steps.lychee.outputs.status }}" = "0" ]; then
             rm -rf corpus manifest.json manifest.schema.json
             cp -R "$GITHUB_WORKSPACE/published/corpus" ./corpus
             cp "$GITHUB_WORKSPACE/published/manifest.json" ./manifest.json
@@ -205,11 +217,11 @@ jobs:
             git push origin "$PUBLISH_BRANCH"
           fi
 
-      # The site corpus exists only when the corpus half passed (build exit 0), and the
+      # The site corpus exists only when everything passed (build exit 0), and the
       # final step below fails the job, which skips `publish-site-corpus`, on a link
       # check failure.
       - name: Keep the site corpus for the publish job
-        if: steps.build.outputs.status == '0' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+        if: steps.build.outputs.status == '0' && github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'
         uses: actions/upload-artifact@v7
         with:
           name: site-corpus
@@ -239,9 +251,9 @@ jobs:
 
   publish-site-corpus:
     needs: build
-    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'
     runs-on: ubuntu-latest
-    environment: ${{ github.ref == 'refs/heads/main' && 'corpus-production' || 'corpus-staging' }}
+    environment: corpus-staging
     permissions:
       contents: read
       id-token: write
@@ -273,8 +285,9 @@ jobs:
           service_account: ${{ vars.DOCS_PUBLISHER_SERVICE_ACCOUNT }}
 
       # dfo-docs-publish runs the corpus checks again, refuses a corpus that drops a
-      # page the live version serves without a redirect, uploads the version, writes
-      # current.json last, and prunes old versions.
+      # page the live version serves without a redirect or is older than it, uploads
+      # the version, writes current.json last, and prunes old versions. A rerun picks
+      # up where a failed run stopped.
       - name: Publish the site corpus
         env:
           DOCS_CORPUS_BUCKET: ${{ vars.DOCS_CORPUS_BUCKET }}
@@ -285,3 +298,48 @@ jobs:
             exit 1
           fi
           uv run dfo-docs-publish --site-out published-site --bucket "gs://$DOCS_CORPUS_BUCKET"
+
+  promote-site-corpus:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    environment: corpus-production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check out dfo-docs
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.0.0
+
+      - name: Set up Python 3.13
+        run: uv python install '3.13'
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Authenticate to Google
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.DOCS_PUBLISHER_SERVICE_ACCOUNT }}
+
+      # dfo-docs-publish promote refuses when staging has no current.json or its version
+      # is incomplete, when production holds that version with another archive or
+      # serves a newer one, and when the version drops a page production serves without
+      # a redirect. It writes production's current.json last and prunes old production
+      # versions. A rerun, after success or a failed pointer write, finishes cleanly.
+      - name: Promote the staging site corpus
+        env:
+          DOCS_CORPUS_BUCKET: ${{ vars.DOCS_CORPUS_BUCKET }}
+          DOCS_CORPUS_STAGING_BUCKET: ${{ vars.DOCS_CORPUS_STAGING_BUCKET }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DOCS_CORPUS_BUCKET" ] || [ -z "$DOCS_CORPUS_STAGING_BUCKET" ]; then
+            echo "::error::DOCS_CORPUS_BUCKET and DOCS_CORPUS_STAGING_BUCKET must both be set in GitHub Environment corpus-production; run dfo-infra's scripts/handoff.sh dfo-prod docs-corpus."
+            exit 1
+          fi
+          uv run dfo-docs-publish promote --from "gs://$DOCS_CORPUS_STAGING_BUCKET" --bucket "gs://$DOCS_CORPUS_BUCKET"
