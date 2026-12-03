@@ -26,9 +26,11 @@ The endpoint requires no token or account. Omit the trailing slash. The site ans
 
 `search`, `get_data`, `describe`, and `get_skill` are read-only. The server's instructions, read when a client connects, explain how the tools fit together. Call `get_skill("dfo")` for the `dfo` skill and worked plans.
 
+`export_data` returns the file link as `url`. For a frame from `get_data`, `export_data` also pins the dataset version, returns the link to the version's page on /data as `snapshot_url`, and sets `cite` to `snapshot_url`. If the pin fails (for example, because the caller's daily allowance is spent), the response includes `snapshot_note` with the reason and sets `cite` to `url`. A frame from `run_steps` is a computed result with no version page, so cite its file link.
+
 ### Frames
 
-`get_data` returns a frame reference as a pair of `spec_id` and `content_version`. The `spec_id` names a dataset definition and stays the same when the data is refreshed. The `content_version` names one retrieval and changes when the publisher revises the data. Pass the pair to `run_steps`, `chart`, `describe`, and `export_data`. Quote both to cite the exact data an answer used.
+`get_data` returns a frame reference as a pair of `spec_id` and `content_version`. The `spec_id` names a dataset definition and stays the same when the data is refreshed. The `content_version` names one retrieval and changes when the publisher revises the data. Pass the pair to `run_steps`, `chart`, `describe`, and `export_data`. To cite the exact data an answer used, export the frame and cite the link in the field `export_data` names in `cite`.
 
 Every `get_data` result and every frame from `run_steps` ends with a `Next:` line suggesting likely follow-ups as ready `run_steps` steps.
 

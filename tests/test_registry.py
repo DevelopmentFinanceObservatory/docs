@@ -43,6 +43,7 @@ def test_disabled_rows_loaded_but_excluded():
         "dfo-apis",
         "dfo-ai",
         "dfo-skills",
+        "sdk",
     }
 
     assert sources["bblocks_data_importers"].enabled is False
