@@ -29,7 +29,7 @@ The build clones every enabled repository over HTTPS without credentials, normal
 
 `docs/contracts/docs-corpus.md` is the contract for the corpus the website reads from the docs bucket: its file layout, `meta.json`, front matter, block syntax, version archive and `current.json` pointer.
 
-`--site-out <dir>` also writes that layout into `<dir>`, built from the same pages as `corpus/` in the same run: each page at its URL path, one `meta.json` per folder, the skill zips, and `corpus.json`. The build replaces `<dir>` whole, so it refuses a directory that holds files and no `corpus.json`. The CI build does not pass it.
+`--site-out <dir>` also writes that layout into `<dir>`, built from the same pages as `corpus/` in the same run: each page at its URL path, one `meta.json` per folder, the skill zips, and `corpus.json`. `required-pages.yaml` lists the pages the website links to from outside the docs, and `redirects.yaml` lists moved pages and is copied into `corpus.json`. The build replaces `<dir>` whole, so it refuses a directory that holds files and no `corpus.json`. The CI build does not pass it.
 
 The build also runs in CI every day at 06:00 UTC.
 
@@ -114,6 +114,26 @@ A repository is publishing mkdocstrings-generated reference through the normal b
 ### A sidecar declaring no nav
 
 The source would publish nothing. In a `zensical.toml` this is usually a `nav` array written after a `[project.<table>]` header, which TOML scopes into that table instead of into `[project]`. Move the array above every sub-table header.
+
+### A site corpus link that names no page or file
+
+Only with `--site-out`. The build names the page and the link. Fix the link in the source page, or restore the page it points at. Links to the rest of the site start with `/`, and links to other sites with a scheme.
+
+### Raw HTML in a site corpus page
+
+Only with `--site-out`. The docs refuse HTML outside code blocks, since they share an origin with signed-in sessions. The build names the file and line. Rewrite the markup as Markdown, or put it in a code block.
+
+### A page in no `meta.json`
+
+Only with `--site-out`. The page is in the corpus but the nav never reaches it. Add it to its source's nav (the sidecar or `hub.yaml`).
+
+### A required page missing
+
+Only with `--site-out`. A page in `required-pages.yaml` is gone, and the website links to it. Restore the page, or move the website's link first and then drop the row.
+
+### A bad redirect
+
+Only with `--site-out`. A `redirects.yaml` row whose `to` is not a page needs the new path of the moved page, and a row whose `from` is still a page needs removing, since the page answers at that URL.
 
 ### A skill directory without a `SKILL.md`, or with front matter that does not parse
 

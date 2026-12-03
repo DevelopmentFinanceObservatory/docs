@@ -1,0 +1,226 @@
+"""Check a written site corpus against the rules the website cannot recover from.
+
+`check_site_files` reads the files `site_corpus.build_site_corpus` wrote to its staging
+directory and returns one error `Finding` for each rule the corpus breaks: raw HTML
+outside code, a page no `meta.json` lists, a page the site links to from outside the
+docs that is missing, and a redirect whose target is not a page or whose source still is
+one. The lists the last two read, `required-pages.yaml` and `redirects.yaml`, sit at the
+repository root; `load_required_pages` and `load_redirects` read them.
+"""
+
+from __future__ import annotations
+
+import json
+import posixpath
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import yaml
+from markdown_it import MarkdownIt
+
+from dfo_docs.guards import Finding, Severity
+from dfo_docs.normalise import FRONTMATTER_RE
+from dfo_docs.yaml_errors import describe_yaml_error
+
+META_FILE = "meta.json"
+REQUIRED_PAGES_FILE = "required-pages.yaml"
+REDIRECTS_FILE = "redirects.yaml"
+
+_MARKDOWN = MarkdownIt("commonmark")
+_HTML_TOKENS = {"html_block", "html_inline"}
+
+
+class SiteChecksError(RuntimeError):
+    """`required-pages.yaml` or `redirects.yaml` is missing or malformed."""
+
+
+@dataclass(frozen=True)
+class Redirect:
+    """A moved page, as page paths without a leading slash."""
+
+    source: str
+    target: str
+
+
+def load_required_pages(path: Path) -> tuple[str, ...]:
+    """The page paths in `required-pages.yaml`, from its `pages` list of `path` rows.
+
+    Raises:
+        SiteChecksError: the file is missing, is not YAML, or has a row without a
+            string `path`.
+    """
+    rows = _rows(path, key="pages")
+    paths: list[str] = []
+    for row in rows:
+        value = row.get("path")
+        if not isinstance(value, str):
+            raise SiteChecksError(f"{path}: every row needs a string path: {row!r}")
+        paths.append(_page_path(value))
+    return tuple(paths)
+
+
+def load_redirects(path: Path) -> tuple[Redirect, ...]:
+    """The redirects in `redirects.yaml`, from its `redirects` list of `from` and `to`
+    rows.
+
+    Raises:
+        SiteChecksError: the file is missing, is not YAML, or has a row without a
+            string `from` and `to`.
+    """
+    redirects: list[Redirect] = []
+    for row in _rows(path, key="redirects"):
+        source, target = row.get("from"), row.get("to")
+        if not isinstance(source, str) or not isinstance(target, str):
+            raise SiteChecksError(f"{path}: every row needs a string from and to")
+        redirects.append(Redirect(_page_path(source), _page_path(target)))
+    return tuple(redirects)
+
+
+def check_site_files(
+    out_dir: Path, *, required_pages: Sequence[str], redirects: Sequence[Redirect]
+) -> list[Finding]:
+    """Errors for the corpus in `out_dir` that breaks a rule the site relies on."""
+    pages = _page_paths(out_dir)
+    findings = _raw_html(out_dir)
+    findings.extend(_unlisted_pages(out_dir))
+    findings.extend(
+        Finding(
+            Severity.ERROR,
+            f"the website links to /docs/{path}, which is not a page in the corpus; "
+            f"it is listed in {REQUIRED_PAGES_FILE}",
+            path=path,
+        )
+        for path in required_pages
+        if path not in pages
+    )
+    for redirect in redirects:
+        if redirect.target not in pages:
+            findings.append(
+                Finding(
+                    Severity.ERROR,
+                    f"redirect {redirect.source!r} to {redirect.target!r}: the target "
+                    f"is not a page in the corpus; fix {REDIRECTS_FILE}",
+                    path=redirect.target,
+                )
+            )
+        if redirect.source in pages:
+            findings.append(
+                Finding(
+                    Severity.ERROR,
+                    f"redirect {redirect.source!r} to {redirect.target!r}: the source "
+                    f"is still a page in the corpus; drop it from {REDIRECTS_FILE}",
+                    path=redirect.source,
+                )
+            )
+    return findings
+
+
+def _rows(path: Path, *, key: str) -> list[dict[str, Any]]:
+    try:
+        data = yaml.safe_load(path.read_text())
+    except FileNotFoundError as exc:
+        raise SiteChecksError(f"{path}: file not found") from exc
+    except yaml.YAMLError as exc:
+        raise SiteChecksError(f"{path}: {describe_yaml_error(exc)}") from exc
+    rows = data.get(key) if isinstance(data, dict) else None
+    if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+        raise SiteChecksError(f"{path}: expected a {key!r} list of mappings")
+    return rows
+
+
+def _page_path(value: str) -> str:
+    return value.strip("/")
+
+
+def _page_paths(out_dir: Path) -> set[str]:
+    """The URL path of every page file: `x.md` and `x/index.md` are `x`."""
+    paths: set[str] = set()
+    for file in out_dir.rglob("*.md"):
+        relative = file.relative_to(out_dir).as_posix().removesuffix(".md")
+        paths.add(relative.removesuffix("index").rstrip("/"))
+    return paths
+
+
+def _raw_html(out_dir: Path) -> list[Finding]:
+    """An error for each line of raw HTML outside code, in any page."""
+    findings: list[Finding] = []
+    for file in sorted(out_dir.rglob("*.md")):
+        text = file.read_text()
+        match = FRONTMATTER_RE.match(text)
+        offset = text[: match.end()].count("\n") if match else 0
+        body = text[match.end() :] if match else text
+        relative = file.relative_to(out_dir).as_posix()
+        lines: set[int] = set()
+        for token in _MARKDOWN.parse(body):
+            if token.type in _HTML_TOKENS and token.map is not None:
+                lines.add(token.map[0] + 1 + offset)
+            for child in token.children or []:
+                if child.type in _HTML_TOKENS and token.map is not None:
+                    lines.add(token.map[0] + 1 + offset)
+        findings.extend(
+            Finding(
+                Severity.ERROR,
+                f"{relative} holds raw HTML outside a code block on line {line}; "
+                "the docs refuse it",
+                path=relative,
+                line=line,
+            )
+            for line in sorted(lines)
+        )
+    return findings
+
+
+def _unlisted_pages(out_dir: Path) -> list[Finding]:
+    """An error for each page file that no `meta.json` reaches, directly, through a
+    `../` entry, or through a `...` spread."""
+    listed: set[str] = set()
+    visited: set[str] = set()
+
+    def read_entries(directory: str) -> list[str]:
+        meta = out_dir / directory / META_FILE
+        if not meta.is_file():
+            return []
+        pages = json.loads(meta.read_text()).get("pages", [])
+        return [entry for entry in pages if isinstance(entry, str)]
+
+    def walk(directory: str, *, spread: bool = False) -> None:
+        if directory in visited:
+            return
+        visited.add(directory)
+        if directory and not spread and (out_dir / directory / "index.md").is_file():
+            listed.add(posixpath.join(directory, "index.md"))
+        for entry in read_entries(directory):
+            if entry.startswith("external:"):
+                continue
+            if entry.startswith("..."):
+                walk(
+                    posixpath.normpath(posixpath.join(directory, entry[3:])),
+                    spread=True,
+                )
+                continue
+            target = posixpath.normpath(posixpath.join(directory, entry))
+            if (out_dir / f"{target}.md").is_file():
+                listed.add(f"{target}.md")
+            elif (out_dir / target).is_dir():
+                walk(target)
+
+    walk("")
+    files = {file.relative_to(out_dir).as_posix() for file in out_dir.rglob("*.md")}
+    return [
+        Finding(
+            Severity.ERROR,
+            f"{file} is in no meta.json pages list, so the nav never shows it",
+            path=file,
+        )
+        for file in sorted(files - listed)
+        if not _is_external(out_dir / file)
+    ]
+
+
+def _is_external(file: Path) -> bool:
+    """Whether the page is `kind: external`, which the nav lists as an `external:` link
+    in its folder's `meta.json` instead of as the page."""
+    match = FRONTMATTER_RE.match(file.read_text())
+    return match is not None and '\nkind: "external"\n' in f"\n{match.group()}"

@@ -1,0 +1,25 @@
+# Docs pages the website links to from outside the docs, as paths under /docs. The site
+# build refuses a corpus that lacks one. The empty path is the docs home.
+pages:
+  - path: ""
+    used_by: header Docs link, docs home
+  - path: mcp/connect
+    used_by: Docs menu (AI assistants section), build tools
+  - path: get-started/get-data
+    used_by: Docs menu (Get started section)
+  - path: build/share
+    used_by: Docs menu (Build with the DFO section)
+  - path: data/where-the-numbers-come-from
+    used_by: Docs menu (Data section)
+  - path: skills/what-a-skill-is
+    used_by: Docs menu (Skills section)
+  - path: tools/oda-reader
+    used_by: Docs menu (Python packages section), build tools
+  - path: about/cite-and-licence
+    used_by: Docs menu (About section)
+  - path: api/quickstart
+    used_by: build tools
+  - path: build/embed
+    used_by: build tools
+  - path: build/api-keys
+    used_by: API keys panel, API key problem responses
