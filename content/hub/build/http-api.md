@@ -121,6 +121,18 @@ curl -fsS "$DFO_API/api/v1/datasets/spec_3c6c8e8b57cceb3350ba19c3b59df1f1/cv_b87
 
 `retention.held_until` gives the expiry timestamp for an unpinned version. Pinned versions are kept indefinitely. [Updates and revisions](../data/updates-and-revisions.md) explains the retention rules.
 
+### 5. Pin the version and cite it
+
+Pin the version to keep it indefinitely and get its link. Pass the `artifact_digest` of one file from the manifest's `artifacts`. The pin keeps that file and the version's rows.
+
+```bash
+curl -fsS -X POST "$DFO_API/api/v1/datasets/spec_3c6c8e8b57cceb3350ba19c3b59df1f1/cv_b8706e8a1459d68a2b78114986e03b83/pin" \
+  -H 'Content-Type: application/json' \
+  -d '{"schema_version": 1, "artifact_digest": "sha256:<digest from artifacts>"}'
+```
+
+In the response, `pinned.url` is the link to the version's page on /data. Cite that link. A new pin counts against the caller's daily allowance of 100 pinned copies, and pinning a version that is already pinned costs nothing. Requests past the allowance return `429` with the code `allowance_exhausted`.
+
 ## Errors
 
 Error responses follow RFC 9457 with the content type `application/problem+json`.

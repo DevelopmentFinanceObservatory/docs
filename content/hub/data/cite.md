@@ -36,9 +36,15 @@ A snapshot link keeps the numbers it captured. A live link shows the latest figu
 
 ## Cite data from the API, an assistant, or the SDK
 
-A dataset response from the API includes a `prepared_at` date and a `citation` block containing the short form, each source, and each source's licence. Keep two IDs from the dataset with your work. The `spec_id` names the question, and the `content_version` names the exact rows. An assistant's DFO tools and the Python SDK's `ref` carry the same two IDs.
+Cite the version link, `https://developmentfinance.org/data?spec=<spec_id>&v=<content_version>`. It opens the version's page on /data, which shows the exact rows, their sources, and the citation. The `spec_id` names the question and the `content_version` names the rows, so the link shows the same figures after the publisher revises the data. The API, the SDKs, and an assistant each pin the version and return this link:
 
-Together, those two IDs fetch the same rows for as long as the DFO keeps that version. A pinned version stays available indefinitely. [Updates and revisions](updates-and-revisions.md) explains pinning. In a published piece, give the short form in the reference and add both IDs so a reader using the API can fetch the same rows.
+- The API's pin request, `POST /api/v1/datasets/{spec_id}/{content_version}/pin`, returns it as `pinned.url`. [Call the HTTP API directly](../build/http-api.md) shows the request.
+- The Python SDK returns it from `dfo.snapshot_url(member)`, and the TypeScript SDK from `client.snapshotUrl(member)`.
+- An assistant connected to the DFO returns it as `snapshot_url` when it exports a dataset with `export_data`.
+
+Pinning keeps the version indefinitely. A new pin counts against the caller's daily allowance, and pinning a version that is already pinned costs nothing. A computed result, such as a sum or a ranking from an assistant, has no version page. Cite the file link `export_data` returns.
+
+A dataset response also includes a `prepared_at` date and a `citation` block with the short form, each source, and each source's licence. In a published piece, give the short form and the version link.
 
 ## When to cite the publisher alone
 

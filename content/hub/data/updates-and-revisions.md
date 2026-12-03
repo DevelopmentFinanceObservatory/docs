@@ -37,7 +37,8 @@ Files and versions fetched through the API, an AI assistant connected to the DFO
 
 - An unpinned file stays in the working store for at least 30 days after it is created, and the stored rows it was made from stay for at least 30 days after they were stored.
 - A saved download link continues to work after 30 days while the DFO holds the file or its stored rows. Fetching the link regenerates the file from the stored rows if needed and renews both for another 30 days. After 30 days, the DFO can delete the file and rows at any time.
-- The DFO keeps a pinned version indefinitely. Any caller, with or without an API key, can pin a version with `POST /api/v1/datasets/{spec_id}/{content_version}/pin`. Requests past a caller's daily pin allowance return `429` with the code `allowance_exhausted`.
+- The DFO keeps a pinned version indefinitely. Any caller, with or without an API key, can pin a version with `POST /api/v1/datasets/{spec_id}/{content_version}/pin`, and the response's `pinned.url` is the link to cite. [Call the HTTP API directly](../build/http-api.md) shows the request and the daily allowance.
+- A download from /data pins its version, so the version link in the bundle lasts indefinitely. If that pin fails, the download completes anyway and the DFO keeps the version for at least 30 days. The version's page on /data shows either "Kept indefinitely" or "Kept until" followed by a date.
 
 Each dataset response reports its retention as either `{"pinned": true}` or `{"pinned": false, "held_until": "2027-01-02T21:11:33Z"}`, where `held_until` marks the end of the stored rows' 30-day floor. Once both the file and its stored rows are gone, requesting that version returns `410` with the code `artifact_expired`. Requests to the dataset's `spec_id` continue to return the current figures.
 

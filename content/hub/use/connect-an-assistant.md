@@ -4,7 +4,7 @@ description: Add the DFO to Claude, ChatGPT, Gemini, Mistral Vibe, Claude Code, 
 
 # Connect an assistant
 
-The DFO server address is `https://developmentfinance.org/mcp`, with no slash at the end. You need no DFO account or sign-in. The server uses MCP (Model Context Protocol), the standard way assistants call outside tools. Once connected, your assistant can search and fetch DFO data, run calculations, draw charts, and export files. It names the source of each figure.
+The DFO server address is `https://developmentfinance.org/mcp`, with no slash at the end. You need no DFO account or sign-in. The server uses MCP (Model Context Protocol), the standard way assistants call outside tools. Once connected, your assistant can search and fetch DFO data, run calculations, draw charts, and export files. It names the source of each figure and returns the version link to cite when it exports a dataset.
 
 ## Add the DFO
 
