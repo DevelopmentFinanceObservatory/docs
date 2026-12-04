@@ -1,0 +1,24 @@
+# Spelling
+
+- The word analyze in a sentence.
+- The word analyzed in a sentence.
+- The word analyzes in a sentence.
+- The word analyzing in a sentence.
+- The word behavior in a sentence.
+- The word behaviors in a sentence.
+- The word canceled in a sentence.
+- The word canceling in a sentence.
+- The word color in a sentence.
+- The word colored in a sentence.
+- The word colors in a sentence.
+- The word favorite in a sentence.
+- The word favorites in a sentence.
+- The word fulfill in a sentence.
+- The word gray in a sentence.
+- The word labeled in a sentence.
+- The word labeling in a sentence.
+- The word modeled in a sentence.
+- The word modeling in a sentence.
+- The word neighbor in a sentence.
+- The word neighboring in a sentence.
+- The word neighbors in a sentence.

@@ -35,6 +35,8 @@ Each page does one job. Pick its mode before writing:
 
 Split a page that mixes modes. A tutorial that needs to explain the data model should link to the explanation page.
 
+Write to the [style guide](docs/style-guide.md); Vale checks part of it on each pull request.
+
 Every page starts with front matter carrying a one-sentence `description`. The site uses it as the page's meta description.
 
 ```markdown
@@ -57,6 +59,30 @@ Studio links are always snapshots.
 ```
 
 The build passes collapsible `???` blocks through unchanged, where they render as raw text. Leave them out.
+
+Show a right and a wrong example as two consecutive fences titled `Right` and `Wrong`, such as ```` ```python title="Right" ````. Keep both visible. An explanation of either half goes in the fence as an ordinary comment.
+
+Use tabs only for alternatives a reader picks one of, such as curl or Python, pandas or R, or one assistant or another. Each tab holds a working example that gives the same result as the others. Leave a blank line after `:::tabs`, before and after each `::tab` line, and before the closing `:::`. The formatter mangles tabs without these blank lines.
+
+````markdown
+:::tabs
+
+::tab{label="curl"}
+
+```bash
+curl -s "$DFO_API/..."
+```
+
+::tab{label="Python"}
+
+```python title="quickstart.py"
+...
+```
+
+:::
+````
+
+Title a fence that holds a file the reader saves, such as ```` ```json title=".mcp.json" ````. Draw a diagram as a `mermaid` fence, such as `flowchart LR`, with short node labels in plain words.
 
 ## Writing an essay
 
@@ -116,34 +142,6 @@ versions:
 ```
 
 The site lists entries newest first at `/docs/changelog`, each with its body, and publishes them as an RSS feed. Describe what a reader can do after the change, in the present tense.
-
-Pages describe the current state. Leave out "As of" dates and counts that change as the DFO grows, such as the number of sources or skills, and link the live list instead: `/data/sources`, a Wikibase class page, or the Skills section. Put planned work on the roadmap at `/data/roadmap`. Where a page needs a fact that cannot be checked, leave an HTML comment such as `<!-- TODO: link when the API guide is public -->` in place of a guess. HTML comments are author notes, and the build drops them from the published corpus.
-
-Write in British English, in short sentences, in the second person for tutorials and how-tos. Pages carry no emoji. Write each paragraph as one line. The mdformat pre-commit hook runs with `--wrap no`.
-
-Show a right and a wrong example as two consecutive fences titled `Right` and `Wrong`, such as ```` ```python title="Right" ````. Keep both visible. An explanation of either half goes in the fence as an ordinary comment.
-
-Use tabs only for alternatives a reader picks one of, such as curl or Python, pandas or R, or one assistant or another. Each tab holds a working example that gives the same result as the others. Leave a blank line after `:::tabs`, before and after each `::tab` line, and before the closing `:::`. The formatter mangles tabs without these blank lines.
-
-````markdown
-:::tabs
-
-::tab{label="curl"}
-
-```bash
-curl -s "$DFO_API/..."
-```
-
-::tab{label="Python"}
-
-```python title="quickstart.py"
-...
-```
-
-:::
-````
-
-Title a fence that holds a file the reader saves, such as ```` ```json title=".mcp.json" ````. Draw a diagram as a `mermaid` fence, such as `flowchart LR`, with short node labels in plain words.
 
 ## Links
 
@@ -225,6 +223,7 @@ uv run ruff check .
 uv run ruff format --check .
 uv run ty check src/dfo_docs
 uv run pytest
+vale content/hub
 uv run python scripts/build.py --out /tmp/dfo-docs-build
 lychee --config lychee.toml /tmp/dfo-docs-build/corpus/
 ```
@@ -233,7 +232,7 @@ The build clones every enabled source over HTTPS without credentials, so none of
 
 ## Pull requests
 
-Branch from `dev` and open the pull request into `dev`. A push to `dev` rebuilds the corpus the site reads, and a pull request runs the build without publishing. A draft pull request runs no CI, so mark it ready when you want the checks. CI runs ruff, ty, the tests on Python 3.13 and 3.14, the build, and the link check. A page change needs a description in its front matter and working links. Code changes need tests and must pass these checks.
+Branch from `dev` and open the pull request into `dev`. A push to `dev` rebuilds the corpus the site reads, and a pull request runs the build without publishing. A draft pull request runs no CI, so mark it ready when you want the checks. CI runs ruff, ty, the tests on Python 3.13 and 3.14, Vale on the hub pages, the build, and the link check. A page change needs a description in its front matter and working links. Code changes need tests and must pass these checks.
 
 Commit messages follow Conventional Commits, such as `docs(hub): describe the first run without a cache`.
 

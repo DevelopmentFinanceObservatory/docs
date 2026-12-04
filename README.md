@@ -33,7 +33,8 @@ The build writes `corpus/` and `manifest.json` under the output directory.
 
 ## Documentation
 
-- [CONTRIBUTING.md](CONTRIBUTING.md) explains how to edit a hub page, page modes, style, the link rules, and how a repository publishes its docs.
+- [CONTRIBUTING.md](CONTRIBUTING.md) explains how to edit a hub page, page modes, the link rules, and how a repository publishes its docs.
+- [docs/style-guide.md](docs/style-guide.md) is the house style for hub pages and lists the rules Vale checks.
 - [docs/development.md](docs/development.md) holds maintainer notes: the source registry, the build and its publication, and build failures.
 
 ## Contributing

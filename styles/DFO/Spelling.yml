@@ -1,0 +1,32 @@
+extends: substitution
+message: "Use the British spelling '%s' in place of '%s'."
+link: https://github.com/DevelopmentFinanceObservatory/docs/blob/dev/docs/style-guide.md#spelling
+level: error
+ignorecase: false
+# US spellings that are errors in British English, in lowercase. The match is
+# case-sensitive so a capitalised proper noun such as "Gray" or "Color" passes. Forms in -ize are left out,
+# since British usage accepts them, as are words with proper-noun or code uses
+# such as "license", "catalog", "program", and "dialog".
+swap:
+  analyze: analyse
+  analyzed: analysed
+  analyzes: analyses
+  analyzing: analysing
+  behavior: behaviour
+  behaviors: behaviours
+  canceled: cancelled
+  canceling: cancelling
+  color: colour
+  colored: coloured
+  colors: colours
+  favorite: favourite
+  favorites: favourites
+  fulfill: fulfil
+  gray: grey
+  labeled: labelled
+  labeling: labelling
+  modeled: modelled
+  modeling: modelling
+  neighbor: neighbour
+  neighboring: neighbouring
+  neighbors: neighbours
