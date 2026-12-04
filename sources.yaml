@@ -58,16 +58,9 @@ sources:
     docs_dir: docs
     path: tools/oda-reader
     title: ODA reader
-    docs_url: https://docs.one.org/tools/oda-reader/
     exclude:
-      - advanced.md
-      - caching.md
       - changelog.md
-      - codelist-ids.md
-      - codelists-reference.md
       - crdf.md
-      - schema-translation.md
-      - why-oda-reader.md
 
   - name: imf-reader
     repo: ONEcampaign/imf-reader
@@ -75,12 +68,8 @@ sources:
     docs_dir: docs
     path: tools/imf-reader
     title: IMF reader
-    docs_url: https://docs.one.org/tools/imf-reader/
     exclude:
-      - caching.md
       - changelog.md
-      - sdr.md
-      - why-imf-reader.md
 
   - name: tossd-reader
     repo: ONEcampaign/tossd-reader

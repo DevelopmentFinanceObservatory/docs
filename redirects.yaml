@@ -30,29 +30,11 @@ redirects:
     to: start/add-skills
   - from: skills/what-a-skill-is
     to: start/skills
-  - from: tools/oda-reader/advanced
-    to: tools/oda-reader
-  - from: tools/oda-reader/caching
-    to: tools/oda-reader
   - from: tools/oda-reader/changelog
-    to: tools/oda-reader
-  - from: tools/oda-reader/codelist-ids
-    to: tools/oda-reader
-  - from: tools/oda-reader/codelists-reference
     to: tools/oda-reader
   - from: tools/oda-reader/crdf
     to: tools/oda-reader
-  - from: tools/oda-reader/schema-translation
-    to: tools/oda-reader
-  - from: tools/oda-reader/why-oda-reader
-    to: tools/oda-reader
-  - from: tools/imf-reader/caching
-    to: tools/imf-reader
   - from: tools/imf-reader/changelog
-    to: tools/imf-reader
-  - from: tools/imf-reader/sdr
-    to: tools/imf-reader
-  - from: tools/imf-reader/why-imf-reader
     to: tools/imf-reader
   - from: tools/dcp-tools/changelog
     to: tools/dcp-tools
