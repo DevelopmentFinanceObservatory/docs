@@ -93,6 +93,30 @@ blocks: [use/studio, build/embed, data/versions]
 
 The site lists patterns at `/docs/build/patterns` and shows each block by its page title.
 
+## Writing a changelog entry
+
+A changelog entry is a hub page in `content/hub/changelog/`, named for its date and subject, such as `2026-11-27-card-notes.md`, and listed at the top of the Changelog heading's children in `hub.yaml`, so the sidebar and `llms.txt` run newest first. Its front matter adds `template: changelog-entry` and a `date` as `YYYY-MM-DD`, the day the change reached production, and may set `versions`, a non-empty list of the package versions it ships. The build fails an entry without a date.
+
+```markdown
+---
+description: A card's note shows in the card foot wherever the card appears, and a note can carry links.
+template: changelog-entry
+date: "2026-11-27"
+---
+
+# Card notes show in the card foot
+```
+
+An entry that ships a package adds one `versions` row per package, with the version quoted:
+
+```yaml
+versions:
+  - name: development-finance (Python)
+    version: "0.9.0"
+```
+
+The site lists entries newest first at `/docs/changelog`, each with its body, and publishes them as an RSS feed. Describe what a reader can do after the change, in the present tense.
+
 Pages describe the current state. Leave out "As of" dates and counts that change as the DFO grows, such as the number of sources or skills, and link the live list instead: `/data/sources`, a Wikibase class page, or the Skills section. Put planned work on the roadmap at `/data/roadmap`. Where a page needs a fact that cannot be checked, leave an HTML comment such as `<!-- TODO: link when the API guide is public -->` in place of a guess. HTML comments are author notes, and the build drops them from the published corpus.
 
 Write in British English, in short sentences, in the second person for tutorials and how-tos. Pages carry no emoji. Write each paragraph as one line. The mdformat pre-commit hook runs with `--wrap no`.

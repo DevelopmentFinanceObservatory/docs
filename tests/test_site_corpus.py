@@ -523,13 +523,35 @@ def test_a_page_in_no_tab_refuses_the_build(tmp_path, capsys):
     assert "/docs/tools/pkg/usage is in no tab" in report
 
 
-def test_an_essay_without_a_date_refuses_the_build(tmp_path, capsys):
-    report = _refused(
-        tmp_path,
-        capsys,
-        {"content/hub/tech-blog/first.md": _ESSAY.replace("date: 2026-12-03\n", "")},
-    )
-    assert "tech-blog/first.md: an essay needs a date" in report
+# The build copies `versions` from a hub page, so a bad one reaches the check.
+_ENTRY = (
+    "---\ntemplate: changelog-entry\ndate: 2026-11-27\n"
+    "versions:\n  - name: development-finance (Python)\n---\n\n# First\n"
+)
+
+
+_REPEATED = _ENTRY.replace(
+    "  - name: development-finance (Python)\n",
+    "  - {name: sdk, version: '1'}\n  - {name: sdk, version: '1'}\n",
+)
+
+
+@pytest.mark.parametrize(
+    ("text", "error"),
+    [
+        (_ESSAY.replace("date: 2026-12-03\n", ""), "an essay needs a date"),
+        (_ENTRY, "versions must be"),
+        (_REPEATED, "versions must not repeat"),
+    ],
+    ids=[
+        "essay-without-date",
+        "entry-version-without-number",
+        "entry-repeated-version",
+    ],
+)
+def test_bad_template_front_matter_refuses_the_build(tmp_path, capsys, text, error):
+    report = _refused(tmp_path, capsys, {"content/hub/tech-blog/first.md": text})
+    assert f"tech-blog/first.md: {error}" in report
 
 
 def test_a_pattern_block_naming_no_page_refuses_the_build(tmp_path, capsys):

@@ -43,3 +43,5 @@ pages:
     used_by: docs home
   - path: build/patterns
     used_by: docs navigation (Build with the DFO, Patterns)
+  - path: changelog
+    used_by: changelog index and its RSS feed

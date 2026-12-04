@@ -20,7 +20,7 @@ tabs:
     paths: [build, api, tools]
   - title: Reference
     icon: book
-    paths: [reference, skills]
+    paths: [reference, skills, changelog]
   - title: Technical blog
     icon: edit
     paths: [tech-blog]
@@ -113,6 +113,12 @@ nav:
 
       - external: pydeflate
       - external: resolvekit
+
+  - title: Changelog
+    page: changelog/index.md
+    children:
+      - title: Card notes show in the card foot
+        page: changelog/2026-11-27-card-notes.md
 
   # A heading with a `page` opens with it: tech-blog/index.md is the folder's landing page.
   - title: Technical blog
