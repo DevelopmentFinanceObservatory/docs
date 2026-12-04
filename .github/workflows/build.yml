@@ -42,14 +42,17 @@
 # staging bucket with `dfo-docs-publish` and moves that bucket's `current.json`, from
 # GitHub Environment `corpus-staging`. It runs only when the build job passed, so a
 # failed build or link check leaves the bucket alone. It records the version staging
-# serves after the run and that version's archive SHA-256 in the `staged-version`
-# artifact. While the staging bucket holds `paused.json` (written by `dfo-docs-publish
+# serves after the run, the version staging's `good.json` marks (written by
+# `dfo-docs-publish mark-good` after a smoke test passes), and their archive SHA-256s in
+# the `staged-version` artifact. While the staging bucket holds `paused.json` (written by `dfo-docs-publish
 # restore`), the publish writes nothing and says why; a `workflow_dispatch` with
 # `ignore_pause` set publishes anyway. A push to `main` builds nothing: the
 # `staged-version` job reads the newest `staged-version` artifact from a `dev` run before
-# any approval, and the `promote-site-corpus` job, from Environment `corpus-production`
-# and after its approval, promotes exactly that version with `dfo-docs-publish promote`,
-# refusing it if staging's archive of it has another SHA-256. Staging's `current.json`
+# any approval and takes the version marked good there, failing when staging has none.
+# The `promote-site-corpus` job, from Environment `corpus-production` and after its
+# approval, promotes exactly that version with `dfo-docs-publish promote`, which refuses
+# it if staging's archive of it has another SHA-256 or staging's `good.json` marks
+# another version. Staging's `current.json`
 # is never read after approval, so production serves the artefact the approver saw. Each
 # environment holds the variables `GCP_WIF_PROVIDER`, `DOCS_CORPUS_BUCKET` and
 # `DOCS_PUBLISHER_SERVICE_ACCOUNT`, which dfo-infra's `scripts/handoff.sh <env>
@@ -286,6 +289,8 @@ jobs:
     outputs:
       version: ${{ steps.publish.outputs.version }}
       sha256: ${{ steps.publish.outputs.sha256 }}
+      good_version: ${{ steps.publish.outputs.good_version }}
+      good_sha256: ${{ steps.publish.outputs.good_sha256 }}
     steps:
       - name: Check out dfo-docs
         uses: actions/checkout@v7
@@ -319,8 +324,9 @@ jobs:
       # current.json last, and prunes old versions, keeping the one good.json marks.
       # A corpus with the live version's content digest writes nothing, and a paused
       # bucket writes nothing and exits 0. Either way it writes the version staging
-      # serves, and its archive SHA-256, to the step outputs. A rerun picks up where a
-      # failed run stopped.
+      # serves, the version good.json marks (empty when none is), and their archive
+      # SHA-256s to the step outputs, and fails when the bucket has no current.json. A
+      # rerun picks up where a failed run stopped.
       - name: Publish the site corpus
         id: publish
         env:
@@ -340,10 +346,13 @@ jobs:
         env:
           VERSION: ${{ steps.publish.outputs.version }}
           SHA256: ${{ steps.publish.outputs.sha256 }}
+          GOOD_VERSION: ${{ steps.publish.outputs.good_version }}
+          GOOD_SHA256: ${{ steps.publish.outputs.good_sha256 }}
         run: |
           set -euo pipefail
-          jq -n --arg version "$VERSION" --arg sha256 "$SHA256" '{version: $version, sha256: $sha256}' > staged-version.json
-          echo "Staging serves $VERSION (archive SHA-256 $SHA256)." >> "$GITHUB_STEP_SUMMARY"
+          jq -n --arg version "$VERSION" --arg sha256 "$SHA256" --arg good_version "$GOOD_VERSION" --arg good_sha256 "$GOOD_SHA256" \
+            '{version: $version, sha256: $sha256, good_version: $good_version, good_sha256: $good_sha256}' > staged-version.json
+          echo "Staging serves $VERSION (archive SHA-256 $SHA256); good.json marks ${GOOD_VERSION:-no version}." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the staged version for promotion
         uses: actions/upload-artifact@v7
@@ -380,15 +389,19 @@ jobs:
             exit 1
           fi
           gh run download "$run_id" --name staged-version --dir staged
-          version=$(jq -r '.version' staged/staged-version.json)
-          sha256=$(jq -r '.sha256' staged/staged-version.json)
+          version=$(jq -r '.good_version // ""' staged/staged-version.json)
+          sha256=$(jq -r '.good_sha256 // ""' staged/staged-version.json)
+          if [ -z "$version" ]; then
+            echo "::error::Staging has no version marked good as of run $run_id. Run dfo-docs-publish mark-good on the staging bucket after its smoke test passes, then wait for the next dev run to record it."
+            exit 1
+          fi
           if ! [[ "$version" =~ ^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{7}$ && "$sha256" =~ ^[0-9a-f]{64}$ ]]; then
-            echo "::error::Run $run_id recorded a malformed staged version: $version $sha256"
+            echo "::error::Run $run_id recorded a malformed good version: $version $sha256"
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
-          echo "Promoting $version (archive SHA-256 $sha256), staged by run $run_id." >> "$GITHUB_STEP_SUMMARY"
+          echo "Promoting $version, marked good on staging (archive SHA-256 $sha256), as recorded by run $run_id." >> "$GITHUB_STEP_SUMMARY"
 
   promote-site-corpus:
     needs: staged-version
@@ -419,8 +432,8 @@ jobs:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ vars.DOCS_PUBLISHER_SERVICE_ACCOUNT }}
 
-      # dfo-docs-publish promote refuses when staging lacks the version or its archive
-      # has another SHA-256, when production holds that version with another archive
+      # dfo-docs-publish promote refuses when staging's good.json marks another version,
+      # when staging lacks the version or its archive has another SHA-256, when production holds that version with another archive
       # or serves a newer one, when production holds paused.json (unless the dispatch
       # sets ignore_pause), and when the version drops a page or skill zip that
       # production serves or baseline-urls.yaml lists, without a redirect. It writes

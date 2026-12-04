@@ -9,8 +9,9 @@ file under `versions/<version>/files/`, then `versions/<version>/version.json`, 
 `versions/<version>/corpus.tar.gz`, then `current.json` at the bucket root. A failure
 before the pointer write leaves the site on the old version. After the pointer moves,
 complete versions beyond the retention count are deleted, always keeping the live
-version, the one it replaced, and the version `good.json` marks; a failure there is
-reported as a warning, since the publish has happened.
+version, the one it replaced, and the version `good.json` marks, and nothing is pruned
+while `good.json` is absent; a failure there is reported as a warning, since the
+publish has happened.
 
 Each version carries a content digest (`content_digest`): the SHA-256 of what the site
 serves from it, leaving out the build fields of `corpus.json`. `current.json` and
@@ -24,16 +25,17 @@ rolls back to a kept version. With `current.json` already naming the version, it
 writes nothing. An archive with other bytes under the same version id is a different
 build, and the run refuses it.
 
-`promote_site_corpus` copies a named version, whose archive must have a given SHA-256,
-from one bucket (staging) into another (production), byte for byte and under the same
+`promote_site_corpus` copies a named version, whose archive must have a given SHA-256
+and which the source's `good.json` must mark, from one bucket (staging) into another
+(production), byte for byte and under the same
 version id, with the same refusals and the same write order. The baseline check runs on
 every publish and promote, including the first one to a bucket with no `current.json`.
 
 `mark_good` writes `good.json`, naming a version that passed a smoke test, and pruning
 keeps that version. `restore_version` points `current.json` at a version already in the
 bucket after checking its archive hash, and writes `paused.json`; while that marker
-exists, publish and promote refuse to write unless told to ignore it, and
-`resume_publishing` deletes it.
+exists, publish and promote refuse to write unless told to ignore it, checking it at
+the start and again just before the pointer write, and `resume_publishing` deletes it.
 
 A bucket is a `gs://<name>` location, reached through the Cloud Storage JSON API with
 Application Default Credentials, or a local directory (a path or `file://` URL) that
@@ -663,12 +665,16 @@ def publish_site_corpus(
     if state is _State.LIVE:
         assert pointer is not None  # LIVE means the pointer names this version
         return Published(pointer, (), (), unchanged=True)
-    if check_live and pointer is not None and pointer.get("content_sha256") == digest:
-        # The live version stands in for this build only while its archive is intact.
-        live_page_paths(bucket, pointer)
-        return Published(pointer, (), (), unchanged=True)
 
     findings = check_corpus(corpus, required_pages=required_pages, baseline=baseline)
+    if check_live and pointer is not None and pointer.get("content_sha256") == digest:
+        # The corpus checks ran first, so a changed `baseline-urls.yaml` or
+        # `required-pages.yaml` is checked even when the content is unchanged. The live
+        # version stands in for this build only while its archive is intact.
+        if guard_failed(findings):
+            raise CorpusRefusedError(findings)
+        live_page_paths(bucket, pointer)
+        return Published(pointer, (), (), unchanged=True)
     _refuse_older(corpus.version, pointer, rollback=rollback)
     if check_live and pointer is not None:
         findings.extend(
@@ -699,6 +705,7 @@ def publish_site_corpus(
         replaced=pointer,
         uploaded=uploaded,
         keep=keep,
+        ignore_pause=ignore_pause,
         now=now,
     )
 
@@ -714,11 +721,14 @@ def promote_site_corpus(
     check_live: bool = True,
     rollback: bool = False,
     ignore_pause: bool = False,
+    allow_unmarked: bool = False,
     now: datetime | None = None,
 ) -> Published:
     """Copy `version` from `source` into `target` unchanged, under the same version id,
     point `target`'s `current.json` at it, and prune `target`.
 
+    `version` must be the one `source`'s `good.json` marks, with the same SHA-256, so
+    only a version that passed its smoke test in `source` reaches `target`.
     `source`'s `current.json` is never read, so the version promoted is the one named,
     whatever `source` serves by then. `target` is handled as `publish_site_corpus`
     handles its bucket: a version already complete there with the same archive only
@@ -734,11 +744,14 @@ def promote_site_corpus(
         check_live: As for `publish_site_corpus`, against `target`'s live version.
         rollback: Promote a version older than `target`'s live one.
         ignore_pause: Promote while `target` holds `paused.json`.
+        allow_unmarked: Promote a version `source`'s `good.json` does not mark.
         now: The pointer's publish time, for tests.
 
     Raises:
         PublishingPausedError: `target` holds `paused.json` and `ignore_pause` is off.
-        PublishError: `version` or `sha256` is malformed, `source` lacks the version's
+        PublishError: `version` or `sha256` is malformed, `source`'s `good.json` marks
+            another version or hash, or none, without `allow_unmarked`, `source` lacks
+            the version's
             archive or holds it with another SHA-256, `target` holds the version with
             a different archive, it is older than `target`'s live one without
             `rollback`, or a baseline or live page or file would be dropped without a
@@ -752,6 +765,8 @@ def promote_site_corpus(
         raise PublishError(f"malformed SHA-256: {sha256!r}")
     if not ignore_pause:
         _refuse_paused(target)
+    if not allow_unmarked:
+        _refuse_unmarked(source, version=version, sha256=sha256)
     prefix = _version_prefix(version)
     archive = source.read(f"{prefix}{ARCHIVE_NAME}")
     if archive is None:
@@ -808,6 +823,7 @@ def promote_site_corpus(
         replaced=pointer,
         uploaded=uploaded,
         keep=keep,
+        ignore_pause=ignore_pause,
         now=now,
     )
 
@@ -843,7 +859,8 @@ def mark_good(
         if pointer is None:
             raise PublishError(f"the bucket has no {POINTER}; name a --version")
         version = str(pointer["version"])
-        sha256 = sha256 or str(pointer.get("sha256"))
+        if sha256 is None and isinstance(live_sha256 := pointer.get("sha256"), str):
+            sha256 = live_sha256
     archive = _verified_archive(bucket, version, sha256=sha256)
     marker: dict[str, object] = {
         "version": version,
@@ -867,7 +884,11 @@ def restore_version(
     The version's archive is checked against its recorded SHA-256 and read, and
     nothing is rebuilt. The missing-page and baseline checks do not run, so a restore
     can drop a page the release it undoes added. `paused.json` is written before
-    `current.json`, so a publish that starts meanwhile refuses. Nothing is pruned.
+    `current.json`. Publish and promote check it when they start and again just before
+    their own pointer write, so one that is uploading when the restore lands refuses
+    instead of replacing the restored pointer. Only a publish whose last check ran in
+    the moment between this function's two writes can still overwrite it, since the
+    bucket offers no conditional write here. Nothing is pruned.
 
     Args:
         bucket: The bucket to restore.
@@ -915,6 +936,21 @@ def resume_publishing(bucket: Bucket) -> dict[str, object] | None:
     if marker is not None:
         bucket.delete(PAUSE_MARKER)
     return marker
+
+
+def _refuse_unmarked(source: Bucket, *, version: str, sha256: str) -> None:
+    good = _read_json(source, GOOD_MARKER)
+    if good is None:
+        raise PublishError(
+            f"the source bucket has no {GOOD_MARKER}; mark the version that passed its "
+            "smoke test with `dfo-docs-publish mark-good`, or pass --allow-unmarked"
+        )
+    if (good.get("version"), good.get("sha256")) != (version, sha256):
+        raise PublishError(
+            f"the source {GOOD_MARKER} marks {good.get('version')} "
+            f"({good.get('sha256')}), not {version} ({sha256}); pass --allow-unmarked "
+            "to promote it anyway"
+        )
 
 
 def _refuse_paused(bucket: Bucket) -> None:
@@ -1198,9 +1234,17 @@ def _point_and_prune(
     replaced: dict[str, object] | None,
     uploaded: tuple[str, ...],
     keep: int,
+    ignore_pause: bool,
     now: datetime | None,
 ) -> Published:
-    """Write `current.json` naming the complete `version`, then prune."""
+    """Write `current.json` naming the complete `version`, then prune.
+
+    `paused.json` is checked again just before the pointer write, so a restore that
+    lands while the version uploads keeps its pointer. The uploaded version stays
+    complete in the bucket.
+    """
+    if not ignore_pause:
+        _refuse_paused(bucket)
     pointer = _pointer(
         version,
         archive=archive,
@@ -1227,18 +1271,21 @@ def _prune(
     This runs after the pointer moved, so a failure is a warning and the version is
     published either way. Each version's archive goes last, so a version a failed
     delete leaves behind still counts as complete and the next publish prunes it.
-    When `good.json` cannot be read, nothing is pruned, so the marked version stays.
+    While `good.json` is absent or cannot be read, nothing is pruned, so the last
+    version that passed its smoke test is never deleted before one is marked.
     """
     try:
         good = _read_json(bucket, GOOD_MARKER)
         names = bucket.names(VERSIONS_PREFIX)
     except _BUCKET_ERRORS as exc:
         return (), (f"could not read {GOOD_MARKER} or list versions to prune: {exc}",)
-    good_version: str | None = None
-    if good is not None:
-        if not isinstance(marked := good.get("version"), str):
-            return (), (f"{GOOD_MARKER} names no version, so nothing was pruned",)
-        good_version = marked
+    if good is None:
+        return (), (
+            f"the bucket has no {GOOD_MARKER}, so nothing was pruned; run "
+            "`dfo-docs-publish mark-good` after a version passes its smoke test",
+        )
+    if not isinstance(good_version := good.get("version"), str):
+        return (), (f"{GOOD_MARKER} names no version, so nothing was pruned",)
     complete = {
         name.removeprefix(VERSIONS_PREFIX).removesuffix(f"/{ARCHIVE_NAME}")
         for name in names
@@ -1318,6 +1365,7 @@ def _run(command: str | None, argv: Sequence[str]) -> int:
                 check_live=not args.no_live_check,
                 rollback=args.rollback,
                 ignore_pause=args.ignore_pause,
+                allow_unmarked=args.allow_unmarked,
             )
             return _report(published, bucket=args.bucket, verb="Promoted")
         case _:
@@ -1326,9 +1374,9 @@ def _run(command: str | None, argv: Sequence[str]) -> int:
                 published = _publish_from_args(args)
             except PublishingPausedError as exc:
                 print(f"dfo-docs-publish: nothing written: {exc}")
-                _write_outputs(args.outputs, read_pointer(open_bucket(args.bucket)))
+                _write_outputs(args.outputs, open_bucket(args.bucket))
                 return 0
-            _write_outputs(args.outputs, published.pointer)
+            _write_outputs(args.outputs, open_bucket(args.bucket))
             return _report(published, bucket=args.bucket, verb="Published")
 
 
@@ -1349,13 +1397,32 @@ def _report(published: Published, *, bucket: str, verb: str) -> int:
     return 0
 
 
-def _write_outputs(path: Path | None, pointer: dict[str, object] | None) -> None:
-    """Append the live version and its archive SHA-256 to `path` as `key=value`
-    lines, the format of a GitHub Actions `$GITHUB_OUTPUT` file."""
-    if path is None or pointer is None:
+def _write_outputs(path: Path | None, bucket: Bucket) -> None:
+    """Append the bucket's live version and archive SHA-256 (`version`, `sha256`) and
+    the version `good.json` marks and its SHA-256 (`good_version`, `good_sha256`, empty
+    when nothing is marked) to `path` as `key=value` lines, the format of a GitHub
+    Actions `$GITHUB_OUTPUT` file.
+
+    Raises:
+        PublishError: the bucket has no `current.json`, so there is no version to
+            record.
+    """
+    if path is None:
         return
+    pointer = read_pointer(bucket)
+    if pointer is None:
+        raise PublishError(
+            f"the bucket has no {POINTER}; --outputs has nothing to record"
+        )
+    good = _read_json(bucket, GOOD_MARKER) or {}
+    outputs = {
+        "version": pointer["version"],
+        "sha256": pointer.get("sha256", ""),
+        "good_version": good.get("version", ""),
+        "good_sha256": good.get("sha256", ""),
+    }
     with path.open("a") as handle:
-        handle.write(f"version={pointer['version']}\nsha256={pointer['sha256']}\n")
+        handle.writelines(f"{key}={value}\n" for key, value in outputs.items())
 
 
 def _publish_from_args(args: argparse.Namespace) -> Published:
@@ -1486,6 +1553,14 @@ def _parse_promote_args(argv: Sequence[str]) -> argparse.Namespace:
         "--sha256",
         required=True,
         help="The SHA-256 the version's archive in the --from bucket must have.",
+    )
+    parser.add_argument(
+        "--allow-unmarked",
+        action="store_true",
+        help=(
+            f"Promote a version the --from bucket's {GOOD_MARKER} does not mark. "
+            "Without it, the version and SHA-256 must be the marked ones."
+        ),
     )
     _add_shared_args(parser)
     return parser.parse_args(argv)
