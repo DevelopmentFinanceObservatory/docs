@@ -5,8 +5,9 @@ directory and returns one error `Finding` for each rule the corpus breaks: raw H
 outside code, a page no `meta.json` lists, a page the site links to from outside the
 docs that is missing, a redirect whose target is not a page or whose source is a page,
 a baseline URL that the corpus neither serves nor redirects, a break in the tab
-rules of the root `meta.json` `tabs` list, and essay front matter (`ESSAY_KEYS`) the
-site's essay templates cannot read. The lists these read, `required-pages.yaml`,
+rules of the root `meta.json` `tabs` list, essay front matter (`ESSAY_KEYS`) the
+site's essay templates cannot read, and pattern front matter (`PATTERN_KEYS`) the
+pattern templates cannot read or whose `blocks` name no page. The lists these read, `required-pages.yaml`,
 `redirects.yaml` and `baseline-urls.yaml`, sit at the repository root;
 `load_required_pages`, `load_redirects` and `load_baseline` read them. `load_tabs`
 reads the `tabs` list in `hub.yaml`, which the build writes into the root `meta.json`. `check_baseline` is the last check on
@@ -40,8 +41,17 @@ BASELINE_FILE = "baseline-urls.yaml"
 # or `essay-index` for the page that lists them, which is `ESSAY_INDEX_FILE` alone; an
 # essay needs `date` and may set the rest. See docs/contracts/docs-corpus.md ("Essays").
 ESSAY_KEYS = ("template", "date", "author", "tags", "status")
-TEMPLATES = ("essay", "essay-index")
 ESSAY_INDEX_FILE = "tech-blog/index.md"
+
+# The front matter keys of the site's pattern templates. `template` is `pattern` for a
+# pattern or `pattern-index` for the page that lists them, which is `PATTERN_INDEX_FILE`
+# alone; a pattern may set `status: draft` and `blocks`, a list of the page paths it
+# combines. See docs/contracts/docs-corpus.md ("Patterns").
+PATTERN_KEYS = ("template", "status", "blocks")
+PATTERN_TEMPLATES = ("pattern", "pattern-index")
+PATTERN_INDEX_FILE = "build/patterns/index.md"
+
+TEMPLATES = ("essay", "essay-index", *PATTERN_TEMPLATES)
 
 _ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
@@ -160,6 +170,7 @@ def check_site_files(
     findings.extend(_unlisted_pages(out_dir))
     findings.extend(_tab_findings(out_dir, pages))
     findings.extend(_essay_findings(out_dir))
+    findings.extend(_pattern_findings(out_dir, pages))
     findings.extend(
         Finding(
             Severity.ERROR,
@@ -455,6 +466,9 @@ def _essay_problems(front: dict[str, Any], *, file: str) -> list[str]:
         return [f"template must be one of {', '.join(TEMPLATES)}, not {template!r}"]
     if template == "essay-index" and file != ESSAY_INDEX_FILE:
         return [f"template: essay-index belongs to {ESSAY_INDEX_FILE} alone"]
+    if template in PATTERN_TEMPLATES:
+        stray = [key for key in ESSAY_KEYS[1:] if key in front and key != "status"]
+        return [f"{', '.join(stray)} need template: essay"] if stray else []
     if template != "essay":
         stray = [key for key in ESSAY_KEYS[1:] if key in front]
         return [f"{', '.join(stray)} need template: essay"] if stray else []
@@ -476,6 +490,62 @@ def _essay_problems(front: dict[str, Any], *, file: str) -> list[str]:
     status = front.get("status")
     if status is not None and status != "draft":
         problems.append(f"status must be draft, not {status!r}")
+    return problems
+
+
+def _pattern_findings(out_dir: Path, pages: set[str]) -> list[Finding]:
+    """An error for each page whose pattern keys break the contract's rules."""
+    findings: list[Finding] = []
+    for file in sorted(out_dir.rglob("*.md")):
+        match = FRONTMATTER_RE.match(file.read_text())
+        front = yaml.safe_load(match.group("body")) if match is not None else None
+        if not isinstance(front, dict):
+            continue
+        relative = file.relative_to(out_dir).as_posix()
+        findings.extend(
+            Finding(Severity.ERROR, f"{relative}: {problem}", path=relative)
+            for problem in _pattern_problems(front, file=relative, pages=pages)
+        )
+    return findings
+
+
+def _pattern_problems(
+    front: dict[str, Any], *, file: str, pages: set[str]
+) -> list[str]:
+    """What is wrong with the pattern keys of the front matter of the page at `file`.
+    `_essay_problems` checks `template` against `TEMPLATES`."""
+    template = front.get("template")
+    if template == "pattern-index":
+        if file != PATTERN_INDEX_FILE:
+            return [f"template: pattern-index belongs to {PATTERN_INDEX_FILE} alone"]
+        stray = [key for key in PATTERN_KEYS[1:] if key in front]
+        return [f"{', '.join(stray)} need template: pattern"] if stray else []
+    if template != "pattern":
+        return ["blocks need template: pattern"] if "blocks" in front else []
+
+    problems: list[str] = []
+    status = front.get("status")
+    if status is not None and status != "draft":
+        problems.append(f"status must be draft, not {status!r}")
+    blocks = front.get("blocks")
+    if blocks is None:
+        return problems
+    if not (
+        isinstance(blocks, list)
+        and all(isinstance(block, str) and _is_tab_path(block) for block in blocks)
+    ):
+        problems.append(
+            "blocks must be a list of page paths with no slash at either end, "
+            "such as build/embed"
+        )
+        return problems
+    if len(set(blocks)) != len(blocks):
+        problems.append("blocks must not repeat a page")
+    problems.extend(
+        f"block {block!r} names no page in the corpus"
+        for block in blocks
+        if block not in pages
+    )
     return problems
 
 

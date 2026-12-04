@@ -38,6 +38,7 @@ _ALLOWED_KEYS = {
     "author",
     "tags",
     "status",
+    "blocks",
 }
 
 
@@ -153,6 +154,15 @@ status: draft
 # First
 """
 
+_PATTERN = """\
+---
+template: pattern
+blocks: [guide/start]
+---
+
+# Next
+"""
+
 _REQUIRED_PAGES = "pages:\n  - path: ''\n  - path: guide/start\n"
 _NO_REDIRECTS = "redirects: []\n"
 _BASELINE = "pages:\n  - path: guide/next\nfiles:\n  - path: skills/alpha.zip\n"
@@ -229,7 +239,7 @@ def _registry(root: Path, *, override: dict[str, str] | None = None) -> Path:
         ),
         "content/hub/index.md": "# Home\n\nStart with [the guide](guide/start.md).\n",
         "content/hub/guide/start.md": _START,
-        "content/hub/guide/next.md": "# Next\n",
+        "content/hub/guide/next.md": _PATTERN,
         "content/hub/use/skills-in-your-agent.md": "# Use in your agent\n",
         "content/hub/tech-blog/index.md": "---\ntemplate: essay-index\n---\n\n# Blog\n",
         "content/hub/tech-blog/first.md": _ESSAY,
@@ -352,7 +362,9 @@ def test_front_matter_holds_only_contract_keys_as_strings(built):
         assert set(front) <= _ALLOWED_KEYS, path
         assert {"id", "title"} <= set(front), path
         assert all(
-            isinstance(value, str) for key, value in front.items() if key != "tags"
+            isinstance(value, str)
+            for key, value in front.items()
+            if key not in {"tags", "blocks"}
         ), path
 
     start, _ = _page(site, "guide/start.md")
@@ -375,6 +387,8 @@ def test_front_matter_holds_only_contract_keys_as_strings(built):
         "status": "draft",
     }
     assert _page(site, "tech-blog/index.md")[0]["template"] == "essay-index"
+    pattern, _ = _page(site, "guide/next.md")
+    assert (pattern["template"], pattern["blocks"]) == ("pattern", ["guide/start"])
     b, _ = _page(site, "tools/pkg/how-to/b.md")
     assert not {"tags", "status", "template"} & set(b)
     ext, body = _page(site, "tools/ext.md")
@@ -516,6 +530,15 @@ def test_an_essay_without_a_date_refuses_the_build(tmp_path, capsys):
         {"content/hub/tech-blog/first.md": _ESSAY.replace("date: 2026-12-03\n", "")},
     )
     assert "tech-blog/first.md: an essay needs a date" in report
+
+
+def test_a_pattern_block_naming_no_page_refuses_the_build(tmp_path, capsys):
+    report = _refused(
+        tmp_path,
+        capsys,
+        {"content/hub/guide/next.md": _PATTERN.replace("guide/start", "guide/gone")},
+    )
+    assert "guide/next.md: block 'guide/gone' names no page" in report
 
 
 def test_redirects_are_copied_into_corpus_json(tmp_path):

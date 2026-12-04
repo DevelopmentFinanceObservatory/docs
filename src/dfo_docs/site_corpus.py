@@ -35,6 +35,7 @@ from dfo_docs.models import Manifest, NavKind, NavNode, Page, PageKind
 from dfo_docs.normalise import FRONTMATTER_RE, convert_admonitions
 from dfo_docs.site_checks import (
     ESSAY_KEYS,
+    PATTERN_KEYS,
     Baseline,
     Redirect,
     Tab,
@@ -283,7 +284,8 @@ class _Layout:
 
 
 def _essay_fields(page: Page, manifest_root: Path) -> dict[str, object]:
-    """The essay keys (`ESSAY_KEYS`) a hub page's front matter sets, as YAML read them.
+    """The essay and pattern keys (`ESSAY_KEYS`, `PATTERN_KEYS`) a hub page's front
+    matter sets, as YAML read them.
     `site_checks` checks their values in the written corpus. A fetched source's page
     gets none: MkDocs themes use `tags`, `status` and `template` for their own ends."""
     if page.corpus_path is None or not is_hub_page(page):
@@ -292,7 +294,8 @@ def _essay_fields(page: Page, manifest_root: Path) -> dict[str, object]:
     front = yaml.safe_load(match.group("body")) if match is not None else None
     if not isinstance(front, dict):
         return {}
-    return {key: front[key] for key in ESSAY_KEYS if key in front}
+    keys = dict.fromkeys((*ESSAY_KEYS, *PATTERN_KEYS))
+    return {key: front[key] for key in keys if key in front}
 
 
 def _front_matter_value(value: object) -> str:
@@ -317,7 +320,7 @@ def _front_matter(page: Page, essay: dict[str, object]) -> str:
         ("last_modified", page.last_modified),
     ]
     # A JSON string is a YAML double-quoted scalar, so every value reads as a string,
-    # and an essay's `tags` list reads as a list of strings.
+    # and an essay's `tags` and a pattern's `blocks` read as lists of strings.
     lines = [
         f"{key}: {_front_matter_value(value)}"
         for key, value in fields
