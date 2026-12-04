@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "generated_at": "2026-12-03T06:15:46Z",
+  "generated_at": "2026-12-04T06:11:55Z",
   "generator_commit": "4c7344877f0a5d79721509237cf89308a128e79f",
   "nav": [
     {
@@ -1472,7 +1472,7 @@
       "description": "Build a Parquet dataset from a plain-English development-finance question.",
       "source_repo": "DevelopmentFinanceObservatory/apis",
       "source_path": "docs/guide/quickstart.md",
-      "source_commit": "60ad7d4be5d108f335c443a58b94a287face913a",
+      "source_commit": "badf4bc4a591e8f429553c8902ef03a08002fc14",
       "last_modified": "2026-11-25T12:12:35Z",
       "corpus_path": "corpus/dfo-apis/quickstart.md"
     },
@@ -1484,7 +1484,7 @@
       "description": "Understand how questions, specs, versions, StatVars, series, rows, and facets fit together.",
       "source_repo": "DevelopmentFinanceObservatory/apis",
       "source_path": "docs/guide/concepts.md",
-      "source_commit": "60ad7d4be5d108f335c443a58b94a287face913a",
+      "source_commit": "badf4bc4a591e8f429553c8902ef03a08002fc14",
       "last_modified": "2026-10-13T15:07:58Z",
       "corpus_path": "corpus/dfo-apis/concepts.md"
     },
@@ -1496,8 +1496,8 @@
       "description": "Resolve a plain-English question into an interpretable DFO spec.",
       "source_repo": "DevelopmentFinanceObservatory/apis",
       "source_path": "docs/guide/resolve-a-question.md",
-      "source_commit": "60ad7d4be5d108f335c443a58b94a287face913a",
-      "last_modified": "2026-10-13T15:07:58Z",
+      "source_commit": "badf4bc4a591e8f429553c8902ef03a08002fc14",
+      "last_modified": "2026-12-03T14:27:54Z",
       "corpus_path": "corpus/dfo-apis/resolve-a-question.md"
     },
     {
@@ -1508,7 +1508,7 @@
       "description": "Create, retrieve, and download a versioned DFO dataset.",
       "source_repo": "DevelopmentFinanceObservatory/apis",
       "source_path": "docs/guide/get-a-dataset.md",
-      "source_commit": "60ad7d4be5d108f335c443a58b94a287face913a",
+      "source_commit": "badf4bc4a591e8f429553c8902ef03a08002fc14",
       "last_modified": "2026-10-23T11:57:03Z",
       "corpus_path": "corpus/dfo-apis/get-a-dataset.md"
     },
@@ -1520,7 +1520,7 @@
       "description": "Resolve names, inspect graph nodes, list what belongs to them, read source documentation, and read and check the graph's model.",
       "source_repo": "DevelopmentFinanceObservatory/apis",
       "source_path": "docs/guide/look-things-up.md",
-      "source_commit": "60ad7d4be5d108f335c443a58b94a287face913a",
+      "source_commit": "badf4bc4a591e8f429553c8902ef03a08002fc14",
       "last_modified": "2026-11-25T19:34:45Z",
       "corpus_path": "corpus/dfo-apis/look-things-up.md"
     },
@@ -1532,7 +1532,7 @@
       "description": "Reference for DFO API URLs, versioning, response tracing, and errors.",
       "source_repo": "DevelopmentFinanceObservatory/apis",
       "source_path": "docs/guide/conventions.md",
-      "source_commit": "60ad7d4be5d108f335c443a58b94a287face913a",
+      "source_commit": "badf4bc4a591e8f429553c8902ef03a08002fc14",
       "last_modified": "2026-11-14T21:33:01Z",
       "corpus_path": "corpus/dfo-apis/conventions.md"
     },
@@ -1544,7 +1544,7 @@
       "description": "Connect the DFO to Claude, ChatGPT, Gemini, or Le Chat so your assistant can look up development finance data. Developers can also connect Claude Code, Codex, or Gemini CLI.",
       "source_repo": "DevelopmentFinanceObservatory/ai",
       "source_path": "docs/guide/connect.md",
-      "source_commit": "089ed4075854a0d6e9f9c42422f78f1119bf7e72",
+      "source_commit": "eab7a0637ae1c83cf55db0bc883fe7db184edd91",
       "last_modified": "2026-12-01T08:15:22Z",
       "corpus_path": "corpus/dfo-ai/connect.md"
     },
@@ -1556,7 +1556,7 @@
       "description": "How a question to the DFO MCP server becomes a cited answer, and the limits and refusals that bound it.",
       "source_repo": "DevelopmentFinanceObservatory/ai",
       "source_path": "docs/guide/what-you-can-ask.md",
-      "source_commit": "089ed4075854a0d6e9f9c42422f78f1119bf7e72",
+      "source_commit": "eab7a0637ae1c83cf55db0bc883fe7db184edd91",
       "last_modified": "2026-12-01T21:18:43Z",
       "corpus_path": "corpus/dfo-ai/what-you-can-ask.md"
     },
