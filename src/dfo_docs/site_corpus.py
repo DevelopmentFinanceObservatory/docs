@@ -34,6 +34,7 @@ from dfo_docs.manifest import is_hub_page
 from dfo_docs.models import Manifest, NavKind, NavNode, Page, PageKind
 from dfo_docs.normalise import FRONTMATTER_RE, convert_admonitions
 from dfo_docs.site_checks import (
+    PAGE_KEYS,
     TEMPLATE_KEYS,
     Baseline,
     Redirect,
@@ -283,16 +284,17 @@ class _Layout:
 
 
 def _template_fields(page: Page, manifest_root: Path) -> dict[str, object]:
-    """The template keys (`TEMPLATE_KEYS`) a hub page's front matter sets, as YAML read them.
-    `site_checks` checks their values in the written corpus. A fetched source's page
-    gets none: MkDocs themes use `tags`, `status` and `template` for their own ends."""
+    """The template keys (`TEMPLATE_KEYS`) and page keys (`PAGE_KEYS`) a hub page's front
+    matter sets, as YAML read them. `site_checks` checks their values in the written
+    corpus. A fetched source's page gets none: MkDocs themes use `tags`, `status` and
+    `template` for their own ends."""
     if page.corpus_path is None or not is_hub_page(page):
         return {}
     match = FRONTMATTER_RE.match((manifest_root / page.corpus_path).read_text())
     front = yaml.safe_load(match.group("body")) if match is not None else None
     if not isinstance(front, dict):
         return {}
-    return {key: front[key] for key in TEMPLATE_KEYS if key in front}
+    return {key: front[key] for key in (*TEMPLATE_KEYS, *PAGE_KEYS) if key in front}
 
 
 def _front_matter_value(value: object) -> str:
@@ -317,8 +319,8 @@ def _front_matter(page: Page, template_fields: dict[str, object]) -> str:
         ("last_modified", page.last_modified),
     ]
     # A JSON string is a YAML double-quoted scalar, so every value reads as a string,
-    # an essay's `tags` and a pattern's `blocks` read as lists of strings, and a
-    # changelog entry's `versions` as a list of mappings.
+    # an essay's `tags`, a pattern's `blocks`, and a page's `keywords` read as lists of
+    # strings, and the hub home's `home` block reads as a mapping.
     lines = [
         f"{key}: {_front_matter_value(value)}"
         for key, value in fields

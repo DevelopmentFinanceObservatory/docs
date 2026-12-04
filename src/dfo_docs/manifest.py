@@ -55,7 +55,7 @@ def is_hub_page(page: Page) -> bool:
 
 
 # The hub page each generated skill header links to, relative to the hub's content root.
-_SKILL_INSTALL_PAGE = "use/skills-in-your-agent.md"
+_SKILL_INSTALL_PAGE = "start/add-skills.md"
 
 _SLUG_RE = re.compile(r"[^a-z0-9]+")
 

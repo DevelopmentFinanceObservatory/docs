@@ -27,6 +27,11 @@ from dfo_docs.publish import (
 from dfo_docs.site_checks import Baseline
 
 _PAGE = '---\nid: "x"\ntitle: "X"\n---\n\nText.\n'
+_HOME = (
+    '---\nid: "x"\ntitle: "X"\ntemplate: "home"\nhome: {"heading": "H", '
+    '"jobs": [{"name": "N", "title": "T", "lede": "L", "pages": ["guide"]}], '
+    '"connect": {"title": "T", "text": "X", "pages": []}}\n---\n\nText.\n'
+)
 V1 = "20261201T060000Z-1111111"
 V2 = "20261202T060000Z-2222222"
 V3 = "20261203T060000Z-3333333"
@@ -79,7 +84,7 @@ def _corpus(
     extra: dict[str, str] | None = None,
 ) -> Path:
     files = {
-        "index.md": _PAGE,
+        "index.md": _HOME,
         "meta.json": json.dumps(
             {
                 "pages": ["index", "guide", "skills"],

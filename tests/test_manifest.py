@@ -901,8 +901,8 @@ def test_skill_corpus_files_carry_the_header_and_keep_links(tmp_path):
     _, _, corpus_root = _build_skills(tmp_path, categories="sources:\n  - alpha\n")
 
     install = (
-        "To load this skill in your own agent, see [Use skills in your own agent]"
-        "(../../hub/use/skills-in-your-agent.md). "
+        "To add this skill to your assistant, see [Add DFO skills to your assistant]"
+        "(../../hub/start/add-skills.md). "
         "[Download this skill as a zip](../alpha.zip)."
     )
     alpha = (corpus_root / "dfo-skills" / "alpha" / "SKILL.md").read_text()
@@ -930,7 +930,7 @@ _BUNDLE_PAGE = {
 }
 _BUNDLE_LINK = "[Download this skill as a zip](../oda-crs.zip)"
 _BUNDLE_LINK_RE = re.compile(r"\[Download this skill as a zip\]\(([^)]+)\)")
-_INSTALL_SENTENCE = "To load this skill in your own agent"
+_INSTALL_SENTENCE = "To add this skill to your assistant"
 
 
 def _bundle_repo(tmp_path: Path) -> Path:

@@ -24,6 +24,24 @@ _NO_BASELINE = Baseline(pages=(), files=())
 
 _PAGE = '---\nid: "x"\ntitle: "X"\n---\n\n'
 
+_HOME_BLOCK = {
+    "heading": "What do you want to do?",
+    "jobs": [
+        {"name": "A", "title": "Do A", "lede": "Read these.", "pages": ["guide/one"]},
+        {"name": "B", "title": "Do B", "lede": "Then these.", "pages": ["extra"]},
+    ],
+    "connect": {"title": "Connect", "text": "One address.", "pages": []},
+}
+
+
+def _home(block: object = _HOME_BLOCK, *, extra: str = "") -> str:
+    """The front matter of a hub home with `block` as its `home` block, as the build
+    writes it."""
+    return (
+        f'---\nid: "x"\ntitle: "X"\ntemplate: "home"\nhome: {json.dumps(block)}\n'
+        f"{extra}---\n\n"
+    )
+
 
 def _corpus(root: Path, files: dict[str, str]) -> Path:
     for name, text in files.items():
@@ -55,7 +73,7 @@ def _valid(root: Path) -> Path:
     return _corpus(
         root,
         {
-            "index.md": _PAGE,
+            "index.md": _home(),
             "meta.json": _root_meta(_TABS),
             "guide/index.md": _PAGE,
             "guide/meta.json": _meta("one", "search-index", "../shared"),
@@ -236,9 +254,9 @@ def test_the_baseline_file_holds_the_urls_production_served():
 
 def test_the_hub_lists_five_tabs_and_a_row_needs_its_keys(tmp_path):
     assert [tab.title for tab in load_tabs(_REPO / "hub.yaml")] == [
-        "Use the DFO",
+        "Get started",
         "Data",
-        "Build with the DFO",
+        "Build",
         "Reference",
         "Technical blog",
     ]
@@ -249,7 +267,6 @@ def test_the_hub_lists_five_tabs_and_a_row_needs_its_keys(tmp_path):
 
 
 _ESSAY = '---\nid: "x"\ntitle: "X"\ntemplate: "essay"\ndate: "2026-12-03"\n'
-_ENTRY = '---\nid: "x"\ntitle: "X"\ntemplate: "changelog-entry"\ndate: "2026-11-27"\n'
 
 
 @pytest.mark.parametrize(
@@ -267,23 +284,13 @@ _ENTRY = '---\nid: "x"\ntitle: "X"\ntemplate: "changelog-entry"\ndate: "2026-11-
         (_ESSAY + 'status: "final"\n', ("",)),
         ('---\nid: "x"\ntitle: "X"\ntemplate: "blog"\n', ("",)),
         ('---\nid: "x"\ntitle: "X"\ndate: "2026-12-03"\n', ("",)),
-        (_ENTRY + 'versions: [{"name": "sdk", "version": "0.9.0"}]\n', ()),
         ('---\nid: "x"\ntitle: "X"\ntemplate: "changelog"\n', ("",)),
         ('---\nid: "x"\ntitle: "X"\ntemplate: "changelog-entry"\n', ("",)),
-        (_ENTRY + "versions: []\n", ("",)),
-        (_ENTRY + 'versions: [{"name": "sdk"}]\n', ("",)),
-        (_ENTRY + 'versions: [{"name": "sdk", "version": 1.4}]\n', ("",)),
-        (
-            _ENTRY
-            + 'versions: [{"name": "sdk", "version": "1"}, {"name": "sdk", "version": "1"}]\n',
-            ("repeat",),
-        ),
-        (_ENTRY + 'tags: ["a"]\n', ("tags",)),
-        (_ESSAY + 'versions: [{"name": "sdk", "version": "0.9.0"}]\n', ("",)),
-        (
-            '---\nid: "x"\ntitle: "X"\nversions: [{"name": "a", "version": "1"}]\n',
-            ("",),
-        ),
+        ('---\nid: "x"\ntitle: "X"\nkeywords: ["a", "b c"]\n', ()),
+        (_ESSAY + 'keywords: ["a"]\n', ()),
+        ('---\nid: "x"\ntitle: "X"\nkeywords: "a"\n', ("keywords",)),
+        ('---\nid: "x"\ntitle: "X"\nkeywords: ["a", " "]\n', ("keywords",)),
+        ('---\nid: "x"\ntitle: "X"\nkeywords: ["a", "a"]\n', ("keywords",)),
     ],
     ids=[
         "full-essay",
@@ -298,16 +305,13 @@ _ENTRY = '---\nid: "x"\ntitle: "X"\ntemplate: "changelog-entry"\ndate: "2026-11-
         "other-status",
         "other-template",
         "date-without-template",
-        "full-entry",
-        "changelog-index-outside-changelog",
-        "entry-without-date",
-        "empty-versions",
-        "version-without-number",
-        "version-as-number",
-        "repeated-version",
-        "entry-with-tags",
-        "essay-with-versions",
-        "versions-without-template",
+        "changelog-template",
+        "changelog-entry-template",
+        "keywords-on-a-page",
+        "keywords-on-an-essay",
+        "keywords-not-a-list",
+        "blank-keyword",
+        "repeated-keyword",
     ],
 )
 def test_template_front_matter_follows_the_contract(tmp_path, front, fragments):
@@ -322,6 +326,7 @@ def test_template_front_matter_follows_the_contract(tmp_path, front, fragments):
 
 
 _PATTERN = '---\nid: "x"\ntitle: "X"\ntemplate: "pattern"\n'
+_TAB_INDEX = '---\nid: "x"\ntitle: "X"\ntemplate: "tab-index"\n'
 
 
 @pytest.mark.parametrize(
@@ -349,11 +354,6 @@ _PATTERN = '---\nid: "x"\ntitle: "X"\ntemplate: "pattern"\n'
             _ESSAY + 'blocks: ["guide/one"]\n',
             ("template: pattern",),
         ),
-        (
-            "extra.md",
-            _ENTRY + 'blocks: ["guide/one"]\n',
-            ("blocks",),
-        ),
         ("extra.md", '---\nid: "x"\ntitle: "X"\ntemplate: "pattern-index"\n', ("",)),
         (
             "build/patterns/index.md",
@@ -364,6 +364,17 @@ _PATTERN = '---\nid: "x"\ntitle: "X"\ntemplate: "pattern"\n'
             "build/patterns/index.md",
             '---\nid: "x"\ntitle: "X"\ntemplate: "pattern-index"\nstatus: "draft"\n',
             ("status",),
+        ),
+        ("guide/index.md", _TAB_INDEX, ()),
+        ("guide/index.md", _TAB_INDEX + 'status: "draft"\n', ("status",)),
+        ("shared/index.md", _TAB_INDEX, ()),
+        ("shared/page.md", _TAB_INDEX, ("first path",)),
+        ("skills/alpha/index.md", _TAB_INDEX, ("first path",)),
+        ("extra.md", _home()[: -len("---\n\n")], ("index.md alone",)),
+        (
+            "extra.md",
+            f'---\nid: "x"\ntitle: "X"\nhome: {json.dumps(_HOME_BLOCK)}\n',
+            ("template: home",),
         ),
     ],
     ids=[
@@ -377,10 +388,16 @@ _PATTERN = '---\nid: "x"\ntitle: "X"\ntemplate: "pattern"\n'
         "blocks-without-template",
         "status-without-template",
         "essay-with-blocks",
-        "entry-with-blocks",
         "index-outside-build-patterns",
         "index",
         "status-on-index",
+        "tab-index-on-first-tab-landing",
+        "status-on-tab-index",
+        "tab-index-on-second-tab-landing",
+        "tab-index-on-a-page",
+        "tab-index-on-a-later-path",
+        "home-outside-the-hub-root",
+        "home-block-without-template",
     ],
 )
 def test_pattern_front_matter_follows_the_contract(tmp_path, file, front, fragments):
@@ -401,3 +418,72 @@ def test_pattern_front_matter_follows_the_contract(tmp_path, file, front, fragme
     assert len(extra) == len(fragments)
     for message, fragment in zip(extra, fragments, strict=True):
         assert fragment in message
+
+
+def _job(**change: object) -> dict[str, object]:
+    """`_HOME_BLOCK` with its first job's keys replaced by `change`; a `None` drops one."""
+    job = {**_HOME_BLOCK["jobs"][0], **change}
+    job = {key: value for key, value in job.items() if value is not None}
+    return {**_HOME_BLOCK, "jobs": [job, *_HOME_BLOCK["jobs"][1:]]}
+
+
+@pytest.mark.parametrize(
+    ("front", "fragments"),
+    [
+        (_home(), ()),
+        (_PAGE, ("needs template: home",)),
+        ('---\nid: "x"\ntitle: "X"\ntemplate: "home"\n---\n\n', ("needs template",)),
+        (_home(["a"]), ("home must be a mapping",)),
+        (_home({**_HOME_BLOCK, "intro": "Hi"}), ("'intro'",)),
+        (_home({**_HOME_BLOCK, "heading": " "}), ("home.heading",)),
+        (_home({**_HOME_BLOCK, "jobs": []}), ("home.jobs",)),
+        (_home({**_HOME_BLOCK, "jobs": ["guide/one"]}), ("home.jobs[0]",)),
+        (_home(_job(summary="S")), ("home.jobs[0] has unknown key 'summary'",)),
+        (_home(_job(lede=None)), ("home.jobs[0].lede",)),
+        (_home(_job(pages=[])), ("home.jobs[0].pages",)),
+        (_home(_job(pages=["guide/"])), ("home.jobs[0].pages",)),
+        (_home(_job(pages=["guide/gone"])), ("'guide/gone'",)),
+        (_home(_job(pages=["extra", "extra"])), ("repeat",)),
+        (_home({**_HOME_BLOCK, "connect": None}), ("home.connect",)),
+        (
+            _home({**_HOME_BLOCK, "connect": {"title": "C", "text": "", "url": "u"}}),
+            ("'url'", "home.connect.text", "home.connect.pages"),
+        ),
+        (
+            _home(
+                {**_HOME_BLOCK, "connect": {**_HOME_BLOCK["connect"], "pages": ["x"]}}
+            ),
+            ("home.connect.pages names 'x'",),
+        ),
+        (_home(extra='status: "draft"\n'), ("status needs template",)),
+    ],
+    ids=[
+        "full-home",
+        "no-template",
+        "no-home-block",
+        "block-not-a-mapping",
+        "unknown-block-key",
+        "blank-heading",
+        "no-jobs",
+        "job-not-a-mapping",
+        "unknown-job-key",
+        "job-without-lede",
+        "job-without-pages",
+        "page-with-a-trailing-slash",
+        "unresolved-page",
+        "repeated-page",
+        "no-connect",
+        "broken-connect",
+        "unresolved-connect-page",
+        "pattern-key-on-home",
+    ],
+)
+def test_home_front_matter_follows_the_contract(tmp_path, front, fragments):
+    root = _valid(tmp_path)
+    (root / "index.md").write_text(front)
+    findings = check_site_files(
+        root, required_pages=(), redirects=(), baseline=_NO_BASELINE
+    )
+    assert [f.path for f in findings] == ["index.md"] * len(fragments)
+    for finding, fragment in zip(findings, fragments, strict=True):
+        assert fragment in finding.message

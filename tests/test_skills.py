@@ -302,10 +302,10 @@ _SKILL = Skill(
     root=Path("skills"),
     ships=True,
 )
-_INSTALL_LINK = "../../hub/use/skills-in-your-agent.md"
+_INSTALL_LINK = "../../hub/start/add-skills.md"
 _INSTALL = (
-    "To load this skill in your own agent, see "
-    "[Use skills in your own agent](../../hub/use/skills-in-your-agent.md). "
+    "To add this skill to your assistant, see "
+    "[Add DFO skills to your assistant](../../hub/start/add-skills.md). "
     "[Download this skill as a zip](../alpha.zip)."
 )
 

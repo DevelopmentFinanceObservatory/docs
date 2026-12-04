@@ -284,8 +284,8 @@ def skill_page_text(
     header = [title, skill_lead(skill.description)]
     if bundle_link is not None:
         header.append(
-            f"To load this skill in your own agent, see "
-            f"[Use skills in your own agent]({install_link}). "
+            f"To add this skill to your assistant, see "
+            f"[Add DFO skills to your assistant]({install_link}). "
             f"[Download this skill as a zip]({bundle_link})."
         )
     return f"{front}\n{'\n\n'.join(header)}\n\n{rest}"

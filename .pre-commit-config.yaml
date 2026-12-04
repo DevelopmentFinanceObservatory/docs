@@ -86,8 +86,12 @@ repos:
     hooks:
       - id: codespell
         args: [--write-changes]
+        # The Vale spelling list and its fixtures spell words the British way
+        # on purpose.
         exclude: |
           (?x)^(
+            styles/DFO/Spelling\.yml|
+            tests/fixtures/vale/Spelling/.*|
             .*\.lock|
             .*\.parquet|
             .*\.feather
@@ -102,7 +106,7 @@ repos:
       - id: actionlint
 
   # ---------------------------------------------------------------------------
-  # Prose style on hub pages (.vale.ini, docs/style-guide.md). Keep the rev in
+  # Prose style on hub pages and roadmap entries (.vale.ini, docs/style-guide.md). Keep the rev in
   # step with VALE_VERSION in .github/workflows/ci.yml. The golang hook builds
   # Vale from source at this tag, so the first run takes a minute.
   # ---------------------------------------------------------------------------
@@ -110,7 +114,17 @@ repos:
     rev: v3.29.0
     hooks:
       - id: vale
-        files: ^content/hub/.*\.md$
+        files: ^(content/hub/.*\.md|roadmap/(ai-tools|data|platform)\.yaml)$
+      # Vale skips front matter values nested in a mapping, so this runs
+      # scripts/check_home_text.py on the home block of the hub index. The entry
+      # overrides the vale hook's, which keeps the Vale binary on PATH.
+      - id: vale
+        alias: vale-home
+        name: vale (home block)
+        entry: uv run python scripts/check_home_text.py
+        language: golang
+        files: ^content/hub/index\.md$
+        pass_filenames: false
 
   # ---------------------------------------------------------------------------
   # Markdown formatting (GFM + front matter)

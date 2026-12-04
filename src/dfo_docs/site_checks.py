@@ -5,9 +5,10 @@ directory and returns one error `Finding` for each rule the corpus breaks: raw H
 outside code, a page no `meta.json` lists, a page the site links to from outside the
 docs that is missing, a redirect whose target is not a page or whose source is a page,
 a baseline URL that the corpus neither serves nor redirects, a break in the tab
-rules of the root `meta.json` `tabs` list, essay, pattern and changelog front matter
-(`TEMPLATE_KEYS`) the site's templates cannot read, and pattern `blocks` that name no
-page. The lists these read, `required-pages.yaml`,
+rules of the root `meta.json` `tabs` list, essay, pattern and home front matter
+(`TEMPLATE_KEYS`) the site's templates cannot read, `keywords` that are not a list of
+distinct strings, pattern `blocks` that name no
+page, and a hub home whose `home` block is missing, malformed or names no page. The lists these read, `required-pages.yaml`,
 `redirects.yaml` and `baseline-urls.yaml`, sit at the repository root;
 `load_required_pages`, `load_redirects` and `load_baseline` read them. `load_tabs`
 reads the `tabs` list in `hub.yaml`, which the build writes into the root `meta.json`. `check_baseline` is the last check on
@@ -50,23 +51,33 @@ ESSAY_INDEX_FILE = "tech-blog/index.md"
 PATTERN_KEYS = ("template", "status", "blocks")
 PATTERN_INDEX_FILE = "build/patterns/index.md"
 
-# The front matter keys of the site's changelog templates. `template` is `changelog` for
-# the page that lists the entries, which is `CHANGELOG_INDEX_FILE` alone, or
-# `changelog-entry` for an entry, which needs `date` and may set `versions`. See
-# docs/contracts/docs-corpus.md ("Changelog").
-CHANGELOG_KEYS = ("template", "date", "versions")
-CHANGELOG_INDEX_FILE = "changelog/index.md"
+# The front matter keys of the docs home. `template` is `home` on `HOME_FILE` alone, which
+# must set it and the `home` block of the home's heading, jobs and connect panel. See
+# docs/contracts/docs-corpus.md ("Home").
+HOME_KEYS = ("template", "home")
+HOME_FILE = "index.md"
+
+# `template: tab-index` sets no key besides `template` and belongs to the `index.md` of the
+# first `paths` entry of a tab in the root `meta.json`. See docs/contracts/docs-corpus.md
+# ("Tabs").
+_HOME_BLOCK_KEYS = ("heading", "jobs", "connect")
+_HOME_JOB_KEYS = ("name", "title", "lede", "pages")
+_HOME_CONNECT_KEYS = ("title", "text", "pages")
 
 TEMPLATES = (
     "essay",
     "essay-index",
     "pattern",
     "pattern-index",
-    "changelog",
-    "changelog-entry",
+    "home",
+    "tab-index",
 )
 # Every template key the build copies from a hub page into the site corpus.
-TEMPLATE_KEYS = tuple(dict.fromkeys((*ESSAY_KEYS, *PATTERN_KEYS, *CHANGELOG_KEYS)))
+TEMPLATE_KEYS = tuple(dict.fromkeys((*ESSAY_KEYS, *PATTERN_KEYS, *HOME_KEYS)))
+# The keys any hub page may set, whatever its template, which the build also copies.
+# `keywords` is a list of words the site's docs search matches as it matches the title.
+# See docs/contracts/docs-corpus.md ("Pages").
+PAGE_KEYS = ("keywords",)
 # The templates that may set each key other than `template`.
 _TEMPLATES_OF = {
     key: tuple(
@@ -74,7 +85,7 @@ _TEMPLATES_OF = {
         for name, keys in (
             ("essay", ESSAY_KEYS),
             ("pattern", PATTERN_KEYS),
-            ("changelog-entry", CHANGELOG_KEYS),
+            ("home", HOME_KEYS),
         )
         if key in keys
     )
@@ -197,8 +208,9 @@ def check_site_files(
     findings = _raw_html(out_dir)
     findings.extend(_unlisted_pages(out_dir))
     findings.extend(_tab_findings(out_dir, pages))
-    findings.extend(_essay_findings(out_dir))
+    findings.extend(_essay_findings(out_dir, _tab_landings(out_dir)))
     findings.extend(_pattern_findings(out_dir, pages))
+    findings.extend(_home_findings(out_dir, pages))
     findings.extend(
         Finding(
             Severity.ERROR,
@@ -471,7 +483,22 @@ def _tab_findings(out_dir: Path, pages: set[str]) -> list[Finding]:
     return findings
 
 
-def _essay_findings(out_dir: Path) -> list[Finding]:
+def _tab_landings(out_dir: Path) -> set[str]:
+    """The `index.md` file of the first `paths` entry of each tab in the root `meta.json`.
+    `_tab_findings` reports a malformed list, so a malformed row adds no landing."""
+    raw = json.loads((out_dir / META_FILE).read_text()).get("tabs")
+    rows = raw if isinstance(raw, list) else []
+    return {
+        f"{row['paths'][0]}/index.md"
+        for row in rows
+        if isinstance(row, dict)
+        and isinstance(row.get("paths"), list)
+        and row["paths"]
+        and isinstance(row["paths"][0], str)
+    }
+
+
+def _essay_findings(out_dir: Path, landings: set[str]) -> list[Finding]:
     """An error for each page whose template keys break the contract's rules."""
     findings: list[Finding] = []
     for file in sorted(out_dir.rglob("*.md")):
@@ -482,29 +509,48 @@ def _essay_findings(out_dir: Path) -> list[Finding]:
         relative = file.relative_to(out_dir).as_posix()
         findings.extend(
             Finding(Severity.ERROR, f"{relative}: {problem}", path=relative)
-            for problem in _essay_problems(front, file=relative)
+            for problem in (
+                *_essay_problems(front, file=relative, landings=landings),
+                *_keyword_problems(front),
+            )
         )
     return findings
 
 
-def _essay_problems(front: dict[str, Any], *, file: str) -> list[str]:
+def _keyword_problems(front: dict[str, Any]) -> list[str]:
+    """What is wrong with the `keywords` of a page's front matter."""
+    keywords = front.get("keywords")
+    if keywords is None:
+        return []
+    if not (
+        isinstance(keywords, list)
+        and all(isinstance(keyword, str) and keyword.strip() for keyword in keywords)
+    ):
+        return ["keywords must be a list of non-empty strings"]
+    if len(set(keywords)) != len(keywords):
+        return ["keywords must not repeat a keyword"]
+    return []
+
+
+def _essay_problems(
+    front: dict[str, Any], *, file: str, landings: set[str]
+) -> list[str]:
     """What is wrong with the template keys of the front matter of the page at `file`."""
     template = front.get("template")
     if template is not None and template not in TEMPLATES:
         return [f"template must be one of {', '.join(TEMPLATES)}, not {template!r}"]
-    index_file = {
-        "essay-index": ESSAY_INDEX_FILE,
-        "changelog": CHANGELOG_INDEX_FILE,
-    }.get(template)
+    index_file = {"essay-index": ESSAY_INDEX_FILE, "home": HOME_FILE}.get(template)
     if index_file is not None and file != index_file:
         return [f"template: {template} belongs to {index_file} alone"]
-    if template == "changelog-entry":
-        return _changelog_entry_problems(front)
-    if template == "pattern":
-        # `_pattern_problems` checks the values of the pattern's own keys.
-        return _stray_keys(front, allowed=PATTERN_KEYS)
+    if template == "tab-index" and file not in landings:
+        return [
+            "template: tab-index belongs to the index.md of a tab's first path alone"
+        ]
     if template != "essay":
-        return _stray_keys(front, allowed=())
+        # `_pattern_problems` checks the values of the pattern's own keys, and
+        # `_home_findings` the `home` block.
+        allowed = {"pattern": PATTERN_KEYS, "home": HOME_KEYS}.get(template, ())
+        return _stray_keys(front, allowed=allowed)
 
     problems = _stray_keys(front, allowed=ESSAY_KEYS)
     if not _is_iso_date(front.get("date")):
@@ -580,33 +626,113 @@ def _pattern_problems(
     return problems
 
 
-def _changelog_entry_problems(front: dict[str, Any]) -> list[str]:
-    """What is wrong with the front matter of a changelog entry."""
-    problems: list[str] = []
-    stray = [
-        key for key in TEMPLATE_KEYS[1:] if key in front and key not in CHANGELOG_KEYS
+def _home_findings(out_dir: Path, pages: set[str]) -> list[Finding]:
+    """An error for each way the hub home at `HOME_FILE` breaks the contract's rules for
+    `template: home` and its `home` block."""
+    file = out_dir / HOME_FILE
+    if not file.is_file():
+        return []
+    match = FRONTMATTER_RE.match(file.read_text())
+    front = yaml.safe_load(match.group("body")) if match is not None else None
+    if not isinstance(front, dict):
+        front = {}
+    if front.get("template") != "home" or "home" not in front:
+        problems = [f"{HOME_FILE} needs template: home and a home block"]
+    else:
+        problems = _home_problems(front["home"], pages=pages)
+    return [
+        Finding(Severity.ERROR, f"{HOME_FILE}: {problem}", path=HOME_FILE)
+        for problem in problems
     ]
-    if stray:
-        problems.append(f"{', '.join(stray)} do not apply to a changelog entry")
-    if not _is_iso_date(front.get("date")):
-        problems.append(
-            "a changelog entry needs a date as YYYY-MM-DD, such as 2026-11-27"
+
+
+def _home_problems(home: object, *, pages: set[str]) -> list[str]:
+    """What is wrong with the `home` block of the hub home."""
+    if not isinstance(home, dict):
+        return ["home must be a mapping of heading, jobs and connect"]
+    problems = _unknown_keys(home, allowed=_HOME_BLOCK_KEYS, where="home")
+    if not _is_text(home.get("heading")):
+        problems.append("home.heading must be a non-empty string")
+    jobs = home.get("jobs")
+    if not (isinstance(jobs, list) and jobs):
+        problems.append("home.jobs must be a non-empty list of jobs")
+        jobs = []
+    for index, job in enumerate(jobs):
+        where = f"home.jobs[{index}]"
+        if not isinstance(job, dict):
+            problems.append(f"{where} must be a mapping of name, title, lede and pages")
+            continue
+        problems.extend(_unknown_keys(job, allowed=_HOME_JOB_KEYS, where=where))
+        problems.extend(
+            f"{where}.{key} must be a non-empty string"
+            for key in ("name", "title", "lede")
+            if not _is_text(job.get(key))
         )
-    versions = front.get("versions")
-    if versions is not None and not (
-        isinstance(versions, list)
-        and versions
-        and all(_is_version(version) for version in versions)
-    ):
-        problems.append(
-            "versions must be a non-empty list of {name, version} pairs of"
-            " non-empty strings"
+        problems.extend(
+            _home_page_problems(
+                job.get("pages"), where=f"{where}.pages", pages=pages, empty=False
+            )
         )
-    elif versions is not None and (
-        len({(row["name"], row["version"]) for row in versions}) != len(versions)
-    ):
-        problems.append("versions must not repeat a name and version")
+    connect = home.get("connect")
+    if not isinstance(connect, dict):
+        problems.append("home.connect must be a mapping of title, text and pages")
+        return problems
+    problems.extend(
+        _unknown_keys(connect, allowed=_HOME_CONNECT_KEYS, where="home.connect")
+    )
+    problems.extend(
+        f"home.connect.{key} must be a non-empty string"
+        for key in ("title", "text")
+        if not _is_text(connect.get(key))
+    )
+    problems.extend(
+        _home_page_problems(
+            connect.get("pages"), where="home.connect.pages", pages=pages, empty=True
+        )
+    )
     return problems
+
+
+def _home_page_problems(
+    value: object, *, where: str, pages: set[str], empty: bool
+) -> list[str]:
+    """What is wrong with the list of page paths at `where` in the `home` block. `empty`
+    says whether the list may be empty."""
+    if not (
+        isinstance(value, list)
+        and (empty or value)
+        and all(isinstance(entry, str) and _is_tab_path(entry) for entry in value)
+    ):
+        size = "a" if empty else "a non-empty"
+        return [
+            f"{where} must be {size} list of page paths with no slash at either end, "
+            "such as build/embed"
+        ]
+    problems: list[str] = []
+    if len(set(value)) != len(value):
+        problems.append(f"{where} must not repeat a page")
+    problems.extend(
+        f"{where} names {entry!r}, which is no page in the corpus"
+        for entry in value
+        if entry not in pages
+    )
+    return problems
+
+
+def _unknown_keys(
+    mapping: dict[Any, Any], *, allowed: Sequence[str], where: str
+) -> list[str]:
+    """A problem for each key of `mapping` at `where` outside `allowed`."""
+    return [
+        f"{where} has unknown key {key!r}; it takes {', '.join(allowed)}"
+        for key in mapping
+        if key not in allowed
+    ]
+
+
+def _is_text(value: object) -> bool:
+    """Whether `value` is a string with more than whitespace."""
+    return isinstance(value, str) and bool(value.strip())
 
 
 def _stray_keys(front: dict[str, Any], *, allowed: Sequence[str]) -> list[str]:
@@ -617,15 +743,6 @@ def _stray_keys(front: dict[str, Any], *, allowed: Sequence[str]) -> list[str]:
         for key in TEMPLATE_KEYS[1:]
         if key in front and key not in allowed
     ]
-
-
-def _is_version(value: object) -> bool:
-    """Whether `value` is a `{name, version}` mapping of two non-empty strings."""
-    return (
-        isinstance(value, dict)
-        and set(value) == {"name", "version"}
-        and all(isinstance(text, str) and text.strip() for text in value.values())
-    )
 
 
 def _is_iso_date(value: object) -> bool:

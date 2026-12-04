@@ -39,6 +39,8 @@ _ALLOWED_KEYS = {
     "tags",
     "status",
     "blocks",
+    "home",
+    "keywords",
 }
 
 
@@ -69,6 +71,7 @@ def _repo(path: Path, files: dict[str, str]) -> Path:
 _START = """\
 ---
 description: Start here.
+keywords: [begin, onboarding]
 ---
 
 # Start
@@ -163,6 +166,27 @@ blocks: [guide/start]
 # Next
 """
 
+_HOME = """\
+---
+template: home
+home:
+    heading: What do you want to do?
+    jobs:
+        - name: Learn
+          title: Learn the basics
+          lede: Start here.
+          pages: [guide/start, guide/next]
+    connect:
+        title: Connect
+        text: One address.
+        pages: []
+---
+
+# Home
+
+Start with [the guide](guide/start.md).
+"""
+
 _REQUIRED_PAGES = "pages:\n  - path: ''\n  - path: guide/start\n"
 _NO_REDIRECTS = "redirects: []\n"
 _BASELINE = "pages:\n  - path: guide/next\nfiles:\n  - path: skills/alpha.zip\n"
@@ -185,7 +209,8 @@ def _registry(root: Path, *, override: dict[str, str] | None = None) -> Path:
             "docs/how-to/a.md": "# A\n\nBack to [usage](../usage.md).\n",
             # MkDocs Material's own keys, which the site corpus drops.
             "docs/how-to/b.md": (
-                "---\ntags: [api, api]\nstatus: new\ntemplate: home.html\n---\n\n# B\n"
+                "---\ntags: [api, api]\nstatus: new\ntemplate: home.html\n"
+                "keywords: [b]\n---\n\n# B\n"
             ),
         },
     )
@@ -217,7 +242,7 @@ def _registry(root: Path, *, override: dict[str, str] | None = None) -> Path:
         "hub.yaml": (
             "title: DFO Docs\n"
             "tabs:\n"
-            "  - title: Learn\n    icon: note\n    paths: [guide, skills, use]\n"
+            "  - title: Learn\n    icon: note\n    paths: [guide, skills, start]\n"
             "  - title: Packages\n    icon: book\n    paths: [tools]\n"
             "  - title: Blog\n    icon: edit\n    paths: [tech-blog]\n"
             "  - title: Empty\n    icon: edit\n    paths: []\n"
@@ -229,7 +254,7 @@ def _registry(root: Path, *, override: dict[str, str] | None = None) -> Path:
             "  - title: Skills\n    children:\n"
             "      - mount: dfo-skills\n"
             "  - title: Use\n    children:\n"
-            "      - title: Use in your agent\n        page: use/skills-in-your-agent.md\n"
+            "      - title: Use in your agent\n        page: start/add-skills.md\n"
             "  - title: Python packages\n    children:\n"
             "      - title: ODA\n        children:\n          - mount: pkg\n"
             "      - external: ext\n"
@@ -237,10 +262,10 @@ def _registry(root: Path, *, override: dict[str, str] | None = None) -> Path:
             "  - page: tech-blog/index.md\n    children:\n"
             "      - title: First\n        page: tech-blog/first.md\n"
         ),
-        "content/hub/index.md": "# Home\n\nStart with [the guide](guide/start.md).\n",
+        "content/hub/index.md": _HOME,
         "content/hub/guide/start.md": _START,
         "content/hub/guide/next.md": _PATTERN,
-        "content/hub/use/skills-in-your-agent.md": "# Use in your agent\n",
+        "content/hub/start/add-skills.md": "# Use in your agent\n",
         "content/hub/tech-blog/index.md": "---\ntemplate: essay-index\n---\n\n# Blog\n",
         "content/hub/tech-blog/first.md": _ESSAY,
         "roadmap/index.yaml": "- id: data\n  label: Data\n",
@@ -298,8 +323,8 @@ def test_files_sit_at_their_url_paths(built):
         "skills/alpha.zip",
         "skills/beta.md",
         "skills/beta.zip",
-        "use/meta.json",
-        "use/skills-in-your-agent.md",
+        "start/meta.json",
+        "start/add-skills.md",
         "tools/meta.json",
         "tools/(oda)/meta.json",
         "tools/ext.md",
@@ -324,9 +349,13 @@ def test_meta_json_orders_the_nav_with_group_folders_and_external_links(built):
     assert metas == {
         ".": {
             "title": "DFO Docs",
-            "pages": ["index", "guide", "skills", "use", "tools", "tech-blog"],
+            "pages": ["index", "guide", "skills", "start", "tools", "tech-blog"],
             "tabs": [
-                {"title": "Learn", "icon": "note", "paths": ["guide", "skills", "use"]},
+                {
+                    "title": "Learn",
+                    "icon": "note",
+                    "paths": ["guide", "skills", "start"],
+                },
                 {"title": "Packages", "icon": "book", "paths": ["tools"]},
                 {"title": "Blog", "icon": "edit", "paths": ["tech-blog"]},
                 {"title": "Empty", "icon": "edit", "paths": []},
@@ -334,7 +363,7 @@ def test_meta_json_orders_the_nav_with_group_folders_and_external_links(built):
         },
         "guide": {"title": "Guide", "pages": ["start", "next"]},
         "skills": {"title": "Skills", "pages": ["(all-skills)"]},
-        "use": {"title": "Use", "pages": ["skills-in-your-agent"]},
+        "start": {"title": "Use", "pages": ["add-skills"]},
         "skills/(all-skills)": {
             "title": "All skills",
             "pages": ["../(sources)", "../(domains)"],
@@ -364,7 +393,7 @@ def test_front_matter_holds_only_contract_keys_as_strings(built):
         assert all(
             isinstance(value, str)
             for key, value in front.items()
-            if key not in {"tags", "blocks"}
+            if key not in {"tags", "blocks", "home", "keywords"}
         ), path
 
     start, _ = _page(site, "guide/start.md")
@@ -372,6 +401,7 @@ def test_front_matter_holds_only_contract_keys_as_strings(built):
         "id": "hub/guide/start",
         "title": "Start",
         "description": "Start here.",
+        "keywords": ["begin", "onboarding"],
         "source_repo": "DevelopmentFinanceObservatory/docs",
         "source_path": "content/hub/guide/start.md",
     }
@@ -389,8 +419,14 @@ def test_front_matter_holds_only_contract_keys_as_strings(built):
     assert _page(site, "tech-blog/index.md")[0]["template"] == "essay-index"
     pattern, _ = _page(site, "guide/next.md")
     assert (pattern["template"], pattern["blocks"]) == ("pattern", ["guide/start"])
+    home, _ = _page(site, "index.md")
+    assert (home["template"], home["home"]["jobs"][0]["pages"]) == (
+        "home",
+        ["guide/start", "guide/next"],
+    )
+    assert home["home"]["connect"]["pages"] == []
     b, _ = _page(site, "tools/pkg/how-to/b.md")
-    assert not {"tags", "status", "template"} & set(b)
+    assert not {"tags", "status", "template", "keywords"} & set(b)
     ext, body = _page(site, "tools/ext.md")
     assert (ext["kind"], ext["external_url"]) == ("external", "https://ext.example/")
     assert "(https://ext.example/)" in body
@@ -523,31 +559,12 @@ def test_a_page_in_no_tab_refuses_the_build(tmp_path, capsys):
     assert "/docs/tools/pkg/usage is in no tab" in report
 
 
-# The build copies `versions` from a hub page, so a bad one reaches the check.
-_ENTRY = (
-    "---\ntemplate: changelog-entry\ndate: 2026-11-27\n"
-    "versions:\n  - name: development-finance (Python)\n---\n\n# First\n"
-)
-
-
-_REPEATED = _ENTRY.replace(
-    "  - name: development-finance (Python)\n",
-    "  - {name: sdk, version: '1'}\n  - {name: sdk, version: '1'}\n",
-)
-
-
 @pytest.mark.parametrize(
     ("text", "error"),
     [
         (_ESSAY.replace("date: 2026-12-03\n", ""), "an essay needs a date"),
-        (_ENTRY, "versions must be"),
-        (_REPEATED, "versions must not repeat"),
     ],
-    ids=[
-        "essay-without-date",
-        "entry-version-without-number",
-        "entry-repeated-version",
-    ],
+    ids=["essay-without-date"],
 )
 def test_bad_template_front_matter_refuses_the_build(tmp_path, capsys, text, error):
     report = _refused(tmp_path, capsys, {"content/hub/tech-blog/first.md": text})
