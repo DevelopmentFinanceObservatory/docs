@@ -16,11 +16,20 @@ categories:
     label: Developer experience
 
 entries:
+  - id: card-notes-in-card-foot
+    title: Card notes show in the card foot
+    description: >-
+      A card's note shows in the card foot on the canvas, in shares, in embeds
+      and in downloaded card images. Notes can contain links.
+    categories: [sharing-publishing]
+    status: released
+    released_on: "2026-11-27"
+
   - id: sortable-tables-chart-hovers
     title: Sortable tables and focused chart hovers
     description: >-
       Tables can be sorted by column, and table cards fit their rows and columns.
-      Hovering over a chart shows only the series under the pointer, and several
+      Hovering over a chart shows only the data under the pointer, and several
       cards from one answer collapse into one row in the chat.
     categories: [charts]
     status: released
@@ -29,7 +38,7 @@ entries:
   - id: api-reference-and-errors
     title: OpenAPI reference and standard errors
     description: >-
-      The OpenAPI description is at /openapi.json, and each refusal code is
+      The OpenAPI description is at /openapi.json, and the refusal codes are
       documented at /codes/{code}. Every error is a problem+json document.
       Dataset downloads cover any stored version in any format, with retention
       periods and paged version history.
@@ -40,7 +49,7 @@ entries:
   - id: search-assumptions-shown
     title: Assumptions shown with search answers
     description: >-
-      Search shows the assumptions behind each answer and, for a partial
+      Search shows the assumptions behind an answer and, for a partial
       answer, how many parts of the question were answered.
     categories: [data-exploration]
     status: released
@@ -75,7 +84,7 @@ entries:
   - id: start-from-shared-analysis
     title: Start from a shared analysis
     description: >-
-      Open a gallery example or shared analysis in your own Studio session, ask
+      Open a gallery example or shared analysis in a new Studio session, ask
       follow-up questions, and edit its charts and tables with AI.
     categories: [sharing-publishing]
     status: planned
@@ -184,8 +193,8 @@ entries:
   - id: reported-values-projections
     title: Reported values and projections together
     description: >-
-      Where a source publishes both, follow a series from reported observations
-      into projections, with the projected period clearly marked in charts,
+      Where a source publishes both, follow an indicator from reported observations
+      into projections, with the projected period marked in charts,
       tables, and downloads.
     categories: [charts, data-exploration]
     status: under-consideration

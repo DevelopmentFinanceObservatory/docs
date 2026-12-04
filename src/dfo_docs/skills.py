@@ -4,7 +4,8 @@ A skill is a directory that holds a `SKILL.md`, whose YAML front matter carries 
 `description`, and optionally a `references/` directory of Markdown files. A source has one or
 two roots of such directories: its docs root, whose skills are offered for install, and its
 `internal_dir`, whose skills are published and not offered. `load_skills` returns one `Skill`
-per directory under either root and leaves out any directory whose name starts with `_`. A
+per directory under either root and leaves out any directory whose name starts with `_` or
+that the row's `exclude` names. A
 `categories.yaml` in the docs root, when there is one, files skills under `sources` or under a
 domain, and sets the order they come back in. `manifest.py` turns each skill into a `skill`
 page and each reference file into a child page, and groups the nav by category;
@@ -15,6 +16,7 @@ the zip.
 
 from __future__ import annotations
 
+import fnmatch
 import re
 import zipfile
 from dataclasses import dataclass
@@ -114,6 +116,10 @@ def check_internal_dir(fetched: Fetched) -> list[Finding]:
 def load_skills(fetched: Fetched) -> tuple[Skill, ...]:
     """Read every skill under the source's roots, which `skill_roots` names.
 
+    A directory whose name matches one of the row's `exclude` patterns is skipped like one
+    starting with `_`, so the skill gets no page, no zip and no nav entry in this corpus. The
+    skill stays in its repository, where agents load it.
+
     Skills that `categories.yaml` leaves out come first, sorted by directory name, and the
     rest follow in the file's order, so each category's skills sit together. Without the
     file every skill is left out, and the order is by directory name.
@@ -127,17 +133,23 @@ def load_skills(fetched: Fetched) -> tuple[Skill, ...]:
         SkillError: a path resolves outside its root, a directory not starting with `_`
             has no `SKILL.md`, two roots hold a directory of the same name, a `SKILL.md`
             has no front matter, front matter that does not parse, or no string `name`
-            or `description`, or `categories.yaml` does not parse, is not the shape
-            `_read_categories` reads, or lists a skill twice. The message names the path
-            relative to the source repository.
+            or `description`, `categories.yaml` does not parse, is not the shape
+            `_read_categories` reads, or lists a skill twice, or an `exclude` pattern
+            matches no skill directory. The message names the path relative to the
+            source repository.
     """
     for root in skill_roots(fetched):
         _contain(fetched, root, root=fetched.repo_root)
     categories = _read_categories(fetched)
     skills: dict[str, Skill] = {}
+    matched: set[str] = set()
     for root in skill_roots(fetched):
         for directory in root.iterdir():
             if not directory.is_dir() or directory.name.startswith("_"):
+                continue
+            hit = _exclude_match(fetched, directory.name)
+            if hit is not None:
+                matched.add(hit)
                 continue
             if directory.name in skills:
                 first = skills[directory.name].root / directory.name
@@ -164,6 +176,14 @@ def load_skills(fetched: Fetched) -> tuple[Skill, ...]:
                 ships=root == fetched.docs_root,
                 category=categories.get(directory.name, ()),
             )
+    # A pattern surviving an upstream rename would otherwise start admitting the skill it
+    # was written to hold back, silently.
+    unused = [p for p in fetched.source.exclude if p not in matched]
+    if unused:
+        raise SkillError(
+            f"{fetched.source.name!r}: exclude pattern(s) "
+            f"{', '.join(repr(p) for p in unused)} match no skill directory"
+        )
     position = {name: index for index, name in enumerate(categories)}
     return tuple(
         sorted(
@@ -178,7 +198,8 @@ def check_skill_drift(fetched: Fetched, skills: tuple[Skill, ...]) -> list[Findi
 
     A skill publishes its `SKILL.md` and its `references/*.md`. Anything else, such as a
     Markdown file nested deeper under `references/` or one beside `SKILL.md`, is left out
-    of the corpus, and this names it. Directories starting with `_` are skipped.
+    of the corpus, and this names it. Directories starting with `_` and skill directories
+    the row's `exclude` holds back are skipped.
     """
     published = {skill.root / skill.file for skill in skills}
     published.update(
@@ -190,7 +211,11 @@ def check_skill_drift(fetched: Fetched, skills: tuple[Skill, ...]) -> list[Findi
     for root in skill_roots(fetched):
         for path in sorted(root.rglob("*.md")):
             rel = path.relative_to(root)
-            if rel.parts[0].startswith("_") or path in published:
+            if (
+                rel.parts[0].startswith("_")
+                or (len(rel.parts) > 1 and _exclude_match(fetched, rel.parts[0]))
+                or path in published
+            ):
                 continue
             findings.append(
                 Finding(
@@ -201,6 +226,13 @@ def check_skill_drift(fetched: Fetched, skills: tuple[Skill, ...]) -> list[Findi
                 )
             )
     return findings
+
+
+def _exclude_match(fetched: Fetched, directory: str) -> str | None:
+    """The first of the row's `exclude` patterns that matches `directory`, or None."""
+    return next(
+        (p for p in fetched.source.exclude if fnmatch.fnmatch(directory, p)), None
+    )
 
 
 def skill_lead(description: str) -> str:
@@ -252,8 +284,8 @@ def skill_page_text(
     header = [title, skill_lead(skill.description)]
     if bundle_link is not None:
         header.append(
-            f"To load this skill in your own agent, see "
-            f"[Use skills in your own agent]({install_link}). "
+            f"To add this skill to your assistant, see "
+            f"[Add DFO skills to your assistant]({install_link}). "
             f"[Download this skill as a zip]({bundle_link})."
         )
     return f"{front}\n{'\n\n'.join(header)}\n\n{rest}"

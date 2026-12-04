@@ -88,11 +88,16 @@ class Source:
     enabled: bool = True
     reason: str | None = None
     exclude: tuple[str, ...] = ()
-    """Glob patterns, matched against a nav entry's docs-root-relative path, kept out of the corpus.
+    """Glob patterns kept out of the corpus. On a `kind: docs` row each matches a nav entry's
+    docs-root-relative path; on a `kind: skill` row each matches a skill's directory name.
 
     A pattern matching nothing is an error rather than a no-op, so a pattern left behind by an
     upstream rename is reported instead of silently admitting the pages it used to hold out.
     """
+    docs_url: str | None = None
+    """On a `kind: docs` row, the base URL of the package's own published documentation. A kept
+    page's link to a page `exclude` held out is rewritten to this URL plus the page's path. It
+    takes precedence over `Sidecar.docs_url`."""
     internal_dir: str | None = None
     """On a `kind: skill` row, a second directory of skills beside `docs_dir`. Its skills are
     published like the rest and are not offered for install."""
@@ -105,6 +110,8 @@ class HubNode:
     Exactly one of `page`, `mount`, or `external` is set on a leaf. `mount` and `external` carry a
     Source.name to look up in the registry. A pure grouping heading (for example "bblocks" or
     "ODA", which exist in no source repository) sets none of them and carries `children` instead.
+    A heading that also sets `page` opens with that hub page as its landing page, the `index.md`
+    of the heading's folder.
 
     A mount or external leaf's own display title comes from its source (a sidecar's title for a
     docs source, `Source.title` for an external one) rather than from this tree, so a leaf

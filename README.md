@@ -2,7 +2,7 @@
 
 This repository holds the documentation of the [Development Finance Observatory](https://github.com/DevelopmentFinanceObservatory) (DFO), an initiative of [ONE Data](https://data.one.org) built on [Google Data Commons](https://datacommons.org). It also holds the build that gathers pages from the DFO's other repositories into one corpus for the DFO website.
 
-The published docs are at <https://developmentfinance.org/docs>. Public launch is expected in late 2026.
+The published docs are at <https://developmentfinance.org/docs>. The DFO launched in October 2026.
 
 This repository is under active development. Interfaces, schemas, and data may change without notice.
 
@@ -13,8 +13,7 @@ content/hub/     hub pages, written here: Get started, Build, Data, Skills, Abou
 roadmap/         the DFO roadmap, one YAML file per track
 hub.yaml         the site nav: hub pages, grouping headings, and source mounts
 sources.yaml     the registry of repositories whose docs the build fetches
-docsync.yaml     the sources published as Google Docs for editors who do not use GitHub
-src/dfo_docs/    the build and the docsync tool
+src/dfo_docs/    the build
 scripts/         build.py and check_nav.py
 tests/           the test suite
 ```
@@ -30,12 +29,13 @@ uv sync
 uv run python scripts/build.py --out /tmp/dfo-docs-build
 ```
 
-The build writes `corpus/` and `manifest.json` under the output directory. The Google Docs sync (`dfo-docsync`) needs ONE credentials and is for maintainers.
+The build writes `corpus/` and `manifest.json` under the output directory.
 
 ## Documentation
 
-- [CONTRIBUTING.md](CONTRIBUTING.md) explains how to edit a hub page, page modes, style, the link rules, and how a repository publishes its docs.
-- [docs/development.md](docs/development.md) holds maintainer notes: the source registry, build failures, and the Google Docs sync.
+- [CONTRIBUTING.md](CONTRIBUTING.md) explains how to edit a hub page, page modes, the link rules, and how a repository publishes its docs.
+- [docs/style-guide.md](docs/style-guide.md) is the house style for hub pages and lists the rules Vale checks.
+- [docs/development.md](docs/development.md) holds maintainer notes: the source registry, the build and its publication, and build failures.
 
 ## Contributing
 

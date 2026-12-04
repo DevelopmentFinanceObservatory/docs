@@ -28,8 +28,8 @@ def load_sources(path: Path) -> dict[str, Source]:
 
     Every row is returned, enabled or not, so a disabled row can still be reported by name. Raises
     RegistryError on a missing required field, a duplicate name, a duplicate path, an external
-    row carrying a docs_dir, an external or skill row carrying exclude, or a row that is not
-    a skill row carrying internal_dir.
+    row carrying a docs_dir, an external row carrying exclude, or a row that is not a skill
+    row carrying internal_dir.
     """
     raw = _read_yaml(path)
     rows = raw.get("sources", [])
@@ -96,11 +96,15 @@ def _parse_source(row: dict[str, Any]) -> Source:
         raise RegistryError(
             f"external source {row['name']!r} may not carry exclude; it publishes no pages"
         )
-    if exclude and kind is SourceKind.SKILL:
+
+    docs_url = row.get("docs_url")
+    if docs_url is not None and kind is not SourceKind.DOCS:
         raise RegistryError(
-            f"skill source {row['name']!r} may not carry exclude; a skill directory "
-            "whose name starts with '_' is already left out"
+            f"source {row['name']!r} may not carry docs_url; only a docs source rewrites "
+            "links to excluded pages"
         )
+    if docs_url is not None and not isinstance(docs_url, str):
+        raise RegistryError(f"source {row['name']!r}: docs_url must be a URL")
 
     internal_dir = row.get("internal_dir")
     if internal_dir is not None and kind is not SourceKind.SKILL:
@@ -126,6 +130,7 @@ def _parse_source(row: dict[str, Any]) -> Source:
         enabled=row.get("enabled", True),
         reason=row.get("reason"),
         exclude=tuple(exclude),
+        docs_url=docs_url,
         internal_dir=internal_dir,
     )
 

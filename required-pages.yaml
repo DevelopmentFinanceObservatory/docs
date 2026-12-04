@@ -1,0 +1,49 @@
+# Docs pages the website links to from outside the docs, as paths under /docs. The site
+# build refuses a corpus that lacks one. The empty path is the docs home.
+pages:
+  - path: ""
+    used_by: header Docs link, docs home
+  - path: start/connect-an-assistant
+    used_by: Docs menu action, build tools; llms.txt task router; docs home
+  - path: start/use-the-website
+    used_by: llms.txt task router; docs home
+  - path: data
+    used_by: Docs menu (Data)
+  - path: build
+    used_by: Docs menu (Build)
+  - path: reference
+    used_by: Docs menu (Reference)
+  - path: data/where-the-numbers-come-from
+    used_by: Docs menu (Data); docs home
+  - path: start/skills
+    used_by: llms.txt task router
+  - path: tools/oda-reader
+    used_by: build tools
+  - path: data/cite
+    used_by: docs home
+  - path: start/quickstart
+    used_by: Docs menu (Build), build tools; docs home
+  - path: build/embed
+    used_by: build tools; docs home
+  - path: build/keys-and-limits
+    used_by: API keys panel, API key problem responses
+  - path: api/conventions
+    used_by: llms.txt task router
+  - path: build/use-a-download-in-code
+    used_by: llms.txt task router
+  - path: start/add-skills
+    used_by: llms.txt task router; docs home
+  - path: data/known-limitations
+    used_by: docs home
+  - path: data/how-the-dfo-answers
+    used_by: Docs menu (Get started); docs home
+  - path: data/when-it-cannot-answer
+    used_by: docs home
+  - path: build/api
+    used_by: docs home
+  - path: build/build-an-agent
+    used_by: docs home
+  - path: reference/mcp
+    used_by: Docs menu (Reference); docs home
+  - path: build/patterns
+    used_by: docs navigation (Build, Patterns)
