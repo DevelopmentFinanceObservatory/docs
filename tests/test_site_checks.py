@@ -249,23 +249,41 @@ def test_the_hub_lists_five_tabs_and_a_row_needs_its_keys(tmp_path):
 
 
 _ESSAY = '---\nid: "x"\ntitle: "X"\ntemplate: "essay"\ndate: "2026-12-03"\n'
+_ENTRY = '---\nid: "x"\ntitle: "X"\ntemplate: "changelog-entry"\ndate: "2026-11-27"\n'
 
 
 @pytest.mark.parametrize(
-    ("front", "errors"),
+    ("front", "fragments"),
     [
-        (_ESSAY + 'author: "A"\ntags: ["a", "b"]\nstatus: "draft"\n', 0),
-        ('---\nid: "x"\ntitle: "X"\ntemplate: "essay-index"\n', 1),
-        ('---\nid: "x"\ntitle: "X"\ntemplate: "essay"\n', 1),
-        (_ESSAY.replace("2026-12-03", "2026-02-30"), 1),
-        (_ESSAY.replace("2026-12-03", "3 Dec 2026"), 1),
-        (_ESSAY.replace("2026-12-03", "2026-W49-4"), 1),
-        (_ESSAY + 'tags: ["a", "a"]\n', 1),
-        (_ESSAY + 'author: ""\n', 1),
-        (_ESSAY + 'tags: "a"\n', 1),
-        (_ESSAY + 'status: "final"\n', 1),
-        ('---\nid: "x"\ntitle: "X"\ntemplate: "blog"\n', 1),
-        ('---\nid: "x"\ntitle: "X"\ndate: "2026-12-03"\n', 1),
+        (_ESSAY + 'author: "A"\ntags: ["a", "b"]\nstatus: "draft"\n', ()),
+        ('---\nid: "x"\ntitle: "X"\ntemplate: "essay-index"\n', ("",)),
+        ('---\nid: "x"\ntitle: "X"\ntemplate: "essay"\n', ("",)),
+        (_ESSAY.replace("2026-12-03", "2026-02-30"), ("",)),
+        (_ESSAY.replace("2026-12-03", "3 Dec 2026"), ("",)),
+        (_ESSAY.replace("2026-12-03", "2026-W49-4"), ("",)),
+        (_ESSAY + 'tags: ["a", "a"]\n', ("",)),
+        (_ESSAY + 'author: ""\n', ("",)),
+        (_ESSAY + 'tags: "a"\n', ("",)),
+        (_ESSAY + 'status: "final"\n', ("",)),
+        ('---\nid: "x"\ntitle: "X"\ntemplate: "blog"\n', ("",)),
+        ('---\nid: "x"\ntitle: "X"\ndate: "2026-12-03"\n', ("",)),
+        (_ENTRY + 'versions: [{"name": "sdk", "version": "0.9.0"}]\n', ()),
+        ('---\nid: "x"\ntitle: "X"\ntemplate: "changelog"\n', ("",)),
+        ('---\nid: "x"\ntitle: "X"\ntemplate: "changelog-entry"\n', ("",)),
+        (_ENTRY + "versions: []\n", ("",)),
+        (_ENTRY + 'versions: [{"name": "sdk"}]\n', ("",)),
+        (_ENTRY + 'versions: [{"name": "sdk", "version": 1.4}]\n', ("",)),
+        (
+            _ENTRY
+            + 'versions: [{"name": "sdk", "version": "1"}, {"name": "sdk", "version": "1"}]\n',
+            ("repeat",),
+        ),
+        (_ENTRY + 'tags: ["a"]\n', ("tags",)),
+        (_ESSAY + 'versions: [{"name": "sdk", "version": "0.9.0"}]\n', ("",)),
+        (
+            '---\nid: "x"\ntitle: "X"\nversions: [{"name": "a", "version": "1"}]\n',
+            ("",),
+        ),
     ],
     ids=[
         "full-essay",
@@ -280,12 +298,24 @@ _ESSAY = '---\nid: "x"\ntitle: "X"\ntemplate: "essay"\ndate: "2026-12-03"\n'
         "other-status",
         "other-template",
         "date-without-template",
+        "full-entry",
+        "changelog-index-outside-changelog",
+        "entry-without-date",
+        "empty-versions",
+        "version-without-number",
+        "version-as-number",
+        "repeated-version",
+        "entry-with-tags",
+        "essay-with-versions",
+        "versions-without-template",
     ],
 )
-def test_essay_front_matter_follows_the_contract(tmp_path, front, errors):
+def test_template_front_matter_follows_the_contract(tmp_path, front, fragments):
     root = _valid(tmp_path)
     (root / "extra.md").write_text(front + "---\n\nBody.\n")
     findings = check_site_files(
         root, required_pages=(), redirects=(), baseline=_NO_BASELINE
     )
-    assert [f.path for f in findings] == ["extra.md"] * errors
+    assert [f.path for f in findings] == ["extra.md"] * len(fragments)
+    for finding, fragment in zip(findings, fragments, strict=True):
+        assert fragment in finding.message

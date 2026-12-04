@@ -34,7 +34,7 @@ from dfo_docs.manifest import is_hub_page
 from dfo_docs.models import Manifest, NavKind, NavNode, Page, PageKind
 from dfo_docs.normalise import FRONTMATTER_RE, convert_admonitions
 from dfo_docs.site_checks import (
-    ESSAY_KEYS,
+    TEMPLATE_KEYS,
     Baseline,
     Redirect,
     Tab,
@@ -147,7 +147,7 @@ def build_site_corpus(
     for page in manifest.pages:
         file = layout.file_of(page)
         text = (
-            _front_matter(page, _essay_fields(page, manifest_root))
+            _front_matter(page, _template_fields(page, manifest_root))
             + "\n"
             + _body(page, layout, manifest_root, findings)
         )
@@ -282,8 +282,8 @@ class _Layout:
 # --- Pages -----------------------------------------------------------------------
 
 
-def _essay_fields(page: Page, manifest_root: Path) -> dict[str, object]:
-    """The essay keys (`ESSAY_KEYS`) a hub page's front matter sets, as YAML read them.
+def _template_fields(page: Page, manifest_root: Path) -> dict[str, object]:
+    """The template keys (`TEMPLATE_KEYS`) a hub page's front matter sets, as YAML read them.
     `site_checks` checks their values in the written corpus. A fetched source's page
     gets none: MkDocs themes use `tags`, `status` and `template` for their own ends."""
     if page.corpus_path is None or not is_hub_page(page):
@@ -292,7 +292,7 @@ def _essay_fields(page: Page, manifest_root: Path) -> dict[str, object]:
     front = yaml.safe_load(match.group("body")) if match is not None else None
     if not isinstance(front, dict):
         return {}
-    return {key: front[key] for key in ESSAY_KEYS if key in front}
+    return {key: front[key] for key in TEMPLATE_KEYS if key in front}
 
 
 def _front_matter_value(value: object) -> str:
@@ -303,12 +303,12 @@ def _front_matter_value(value: object) -> str:
     return json.dumps(value, ensure_ascii=False, default=str)
 
 
-def _front_matter(page: Page, essay: dict[str, object]) -> str:
+def _front_matter(page: Page, template_fields: dict[str, object]) -> str:
     fields: list[tuple[str, object]] = [
         ("id", page.id),
         ("title", page.title),
         ("description", page.description or None),
-        *essay.items(),
+        *template_fields.items(),
         ("kind", None if page.kind is PageKind.PAGE else page.kind.value),
         ("external_url", page.url),
         ("source_repo", page.source_repo),
@@ -317,7 +317,8 @@ def _front_matter(page: Page, essay: dict[str, object]) -> str:
         ("last_modified", page.last_modified),
     ]
     # A JSON string is a YAML double-quoted scalar, so every value reads as a string,
-    # and an essay's `tags` list reads as a list of strings.
+    # an essay's `tags` list reads as a list of strings, and a changelog entry's
+    # `versions` as a list of mappings.
     lines = [
         f"{key}: {_front_matter_value(value)}"
         for key, value in fields

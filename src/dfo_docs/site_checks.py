@@ -5,8 +5,8 @@ directory and returns one error `Finding` for each rule the corpus breaks: raw H
 outside code, a page no `meta.json` lists, a page the site links to from outside the
 docs that is missing, a redirect whose target is not a page or whose source is a page,
 a baseline URL that the corpus neither serves nor redirects, a break in the tab
-rules of the root `meta.json` `tabs` list, and essay front matter (`ESSAY_KEYS`) the
-site's essay templates cannot read. The lists these read, `required-pages.yaml`,
+rules of the root `meta.json` `tabs` list, and essay and changelog front matter
+(`TEMPLATE_KEYS`) the site's templates cannot read. The lists these read, `required-pages.yaml`,
 `redirects.yaml` and `baseline-urls.yaml`, sit at the repository root;
 `load_required_pages`, `load_redirects` and `load_baseline` read them. `load_tabs`
 reads the `tabs` list in `hub.yaml`, which the build writes into the root `meta.json`. `check_baseline` is the last check on
@@ -40,8 +40,27 @@ BASELINE_FILE = "baseline-urls.yaml"
 # or `essay-index` for the page that lists them, which is `ESSAY_INDEX_FILE` alone; an
 # essay needs `date` and may set the rest. See docs/contracts/docs-corpus.md ("Essays").
 ESSAY_KEYS = ("template", "date", "author", "tags", "status")
-TEMPLATES = ("essay", "essay-index")
 ESSAY_INDEX_FILE = "tech-blog/index.md"
+
+# The front matter keys of the site's changelog templates. `template` is `changelog` for
+# the page that lists the entries, which is `CHANGELOG_INDEX_FILE` alone, or
+# `changelog-entry` for an entry, which needs `date` and may set `versions`. See
+# docs/contracts/docs-corpus.md ("Changelog").
+CHANGELOG_KEYS = ("template", "date", "versions")
+CHANGELOG_INDEX_FILE = "changelog/index.md"
+
+TEMPLATES = ("essay", "essay-index", "changelog", "changelog-entry")
+# Every template key the build copies from a hub page into the site corpus.
+TEMPLATE_KEYS = tuple(dict.fromkeys((*ESSAY_KEYS, *CHANGELOG_KEYS)))
+# The templates that may set each key other than `template`.
+_TEMPLATES_OF = {
+    key: tuple(
+        name
+        for name, keys in (("essay", ESSAY_KEYS), ("changelog-entry", CHANGELOG_KEYS))
+        if key in keys
+    )
+    for key in TEMPLATE_KEYS[1:]
+}
 
 _ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
@@ -433,7 +452,7 @@ def _tab_findings(out_dir: Path, pages: set[str]) -> list[Finding]:
 
 
 def _essay_findings(out_dir: Path) -> list[Finding]:
-    """An error for each page whose essay keys break the contract's rules."""
+    """An error for each page whose template keys break the contract's rules."""
     findings: list[Finding] = []
     for file in sorted(out_dir.rglob("*.md")):
         match = FRONTMATTER_RE.match(file.read_text())
@@ -449,17 +468,26 @@ def _essay_findings(out_dir: Path) -> list[Finding]:
 
 
 def _essay_problems(front: dict[str, Any], *, file: str) -> list[str]:
-    """What is wrong with the essay keys of the front matter of the page at `file`."""
+    """What is wrong with the template keys of the front matter of the page at `file`."""
     template = front.get("template")
     if template is not None and template not in TEMPLATES:
         return [f"template must be one of {', '.join(TEMPLATES)}, not {template!r}"]
     if template == "essay-index" and file != ESSAY_INDEX_FILE:
         return [f"template: essay-index belongs to {ESSAY_INDEX_FILE} alone"]
+    if template == "changelog" and file != CHANGELOG_INDEX_FILE:
+        return [f"template: changelog belongs to {CHANGELOG_INDEX_FILE} alone"]
+    if template == "changelog-entry":
+        return _changelog_entry_problems(front)
     if template != "essay":
-        stray = [key for key in ESSAY_KEYS[1:] if key in front]
-        return [f"{', '.join(stray)} need template: essay"] if stray else []
+        return [
+            f"{key} needs template: {' or '.join(_TEMPLATES_OF[key])}"
+            for key in TEMPLATE_KEYS[1:]
+            if key in front
+        ]
 
     problems: list[str] = []
+    if "versions" in front:
+        problems.append("versions needs template: changelog-entry")
     if not _is_iso_date(front.get("date")):
         problems.append("an essay needs a date as YYYY-MM-DD, such as 2026-12-03")
     author = front.get("author")
@@ -477,6 +505,42 @@ def _essay_problems(front: dict[str, Any], *, file: str) -> list[str]:
     if status is not None and status != "draft":
         problems.append(f"status must be draft, not {status!r}")
     return problems
+
+
+def _changelog_entry_problems(front: dict[str, Any]) -> list[str]:
+    """What is wrong with the front matter of a changelog entry."""
+    problems: list[str] = []
+    stray = [key for key in ESSAY_KEYS[2:] if key in front]
+    if stray:
+        problems.append(f"{', '.join(stray)} do not apply to a changelog entry")
+    if not _is_iso_date(front.get("date")):
+        problems.append(
+            "a changelog entry needs a date as YYYY-MM-DD, such as 2026-11-27"
+        )
+    versions = front.get("versions")
+    if versions is not None and not (
+        isinstance(versions, list)
+        and versions
+        and all(_is_version(version) for version in versions)
+    ):
+        problems.append(
+            "versions must be a non-empty list of {name, version} pairs of"
+            " non-empty strings"
+        )
+    elif versions is not None and (
+        len({(row["name"], row["version"]) for row in versions}) != len(versions)
+    ):
+        problems.append("versions must not repeat a name and version")
+    return problems
+
+
+def _is_version(value: object) -> bool:
+    """Whether `value` is a `{name, version}` mapping of two non-empty strings."""
+    return (
+        isinstance(value, dict)
+        and set(value) == {"name", "version"}
+        and all(isinstance(text, str) and text.strip() for text in value.values())
+    )
 
 
 def _is_iso_date(value: object) -> bool:

@@ -41,3 +41,5 @@ pages:
     used_by: docs home
   - path: reference/mcp
     used_by: docs home
+  - path: changelog
+    used_by: changelog index and its RSS feed
