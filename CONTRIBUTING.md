@@ -12,16 +12,15 @@ The site publishes hub pages from Markdown files under `content/hub/` in this re
 dfo-docs/
 ├── content/hub/          hub pages; a page's URL is its path here
 │   ├── index.md          Home, published at /docs
-│   ├── get-started/      tutorials, one per way into the DFO
 │   ├── build/            how-tos for taking data and charts into your own work
-│   ├── data/             how the data is modelled: explanation and reference
-│   ├── skills/           what a skill is and how to use one
-│   └── about/            citation and licence
+│   ├── data/             where the data comes from, how it is modelled, and how to cite it
+│   ├── reference/        reference pages, such as the MCP server's tools
+│   └── use/              using the DFO: Studio, /data, assistants, and skills
 ├── hub.yaml              the nav: hub pages, grouping headings, and source mounts
 └── sources.yaml          the registry of source repositories
 ```
 
-A hub page publishes at its path under `content/hub/` without the `.md` suffix, so `content/hub/data/glossary.md` publishes at `/docs/data/glossary`. Its place in the nav comes from `hub.yaml`, so a page can move in the nav without changing its URL. Only pages named in `hub.yaml` publish.
+A hub page publishes at its path under `content/hub/` without the `.md` suffix, so `content/hub/data/cite.md` publishes at `/docs/data/cite`. Its place in the nav comes from `hub.yaml`, so a page can move in the nav without changing its URL. Only pages named in `hub.yaml` publish.
 
 A source repository with several pages groups them by mode in `tutorials/`, `how-to/` and `about/`, as `tossd-reader` does.
 
@@ -35,6 +34,8 @@ Each page does one job. Pick its mode before writing:
 - An explanation says why things are the way they are.
 
 Split a page that mixes modes. A tutorial that needs to explain the data model should link to the explanation page.
+
+Write to the [style guide](docs/style-guide.md); Vale checks part of it on each pull request.
 
 Every page starts with front matter carrying a one-sentence `description`. The site uses it as the page's meta description.
 
@@ -50,7 +51,7 @@ Use DFO values in examples, including `country/NGA`, CRS purpose 12220, finance 
 
 End every page with a `## Next` section of one or two links, each with a sentence saying what the reader gets there. Leave out boilerplate headings such as Overview, Summary or Conclusion.
 
-Use only three callouts, `!!! note`, `!!! tip` and `!!! warning`. Leave them untitled and indent the body four spaces. The build renders them as site alerts. A title becomes a bold lead sentence, so put the point in the body. Use callouts for optional material and keep required information in the page body.
+Use only three callouts, `!!! note`, `!!! tip` and `!!! warning`. Leave them untitled and indent the body four spaces. The build renders them as site alerts. A title becomes a bold line of its own straight after the alert marker, so put the point in the body. Use callouts for optional material and keep required information in the page body.
 
 ```markdown
 !!! warning
@@ -59,13 +60,9 @@ Studio links are always snapshots.
 
 The build passes collapsible `???` blocks through unchanged, where they render as raw text. Leave them out.
 
-Pages describe the current state. Leave out "As of" dates and counts that change as the DFO grows, such as the number of sources or skills, and link the live list instead: `/data/sources`, a Wikibase class page, or the Skills section. Put planned work on the roadmap at `/data/roadmap`. Where a page needs a fact that cannot be checked, leave an HTML comment such as `<!-- TODO: link when the API guide is public -->` in place of a guess. HTML comments are author notes, and the build drops them from the published corpus.
-
-Write in British English, in short sentences, in the second person for tutorials and how-tos. Pages carry no emoji. Write each paragraph as one line. The mdformat pre-commit hook runs with `--wrap no`.
-
 Show a right and a wrong example as two consecutive fences titled `Right` and `Wrong`, such as ```` ```python title="Right" ````. Keep both visible. An explanation of either half goes in the fence as an ordinary comment.
 
-Use tabs only for alternatives a reader picks one of, such as curl or Python, pandas or R, or one assistant or another. Each tab holds a working example that gives the same result as the others. Leave a blank line after `:::tabs`, before and after each `::tab` line, and before the closing `:::`. The formatter mangles tabs without these blank lines.
+Use tabs only for alternatives a reader picks one of, such as curl or Python, pandas or R, or one assistant or another. Each tab contains a working example that gives the same result as the others. Leave a blank line after `:::tabs`, before and after each `::tab` line, and before the closing `:::`. The formatter mangles tabs without these blank lines.
 
 ````markdown
 :::tabs
@@ -85,7 +82,42 @@ curl -s "$DFO_API/..."
 :::
 ````
 
-Title a fence that holds a file the reader saves, such as ```` ```json title=".mcp.json" ````. Draw a diagram as a `mermaid` fence, such as `flowchart LR`, with short node labels in plain words.
+Title a fence that contains a file the reader saves, such as ```` ```json title=".mcp.json" ````. Draw a diagram as a `mermaid` fence, such as `flowchart LR`, with short node labels in plain words.
+
+## Writing an essay
+
+An essay for the Technical blog is a hub page in `content/hub/tech-blog/`, listed under the Technical blog heading in `hub.yaml`. Its front matter adds `template: essay` and a `date` as `YYYY-MM-DD`, and may set `author` (the site shows "The DFO team" without it), `tags`, and `status: draft` while it is unfinished. The build fails an essay without a date.
+
+```markdown
+---
+description: Why each DFO dataset carries a spec_id for the question and a content_version for the answer.
+template: essay
+date: "2026-12-03"
+author: The DFO team
+tags: [data model, provenance]
+---
+
+# Two ids for every number
+```
+
+The site lists essays newest first at `/docs/tech-blog`, with a draft labelled as one. A draft stays out of the RSS feed and carries a "Draft:" mark in `llms.txt`.
+
+## Writing a pattern
+
+A pattern for the Build with the DFO tab is a hub page in `content/hub/build/patterns/`, listed under the Patterns heading in `hub.yaml`. Its front matter adds `template: pattern`, `blocks` (the paths of the pages it combines, which the build checks), and `status: draft` while it is unfinished. The body holds the sections The problem, How it fits together (a `mermaid` diagram), A working example, When not to use it, and Reference.
+
+```markdown
+---
+description: Put a DFO chart in your own page that redraws on current data each time a reader opens it.
+template: pattern
+status: draft
+blocks: [use/studio, build/embed, data/versions]
+---
+
+# A live figure in your article
+```
+
+The site lists patterns at `/docs/build/patterns` and shows each block by its page title.
 
 ## Links
 
@@ -138,6 +170,28 @@ uv run python scripts/check_nav.py /path/to/source-repo
 lychee --offline /path/to/source-repo/docs/guide/
 ```
 
+## Rebuilding on a source merge
+
+The build workflow runs when a source repository sends a `repository_dispatch` event of type `source-docs-updated` to this repository, with the client payload `{"source": "<owner/repo>", "sha": "<commit>"}`. The run log names both. A run on `dev` publishes the staging corpus; production promotes that version after approval. Runs queue per branch, so a burst of merges ends with one run that includes the last of them.
+
+A source repository in the DevelopmentFinanceObservatory organisation sends the event by calling the reusable workflow. Add this file as `.github/workflows/notify-docs.yml`:
+
+```yaml
+name: Notify dfo-docs
+on:
+  push:
+    branches: [main]   # the repository's default branch
+
+jobs:
+  notify:
+    uses: DevelopmentFinanceObservatory/docs/.github/workflows/notify-docs.yml@dev
+    secrets: inherit
+```
+
+The workflow reads the organisation variable `DOCS_DISPATCH_APP_CLIENT_ID` and the organisation secret `DOCS_DISPATCH_APP_PRIVATE_KEY`, which belong to a GitHub App with contents write on this repository only. It fails with a message naming whichever is missing.
+
+An hourly scheduled run rebuilds from the registry's branches, which covers repositories that send no event. It writes nothing when the corpus is unchanged.
+
 ## Checking a change here
 
 ```bash
@@ -145,6 +199,7 @@ uv run ruff check .
 uv run ruff format --check .
 uv run ty check src/dfo_docs
 uv run pytest
+vale content/hub
 uv run python scripts/build.py --out /tmp/dfo-docs-build
 lychee --config lychee.toml /tmp/dfo-docs-build/corpus/
 ```
@@ -153,8 +208,8 @@ The build clones every enabled source over HTTPS without credentials, so none of
 
 ## Pull requests
 
-Branch from `dev` and open the pull request into `dev`. A push to `dev` rebuilds the corpus the site reads, and a pull request runs the build without publishing. A draft pull request runs no CI, so mark it ready when you want the checks. CI runs ruff, ty, the tests on Python 3.13 and 3.14, the build, and the link check. A page change needs a description in its front matter and working links. Code changes need tests and must pass these checks.
+Branch from `dev` and open the pull request into `dev`. A push to `dev` rebuilds the corpus the site reads, and a pull request runs the build without publishing. A draft pull request runs no CI, so mark it ready when you want the checks. CI runs ruff, ty, the tests on Python 3.13 and 3.14, Vale on the hub pages, the build, and the link check. A page change needs a description in its front matter and working links. Code changes need tests and must pass these checks.
 
-Commit messages follow Conventional Commits, such as `docs(docsync): describe the first run without state`.
+Commit messages follow Conventional Commits, such as `docs(hub): describe the first run without a cache`.
 
 Maintainer internals are in [docs/development.md](docs/development.md).

@@ -1,60 +1,102 @@
-# The hub's own nav, plus the tree the registered sources mount into.
+# The hub's nav, plus the tree the registered sources mount into.
 #
 # A grouping heading (like "ODA" below) exists in this file only. A `mount` or
-# `external` entry deliberately carries no `title` of its own. The title comes from the source's
+# `external` entry does not set a `title`. The title comes from the source's
 # sidecar, or from Source.title for an external or skill row.
 
 title: DFO Docs
+
+# The site's area tabs, written into the root meta.json. A page belongs to the tab whose
+# `paths` entry is its longest prefix; see docs/contracts/docs-corpus.md ("Tabs").
+tabs:
+  - title: Get started
+    icon: note
+    paths: [start]
+  - title: Data
+    icon: list
+    paths: [data]
+  - title: Build
+    icon: embed
+    paths: [build, api, tools]
+  - title: Reference
+    icon: book
+    paths: [reference, skills]
+  - title: Technical blog
+    icon: edit
+    paths: [tech-blog]
 
 nav:
   - title: Home
     page: index.md
 
-  - mount: dfo-ai
-
   - title: Get started
     children:
-      - title: Get data
-        page: get-started/get-data.md
-      - title: Use DFO Studio
-        page: get-started/use-studio.md
-
-  - title: Build with the DFO
-    children:
-      - title: Share live data or a snapshot
-        page: build/share.md
-      - title: Embed a chart
-        page: build/embed.md
-      - title: Use DFO data in your code
-        page: build/use-data-in-code.md
-      - title: Use an API key
-        page: build/api-keys.md
-      - mount: dfo-apis
+      - title: Connect an assistant
+        page: start/connect-an-assistant.md
+      - title: What a skill is
+        page: start/skills.md
+      - title: Add DFO skills to your assistant
+        page: start/add-skills.md
+      - title: Use the website
+        page: start/use-the-website.md
+      - title: SDK quickstart
+        page: start/quickstart.md
 
   - title: Data
+    page: data/index.md
     children:
-      - title: Where the numbers come from
-        page: data/where-the-numbers-come-from.md
-      - title: The knowledge graph
-        page: data/knowledge-graph.md
-      - title: The development finance ontology
-        page: data/ontology.md
-      - title: Versions and snapshots
-        page: data/versions.md
-      - title: The data bundle
-        page: data/bundle.md
-      - title: Methods
-        page: data/methods.md
-      - title: Glossary
-        page: data/glossary.md
+      - title: Sources and coverage
+        children:
+          - title: Where the numbers come from
+            page: data/where-the-numbers-come-from.md
+          - title: What the DFO covers
+            page: data/coverage.md
+          - title: Updates and revisions
+            page: data/updates-and-revisions.md
+          - title: Known limitations
+            page: data/known-limitations.md
+          - title: Reading development finance data
+            page: data/reading-development-finance-data.md
+      - title: How answers are made
+        children:
+          - title: How the DFO answers a question
+            page: data/how-the-dfo-answers.md
+          - title: When the DFO cannot answer
+            page: data/when-it-cannot-answer.md
+          - title: The ontology and the knowledge graph
+            page: data/ontology.md
+          - title: Methods
+            page: data/methods.md
+      - title: Cite and reuse
+        children:
+          - title: Cite the DFO
+            page: data/cite.md
+          - title: Versions and snapshots
+            page: data/versions.md
+          - title: The data bundle
+            page: data/bundle.md
 
-  - title: Skills
+  - title: Build
+    page: build/index.md
     children:
-      - title: What a skill is
-        page: skills/what-a-skill-is.md
-      - title: Use skills in your own agent
-        page: skills/use-in-your-agent.md
-      - mount: dfo-skills
+      - title: Keys and limits
+        page: build/keys-and-limits.md
+      - title: Call the API directly
+        page: build/api.md
+      - mount: dfo-apis
+      - title: Embed a chart
+        page: build/embed.md
+      - title: Use a download in your code
+        page: build/use-a-download-in-code.md
+      - title: Patterns
+        page: build/patterns/index.md
+        children:
+          - title: A live figure in your article
+            page: build/patterns/live-figure.md
+      - title: Build an agent
+        page: build/build-an-agent.md
+      - title: Open-source packages
+        page: build/open-source-packages.md
 
   - title: Python packages
     children:
@@ -62,14 +104,24 @@ nav:
         children:
           - mount: oda_reader
 
-      - mount: dcp-tools
+      - external: dcp-tools
       - mount: imf-reader
       - mount: tossd-reader
 
       - external: pydeflate
       - external: resolvekit
 
-  - title: About
+  - title: Reference
+    page: reference/index.md
     children:
-      - title: Cite and licence
-        page: about/cite-and-licence.md
+      - title: The MCP server
+        page: reference/mcp.md
+
+  - mount: dfo-skills
+
+  # A heading with a `page` opens with it: tech-blog/index.md is the folder's landing page.
+  - title: Technical blog
+    page: tech-blog/index.md
+    children:
+      - title: Two ids for every number
+        page: tech-blog/two-ids-for-every-number.md

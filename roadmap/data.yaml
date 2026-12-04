@@ -1,4 +1,4 @@
-# The Data tab's own categories and every entry in it, upcoming and released
+# The Data tab's categories and every entry in it, upcoming and released
 # together. Owned by the data team; see CODEOWNERS. `track` must match this file's
 # entry in roadmap/index.yaml.
 
@@ -31,7 +31,7 @@ entries:
   - id: oecd-dac1
     title: OECD DAC1 Total Flows by Provider
     description: >-
-      Each provider's total ODA and other flows by type of aid, including ODA as
+      Providers' total ODA and other flows by type of aid, including ODA as
       a share of GNI.
     categories: [aid-oda]
     status: released
@@ -89,7 +89,7 @@ entries:
   - id: imf-weo
     title: IMF World Economic Outlook (WEO)
     description: >-
-      GDP, savings, capital formation and output gap figures and projections for
+      GDP, savings, capital formation and output gap data and projections for
       countries and country groups.
     categories: [economy]
     status: released
@@ -183,7 +183,7 @@ entries:
   - id: oecd-total-use-multilateral-system
     title: OECD Providers' Total Use of the Multilateral System
     description: >-
-      Each provider's core and earmarked contributions to multilateral
+      Providers' core and earmarked contributions to multilateral
       organisations.
     categories: [aid-oda]
     status: under-consideration
@@ -210,7 +210,7 @@ entries:
   - id: oda-nowcasting
     title: ODA nowcasting
     description: >-
-      Develop and test a method for estimating aid before official figures arrive,
+      Develop and test a method for estimating aid before official data are published,
       starting with a case study of health ODA. Publish estimates if the method
       proves viable.
     categories: [aid-oda, health]

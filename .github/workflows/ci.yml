@@ -54,3 +54,35 @@ jobs:
 
       - name: Run tests
         run: uv run pytest --cov='src/dfo_docs' --cov-report=xml --cov-report=term
+
+  vale:
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-latest
+    env:
+      # Keep in step with the vale hook's rev in .pre-commit-config.yaml.
+      VALE_VERSION: "3.29.0"
+      VALE_SHA256: 00356ae1bacd1160aa415664f3ed0d34ce9ef5319c61d31123a97366ea1a2f64
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Vale
+        run: |
+          set -euo pipefail
+          archive="vale_${VALE_VERSION}_Linux_64-bit.tar.gz"
+          curl -fsSL -o "$archive" "https://github.com/vale-cli/vale/releases/download/v${VALE_VERSION}/${archive}"
+          echo "${VALE_SHA256}  ${archive}" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/vale"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/vale"
+          echo "$RUNNER_TEMP/vale" >> "$GITHUB_PATH"
+
+      - name: Check hub pages and roadmap entries
+        run: vale content/hub roadmap/ai-tools.yaml roadmap/data.yaml roadmap/platform.yaml
+
+      - name: Check the rule samples
+        run: python3 scripts/check_vale_fixtures.py
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.0.0
+
+      - name: Check the home block of the hub index
+        run: uv run python scripts/check_home_text.py

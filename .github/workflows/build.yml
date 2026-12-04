@@ -3,40 +3,70 @@
 # ready to the publish branch (`corpus` by default; see `publish_branch` below).
 #
 # The roadmap and the corpus are two independent artefacts (see src/dfo_docs/cli.py's
-# module docstring), and this workflow's own exit-status handling and publish step
-# preserve that split rather than collapsing it. `scripts/build.py` itself returns one of
-# three exit codes: 0 (both published), 1 (nothing published; the roadmap itself failed
-# or something before it did), or 2 (the roadmap published, the corpus half did not). The
+# module docstring), and this workflow's exit-status handling and publish step keep them
+# apart. `scripts/build.py` itself returns one of four exit codes: 0 (everything published), 1 (nothing published; the roadmap itself
+# failed or something before it did), 2 (the roadmap published, the corpus half did not),
+# or 3 (the roadmap and the corpus published, the site corpus did not). The
 # corpus half additionally depends on lychee, which runs outside the CLI, so "the corpus
 # half is good" here means build exit 0 *and* lychee passing; this workflow is the one
 # place that conjunction is formed. A build exit of 1 leaves nothing to publish and the
 # job fails outright. A build exit of 2, or a lychee failure on top of a clean build,
-# still publishes the roadmap and leaves the previous corpus and manifest in place, and
-# still fails the job so the failure is visible.
+# publishes the roadmap, leaves the previous corpus and manifest in place, and fails
+# the job so the failure is visible. A build exit of 3 publishes the roadmap
+# and the corpus to the `corpus` branch, keeps the site corpus out of the bucket, and
+# fails the job.
 #
-# Freshness: a source docs merge is expected to reach the published corpus within 24
-# hours (the daily `schedule` run below), or immediately once that source repository
-# sends a `source-docs-updated` `repository_dispatch`. Sending that dispatch is each
-# source repository's own concern and is not set up here.
+# Freshness: a merge in a source repository reaches the staging corpus within minutes when
+# that repository sends a `source-docs-updated` `repository_dispatch` with the client
+# payload `{"source": "<owner/repo>", "sha": "<commit>"}` (CONTRIBUTING.md, "Rebuilding
+# on a source merge"). The hourly `schedule` run covers repositories that send nothing, such
+# as package repositories outside the organisation. Both runs build from the default
+# branch, `dev`. A run that finds the corpus unchanged leaves the `corpus` branch alone
+# (the commit step finds no diff), and `dfo-docs-publish` finds the live version serving
+# the same content by its content digest, so an hourly run with nothing new writes no
+# version and leaves `current.json` alone.
 #
-# Every step that can fail captures its exit status into an output rather than failing
-# outright, because a step runs under bash -e and a failing command in a plain assignment
-# would kill the shell before its status could be read. Guarding the assignment with an
+# Every step that can fail captures its exit status into an output, because a step runs
+# under bash -e and a failing command in a plain assignment would kill the shell before its status could be read. Guarding the assignment with an
 # if, which bash does not treat as a failure, captures the build's three-way exit status
 # and lychee's, below.
 #
 # Sources: every registered repository is public, so the build clones them all anonymously
 # and the job holds no secret beyond the workflow token that publishes the `corpus` branch.
 #
-# Branches: `dev` is the integration branch and the only one that publishes. A pull request
-# into `dev` or `main` runs everything except the publish step.
+# Branches: `dev` is the integration branch and the only one that publishes the `corpus`
+# branch. A pull request into `dev` or `main` runs everything except the publish steps.
+#
+# Site corpus: the build also writes the corpus in the layout docs/contracts/docs-corpus.md
+# defines (`--site-out`). On `dev`, the `publish-site-corpus` job uploads it to the
+# staging bucket with `dfo-docs-publish` and moves that bucket's `current.json`, from
+# GitHub Environment `corpus-staging`. It runs only when the build job passed, so a
+# failed build or link check leaves the bucket alone. It records the version staging
+# serves after the run, the version staging's `good.json` marks (written by
+# `dfo-docs-publish mark-good` after a smoke test passes), and their archive SHA-256s in
+# the `staged-version` artifact. While the staging bucket holds `paused.json` (written by `dfo-docs-publish
+# restore`), the publish writes nothing and says why; a `workflow_dispatch` with
+# `ignore_pause` set publishes anyway. A push to `main` builds nothing: the
+# `staged-version` job reads the newest `staged-version` artifact from a `dev` run before
+# any approval and takes the version marked good there, failing when staging has none.
+# The `promote-site-corpus` job, from Environment `corpus-production` and after its
+# approval, promotes exactly that version with `dfo-docs-publish promote`, which refuses
+# it if staging's archive of it has another SHA-256 or staging's `good.json` marks
+# another version. Staging's `current.json`
+# is never read after approval, so production serves the artefact the approver saw. Each
+# environment holds the variables `GCP_WIF_PROVIDER`, `DOCS_CORPUS_BUCKET` and
+# `DOCS_PUBLISHER_SERVICE_ACCOUNT`, which dfo-infra's `scripts/handoff.sh <env>
+# docs-corpus` writes; `corpus-production` also holds `DOCS_CORPUS_STAGING_BUCKET`, the
+# staging bucket's name, and its publisher account needs read access to that bucket. The
+# publisher account's Workload Identity binding admits only that branch together with
+# that environment.
 #
 # A draft pull request skips the build; marking it ready starts the run.
 name: Build and publish corpus
 
 on:
   push:
-    branches: [dev]
+    branches: [dev, main]
   pull_request:
     branches: [dev, main]
     types: [opened, synchronize, reopened, ready_for_review]
@@ -49,17 +79,28 @@ on:
           without touching it.
         required: false
         default: corpus
+      ignore_pause:
+        description: >-
+          Publish to the bucket even though it holds paused.json, which
+          `dfo-docs-publish restore` writes. Scheduled runs always respect the pause.
+        type: boolean
+        required: false
+        default: false
   schedule:
-    - cron: "0 6 * * *"
+    - cron: "17 * * * *"
   repository_dispatch:
     types: [source-docs-updated]
 
-# Publishing builds share one group, so a push landing mid-publish waits behind the one
-# ahead of it onto the publish branch rather than racing it. A pull request build writes
-# nothing, so each one gets its own group keyed by ref: it never queues behind a publish,
-# and a new push to the same pull request cancels the run it supersedes.
+# Each ref gets its own group. Runs of `dev` queue one behind another, so a push landing
+# mid-publish waits for the run ahead of it to finish writing the `corpus` branch and the
+# staging bucket. GitHub keeps one pending run per group and replaces an older pending run
+# with a newer one, so a burst of source merges costs two runs (the one in flight and the
+# last one queued) and the last merge always publishes. The run in flight is never
+# cancelled. A `main` run waiting for the production approval holds only the `main`
+# group, so `dev` builds keep publishing to staging meanwhile. A new push to a pull
+# request cancels the run it supersedes, since a pull request build writes nothing.
 concurrency:
-  group: dfo-docs-build-${{ github.event_name == 'pull_request' && github.ref || 'publish' }}
+  group: dfo-docs-build-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -67,14 +108,27 @@ permissions:
 
 jobs:
   build:
-    if: github.event.pull_request.draft != true
+    # `main` promotes what staging published (see `promote-site-corpus`) and builds
+    # nothing; a pull request into `main` builds and checks.
+    if: github.event.pull_request.draft != true && github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
-      # Every place the publish branch's name is needed reads this rather than a literal
-      # `corpus`, so a `workflow_dispatch` can rehearse a failure against a throwaway
-      # branch.
+      # Every place that needs the publish branch's name reads this variable, so a
+      # `workflow_dispatch` can rehearse a failure against a throwaway branch.
       PUBLISH_BRANCH: ${{ inputs.publish_branch || 'corpus' }}
     steps:
+      - name: Log what started the run
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          SOURCE: ${{ github.event.client_payload.source }}
+          SOURCE_SHA: ${{ github.event.client_payload.sha }}
+        run: |
+          if [ "$EVENT_NAME" = "repository_dispatch" ]; then
+            echo "Triggered by a merge in ${SOURCE:-<unknown source>} at ${SOURCE_SHA:-<unknown commit>}."
+          else
+            echo "Triggered by $EVENT_NAME."
+          fi
+
       - name: Check out dfo-docs
         uses: actions/checkout@v7
 
@@ -93,10 +147,11 @@ jobs:
       - name: Build the roadmap and the corpus
         id: build
         # This step runs under bash -e, so the build's exit code (0, 1, or 2; see
-        # src/dfo_docs/cli.py's main()) is read from an if rather than from a bare $?.
+        # src/dfo_docs/cli.py's main()) is read from an if, since a bare $? is lost under
+        # bash -e.
         run: |
           set -uo pipefail
-          if uv run python scripts/build.py --out published; then
+          if uv run python scripts/build.py --out published --site-out published-site; then
             build_status=0
           else
             build_status=$?
@@ -113,10 +168,8 @@ jobs:
         id: lychee
         # A build exit of 1 means nothing published at all, and a build exit of 2 means
         # the roadmap published but the corpus half did not, so published/corpus/ does
-        # not exist either way; skip lychee rather than have it fail on a missing
-        # directory and obscure the build's own error. Checking for the directory
-        # itself, rather than the build status, is what covers both exit codes. Captured
-        # the same way as the build's own status above, for the same bash -e reason.
+        # not exist either way; skip lychee, so a missing directory does not obscure the
+        # build's own error. The directory check covers both exit codes. Captured the same way as the build's own status above, for the same bash -e reason.
         run: |
           set -uo pipefail
           if [ ! -d published/corpus ]; then
@@ -141,8 +194,7 @@ jobs:
 
           # A build exit other than 1 means the roadmap phase itself passed and wrote
           # its files (see src/dfo_docs/cli.py's _run), but asserting the file is here
-          # rather than trusting the status alone catches a typo in this step before
-          # it silently publishes an empty roadmap.
+          # catches a typo in this step before it silently publishes an empty roadmap.
           if [ ! -f published/roadmap.json ]; then
             echo "::error::published/roadmap.json is missing despite build status ${{ steps.build.outputs.status }}; refusing to publish."
             exit 1
@@ -176,7 +228,9 @@ jobs:
           cp "$GITHUB_WORKSPACE/published/roadmap.schema.json" ./roadmap.schema.json
           cp "$GITHUB_WORKSPACE/published/roadmap-track.schema.json" ./roadmap-track.schema.json
 
-          if [ "${{ steps.build.outputs.status }}" = "0" ] && [ "${{ steps.lychee.outputs.status }}" = "0" ]; then
+          # Exit 3 means only the site corpus failed, which this branch does not carry.
+          build_status="${{ steps.build.outputs.status }}"
+          if { [ "$build_status" = "0" ] || [ "$build_status" = "3" ]; } && [ "${{ steps.lychee.outputs.status }}" = "0" ]; then
             rm -rf corpus manifest.json manifest.schema.json
             cp -R "$GITHUB_WORKSPACE/published/corpus" ./corpus
             cp "$GITHUB_WORKSPACE/published/manifest.json" ./manifest.json
@@ -193,10 +247,21 @@ jobs:
             git push origin "$PUBLISH_BRANCH"
           fi
 
-      # Every step above captures its own exit status into an output rather than letting
-      # a non-zero exit fail the step outright, which is what lets the roadmap still
-      # publish on a corpus-half failure. Nothing above this point fails the job on its
-      # own, so this is the one place that still happens, and it must run whether or not
+      # The site corpus exists only when everything passed (build exit 0), and the
+      # final step below fails the job, which skips `publish-site-corpus`, on a link
+      # check failure.
+      - name: Keep the site corpus for the publish job
+        if: steps.build.outputs.status == '0' && github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'
+        uses: actions/upload-artifact@v7
+        with:
+          name: site-corpus
+          path: published-site/
+          if-no-files-found: error
+          retention-days: 7
+
+      # Every step above captures its own exit status into an output, so the roadmap
+      # publishes on a corpus-half failure. Nothing above this point fails the job on its
+      # own, so this is the one place that does, and it must run whether or not
       # an earlier step's condition skipped it.
       - name: Fail the job on a build or link-check problem
         if: always()
@@ -212,3 +277,182 @@ jobs:
             echo "::error::build exited $build_status, $lychee_detail."
             exit 1
           fi
+
+  publish-site-corpus:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    environment: corpus-staging
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      version: ${{ steps.publish.outputs.version }}
+      sha256: ${{ steps.publish.outputs.sha256 }}
+      good_version: ${{ steps.publish.outputs.good_version }}
+      good_sha256: ${{ steps.publish.outputs.good_sha256 }}
+    steps:
+      - name: Check out dfo-docs
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.0.0
+
+      - name: Set up Python 3.13
+        run: uv python install '3.13'
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Fetch the site corpus
+        uses: actions/download-artifact@v8
+        with:
+          name: site-corpus
+          path: published-site
+
+      - name: Authenticate to Google
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.DOCS_PUBLISHER_SERVICE_ACCOUNT }}
+
+      # dfo-docs-publish runs the corpus checks again, refuses a corpus that drops a
+      # page or skill zip the live version or baseline-urls.yaml lists without a
+      # redirect, or is older than the live version, uploads the version, writes
+      # current.json last, and prunes old versions, keeping the one good.json marks.
+      # A corpus with the live version's content digest writes nothing, and a paused
+      # bucket writes nothing and exits 0. Either way it writes the version staging
+      # serves, the version good.json marks (empty when none is), and their archive
+      # SHA-256s to the step outputs, and fails when the bucket has no current.json. A
+      # rerun picks up where a failed run stopped.
+      - name: Publish the site corpus
+        id: publish
+        env:
+          DOCS_CORPUS_BUCKET: ${{ vars.DOCS_CORPUS_BUCKET }}
+          IGNORE_PAUSE: ${{ github.event_name == 'workflow_dispatch' && inputs.ignore_pause }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DOCS_CORPUS_BUCKET" ]; then
+            echo "::error::DOCS_CORPUS_BUCKET is not set in this GitHub Environment; run dfo-infra's scripts/handoff.sh <env> docs-corpus."
+            exit 1
+          fi
+          pause_args=()
+          if [ "$IGNORE_PAUSE" = "true" ]; then pause_args=(--ignore-pause); fi
+          uv run dfo-docs-publish --site-out published-site --bucket "gs://$DOCS_CORPUS_BUCKET" --outputs "$GITHUB_OUTPUT" "${pause_args[@]}"
+
+      - name: Record the staged version
+        env:
+          VERSION: ${{ steps.publish.outputs.version }}
+          SHA256: ${{ steps.publish.outputs.sha256 }}
+          GOOD_VERSION: ${{ steps.publish.outputs.good_version }}
+          GOOD_SHA256: ${{ steps.publish.outputs.good_sha256 }}
+        run: |
+          set -euo pipefail
+          jq -n --arg version "$VERSION" --arg sha256 "$SHA256" --arg good_version "$GOOD_VERSION" --arg good_sha256 "$GOOD_SHA256" \
+            '{version: $version, sha256: $sha256, good_version: $good_version, good_sha256: $good_sha256}' > staged-version.json
+          echo "Staging serves $VERSION (archive SHA-256 $SHA256); good.json marks ${GOOD_VERSION:-no version}." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the staged version for promotion
+        uses: actions/upload-artifact@v7
+        with:
+          name: staged-version
+          path: staged-version.json
+          if-no-files-found: error
+          retention-days: 90
+
+  # Runs before any approval, so the version and hash it finds are fixed when the
+  # approver sees them in this job's summary. It needs no Google credentials.
+  staged-version:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      version: ${{ steps.find.outputs.version }}
+      sha256: ${{ steps.find.outputs.sha256 }}
+    steps:
+      - name: Find the version staging serves
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          run_id=$(gh api --paginate "repos/$GH_REPO/actions/artifacts?name=staged-version&per_page=100" \
+            --jq '.artifacts[] | select(.expired | not) | select(.workflow_run.head_branch == "dev") | [.created_at, (.workflow_run.id | tostring)] | @tsv' \
+            | sort -r | awk -F'\t' 'NR == 1 { print $2 }')
+          if [ -z "$run_id" ]; then
+            echo "::error::No staged-version artifact from a dev run; publish to staging first."
+            exit 1
+          fi
+          gh run download "$run_id" --name staged-version --dir staged
+          version=$(jq -r '.good_version // ""' staged/staged-version.json)
+          sha256=$(jq -r '.good_sha256 // ""' staged/staged-version.json)
+          if [ -z "$version" ]; then
+            echo "::error::Staging has no version marked good as of run $run_id. Run dfo-docs-publish mark-good on the staging bucket after its smoke test passes, then wait for the next dev run to record it."
+            exit 1
+          fi
+          if ! [[ "$version" =~ ^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{7}$ && "$sha256" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::Run $run_id recorded a malformed good version: $version $sha256"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
+          echo "Promoting $version, marked good on staging (archive SHA-256 $sha256), as recorded by run $run_id." >> "$GITHUB_STEP_SUMMARY"
+
+  promote-site-corpus:
+    needs: staged-version
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    environment: corpus-production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check out dfo-docs
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.0.0
+
+      - name: Set up Python 3.13
+        run: uv python install '3.13'
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Authenticate to Google
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.DOCS_PUBLISHER_SERVICE_ACCOUNT }}
+
+      # dfo-docs-publish promote refuses when staging's good.json marks another version,
+      # when staging lacks the version or its archive has another SHA-256, when production holds that version with another archive
+      # or serves a newer one, when production holds paused.json (unless the dispatch
+      # sets ignore_pause), and when the version drops a page or skill zip that
+      # production serves or baseline-urls.yaml lists, without a redirect. It writes
+      # production's current.json last and prunes old production versions, keeping
+      # the one good.json marks. A rerun, after success or a failed pointer write,
+      # finishes cleanly.
+      - name: Promote the staged site corpus
+        env:
+          DOCS_CORPUS_BUCKET: ${{ vars.DOCS_CORPUS_BUCKET }}
+          DOCS_CORPUS_STAGING_BUCKET: ${{ vars.DOCS_CORPUS_STAGING_BUCKET }}
+          VERSION: ${{ needs.staged-version.outputs.version }}
+          SHA256: ${{ needs.staged-version.outputs.sha256 }}
+          IGNORE_PAUSE: ${{ github.event_name == 'workflow_dispatch' && inputs.ignore_pause }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DOCS_CORPUS_BUCKET" ] || [ -z "$DOCS_CORPUS_STAGING_BUCKET" ]; then
+            echo "::error::DOCS_CORPUS_BUCKET and DOCS_CORPUS_STAGING_BUCKET must both be set in GitHub Environment corpus-production; run dfo-infra's scripts/handoff.sh dfo-prod docs-corpus."
+            exit 1
+          fi
+          pause_args=()
+          if [ "$IGNORE_PAUSE" = "true" ]; then pause_args=(--ignore-pause); fi
+          uv run dfo-docs-publish promote --from "gs://$DOCS_CORPUS_STAGING_BUCKET" --bucket "gs://$DOCS_CORPUS_BUCKET" --version "$VERSION" --sha256 "$SHA256" "${pause_args[@]}"

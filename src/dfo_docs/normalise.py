@@ -12,7 +12,7 @@ from __future__ import annotations
 import posixpath
 import re
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import NamedTuple
 
@@ -34,6 +34,10 @@ _ADMONITION_TYPES = {
 
 _ADMONITION_MARKER_RE = re.compile(
     r'^!!!\s+(?P<type>\S+)(?:\s+"(?P<title>[^"]*)")?\s*$'
+)
+# The same marker, also matching the collapsible `???` and `???+` forms.
+_ANY_ADMONITION_MARKER_RE = re.compile(
+    r'^(?:!!!|\?\?\?\+?)\s+(?P<type>\S+)(?:\s+"(?P<title>[^"]*)")?\s*$'
 )
 _HEADING_RE = re.compile(r"^#{1,6}(\s|$)")
 _FENCE_RE = re.compile(r"^(?P<indent>\s*)```(?P<info>.*)$")
@@ -344,12 +348,22 @@ def _is_blankish(line: str) -> bool:
     return line.strip(" \t>") == ""
 
 
-def convert_admonitions(text: str) -> str:
+def convert_admonitions(
+    text: str,
+    *,
+    types: Mapping[str, str] = _ADMONITION_TYPES,
+    collapsible: bool = False,
+) -> str:
     """Convert `!!!` admonitions to GFM alerts.
 
+    `types` maps a lower-case admonition type to its alert kind, and a type it leaves
+    out stays as written. With `collapsible`, a `???` or `???+` marker converts the same
+    way as `!!!`. The defaults are the corpus dialect `normalise_markdown` writes.
+
     `warning`, `note`, and `tip` map to `WARNING`, `NOTE`, and `TIP`; `info` becomes
-    `NOTE`; `abstract` becomes `IMPORTANT`. A title folds into the body as a bold lead
-    sentence on the body's first line. The admonition type is matched
+    `NOTE`; `abstract` becomes `IMPORTANT`. A title becomes a bold line of its own
+    straight after the marker, above the body, as docs/contracts/docs-corpus.md
+    defines. The admonition type is matched
     case-insensitively; any other type is left untouched, as is any `!!!` line inside
     a fenced code block.
 
@@ -386,6 +400,7 @@ def convert_admonitions(text: str) -> str:
     list item. An indented `!!!` line that CommonMark reads as an indented code block,
     as part of a fence, or as the continuation of another paragraph is left untouched.
     """
+    marker_re = _ANY_ADMONITION_MARKER_RE if collapsible else _ADMONITION_MARKER_RE
     lines = text.split("\n")
     nested_markers = _list_item_paragraph_lines(text)
     out_lines: list[str] = []
@@ -405,10 +420,8 @@ def convert_admonitions(text: str) -> str:
         indent = line[: len(line) - len(line.lstrip(" "))]
         match = None
         if not in_fence and (not indent or i in nested_markers):
-            match = _ADMONITION_MARKER_RE.match(line[len(indent) :])
-        alert_kind = (
-            _ADMONITION_TYPES.get(match.group("type").lower()) if match else None
-        )
+            match = marker_re.match(line[len(indent) :])
+        alert_kind = types.get(match.group("type").lower()) if match else None
 
         if match is None or alert_kind is None:
             out_lines.append(line)
@@ -502,14 +515,8 @@ def _extract_unindented_body(
 
 def _render_alert(alert_kind: str, title: str | None, body: list[str]) -> list[str]:
     out = [f"> [!{alert_kind}]"]
-
-    if title:
-        lead = title.strip()
-        if lead and lead[-1] not in ".!?":
-            lead += "."
-        rest = f" {body[0]}" if body and body[0].strip() != "" else ""
-        body = [f"**{lead}**{rest}", *body[1:]] if body else [f"**{lead}**"]
-
+    if title and (lead := title.strip()):
+        body = [f"**{lead}**", *body]
     out.extend(f"> {line}" if line else ">" for line in body)
     return out
 
@@ -667,6 +674,7 @@ def _rewrite_link(
     exclusion_ctx: _ExclusionContext | None,
 ) -> str:
     target = match.group("target")
+    text = match.group("text")
 
     dialect = _MKDOCS_DIR_LINK_RE.match(target)
     if dialect is not None:
@@ -684,26 +692,25 @@ def _rewrite_link(
             return match.group(0)
         new_up = "../" * new_up_count
         fragment = dialect.group("fragment") or ""
-        new_target = f"{new_up}{dialect.group('slug')}.md{fragment}"
-        return f"[{match.group('text')}]({new_target})"
-
-    if page_dir is not None:
+        target = f"{new_up}{dialect.group('slug')}.md{fragment}"
+    elif page_dir is not None:
         sibling = _EXTENSIONLESS_SIBLING_RE.match(target)
         if sibling is not None and (page_dir / f"{sibling.group('slug')}.md").is_file():
             fragment = sibling.group("fragment") or ""
-            new_target = f"./{sibling.group('slug')}.md{fragment}"
-            return f"[{match.group('text')}]({new_target})"
+            target = f"./{sibling.group('slug')}.md{fragment}"
 
+    # The rewrites above yield a `.md` target, so a directory-form or extensionless link to
+    # an excluded page reaches the same check as a plain `.md` link.
     if exclusion_ctx is not None:
-        rewritten = _rewrite_excluded_link(match, target, exclusion_ctx)
+        rewritten = _rewrite_excluded_link(text, target, exclusion_ctx)
         if rewritten is not None:
             return rewritten
 
-    return match.group(0)
+    return f"[{text}]({target})" if target != match.group("target") else match.group(0)
 
 
 def _rewrite_excluded_link(
-    match: re.Match[str], target: str, ctx: _ExclusionContext
+    text: str, target: str, ctx: _ExclusionContext
 ) -> str | None:
     """Rewrite `target` to `ctx.docs_url` if it resolves into `ctx.excluded`, or return
     None if it does not (including every non-`.md` target, which `excluded` never
@@ -735,4 +742,4 @@ def _rewrite_excluded_link(
     fragment = parsed.group("fragment") or ""
     directory_url = f"{candidate[: -len('.md')]}/"
     new_target = f"{ctx.docs_url.rstrip('/')}/{directory_url}{fragment}"
-    return f"[{match.group('text')}]({new_target})"
+    return f"[{text}]({new_target})"

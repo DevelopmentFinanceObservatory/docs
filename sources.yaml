@@ -12,6 +12,10 @@
 # time, so a mismatch errors before any cloning happens. For a `kind: external` or `kind: skill`
 # row, which has no sidecar, this field and `title` are authoritative outright.
 #
+# `docs_url` on a `kind: docs` row is the package's own published site. A kept page that links to
+# a page `exclude` holds out has the link rewritten to that site, and a link the build cannot
+# rewrite fails it.
+#
 # A `kind: skill` row publishes one page per directory under `docs_dir` that holds a `SKILL.md`,
 # with each file in that directory's `references/` as a child page. Directories whose names start
 # with `_` stay out. The row must set `docs_dir`, `path` and `title`, and may not set `exclude`.
@@ -39,10 +43,12 @@ sources:
       published site and are fixed in ONEcampaign/bblocks_data_importers#101, and dsa.md exists in
       the repository without its nav navigating to it. Turn this back on once that work settles.
 
+  # Listed before the ODA sources while hub.yaml mounts it after them, so the nav order
+  # follows hub.yaml (tests/test_manifest.py checks it).
   - name: dcp-tools
     repo: ONEcampaign/dcp-tools
-    ref: main
-    docs_dir: docs
+    kind: external
+    url: https://docs.one.org/tools/dcp-tools/
     path: tools/dcp-tools
     title: DCP tools
 
@@ -52,6 +58,9 @@ sources:
     docs_dir: docs
     path: tools/oda-reader
     title: ODA reader
+    exclude:
+      - changelog.md
+      - crdf.md
 
   - name: imf-reader
     repo: ONEcampaign/imf-reader
@@ -59,6 +68,8 @@ sources:
     docs_dir: docs
     path: tools/imf-reader
     title: IMF reader
+    exclude:
+      - changelog.md
 
   - name: tossd-reader
     repo: ONEcampaign/tossd-reader
@@ -66,24 +77,35 @@ sources:
     docs_dir: docs
     path: tools/tossd-reader
     title: TOSSD reader
+    docs_url: https://onecampaign.github.io/tossd-reader/latest/
     exclude:
       - reference/*
+      - about/amounts.md
+      - about/reproducibility.md
+      - how-to/aggregate-by-recipient-group.md
+      - how-to/analyse-by-keyword.md
+      - how-to/analyse-by-sdg.md
+      - how-to/analyse-by-subpillar.md
+      - how-to/analyse-instruments-and-debt.md
+      - how-to/compare-years.md
+      - how-to/filter-by-sector.md
+      - how-to/join-other-datasets.md
+      - how-to/look-up-codes.md
+      - how-to/provider-costs.md
+      - how-to/rank-providers.md
+      - how-to/read-published-columns.md
+      - how-to/work-offline.md
+      - tutorials/reproducible-extract.md
 
-  # The DFO's own repositories. Their integration branch is `dev`, which docsync opens its pull
-  # requests against.
+  # The DFO's own repositories. Their integration branch is `dev`.
   - name: dfo-apis
     repo: DevelopmentFinanceObservatory/apis
     ref: dev
     docs_dir: docs/guide
     path: api
     title: API
-
-  - name: dfo-ai
-    repo: DevelopmentFinanceObservatory/ai
-    ref: dev
-    docs_dir: docs/guide
-    path: mcp
-    title: AI assistants (MCP)
+    exclude:
+      - quickstart.md
 
   - name: dfo-skills
     repo: DevelopmentFinanceObservatory/skills
@@ -92,7 +114,9 @@ sources:
     docs_dir: skills
     internal_dir: internal/skills
     path: skills
-    title: All skills
+    title: Skills
+    exclude:
+      - dfo-faq
 
   # Self-published tier: API reference generated from installed Python, so it stays on its own
   # versioned domain. The manifest carries a URL and a card, not a fetched file.
@@ -126,3 +150,16 @@ sources:
     docs_dir: docs
     enabled: false
     reason: "Has not been decided to be public-facing."
+
+  - name: sdk
+    repo: DevelopmentFinanceObservatory/sdk
+    ref: main
+    docs_dir: python/docs
+    path: sdk/python
+    title: Python SDK
+    enabled: false
+    reason: >-
+      The repository has no docs sidecar (mkdocs.yml or zensical.toml) at its root, and three
+      links leave python/docs: answers.md to ../README.md and pipelines.md twice to
+      ../../typescript/docs/web-apps.md. Turn this on once the sdk repository adds the sidecar and
+      fixes those links.

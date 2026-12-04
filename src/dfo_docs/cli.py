@@ -25,7 +25,8 @@ And one run reports every problem in each half it reaches. Nav-drift findings ar
 collected across every fetched source, and the guards run once against the whole
 build, rather than either one stopping at the first thing it finds.
 
-See `main` for the three-way exit code this split produces.
+See `main` for the exit codes this split produces. The site corpus (`--site-out`)
+publishes only with the corpus, and its own checks hold back only the site corpus.
 """
 
 from __future__ import annotations
@@ -75,6 +76,22 @@ from dfo_docs.normalise import NormaliseError
 from dfo_docs.registry import RegistryError, enabled_sources, load_hub, load_sources
 from dfo_docs.roadmap import RoadmapError, RoadmapTrackContent, load_roadmap
 from dfo_docs.sidecar import SidecarError, load_sidecar
+from dfo_docs.site_checks import (
+    BASELINE_FILE,
+    REDIRECTS_FILE,
+    REQUIRED_PAGES_FILE,
+    SiteChecksError,
+    load_baseline,
+    load_redirects,
+    load_required_pages,
+    load_tabs,
+)
+from dfo_docs.site_corpus import (
+    SiteCorpusError,
+    build_site_corpus,
+    check_site_out,
+    publish_site_corpus,
+)
 from dfo_docs.skills import (
     SkillError,
     check_internal_dir,
@@ -91,6 +108,7 @@ _CORPUS_DIR = "corpus"
 _MANIFEST_FILE = "manifest.json"
 _SCHEMA_DEST_FILE = "manifest.schema.json"
 _SCHEMA_PACKAGE_DIR = "schema"
+_SITE_STAGING_DIR = "site"
 
 _ROADMAP_DIR = "roadmap"
 _ROADMAP_INDEX_FILE = "roadmap.json"
@@ -123,15 +141,18 @@ def _load_schema_bytes(filename: str) -> bytes:
 def main(argv: Sequence[str] | None = None) -> int:
     """Run one build. Returns the process exit code.
 
-    Three-way, because the roadmap and the corpus are two independent artefacts (see
-    the module docstring) and either can publish while the other does not.
+    The roadmap, the corpus and the site corpus can each fail while the one before
+    it publishes (see the module docstring), so each has its own code.
 
-    0 if both the roadmap and the corpus published cleanly. 1 if the roadmap failed
-    to load or its own guards found a `Severity.ERROR`, or if anything before the
+    0 if the roadmap, the corpus and any site corpus published cleanly. 1 if the
+    roadmap failed to load or its own guards found a `Severity.ERROR`, or if anything before the
     roadmap is even written failed outright; nothing is published at all. 2 if the
     roadmap published but the corpus half then failed: any finding is a
     `Severity.ERROR` (nav drift, a leaked directive, a duplicate id), or fetching or
-    loading the registry failed outright.
+    loading the registry failed outright. 3 if the roadmap and the corpus published
+    and the site corpus `--site-out` asks for did not: a site corpus check found an
+    error, or `required-pages.yaml`, `redirects.yaml` or `baseline-urls.yaml` could
+    not be read.
     """
     args = _parse_args(argv)
     repo_root = args.repo_root or Path.cwd()
@@ -177,6 +198,8 @@ def _run(args: argparse.Namespace, *, repo_root: Path) -> int:
         ManifestError,
         NormaliseError,
         SchemaError,
+        SiteCorpusError,
+        SiteChecksError,
     ) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -368,7 +391,10 @@ def _report_roadmap(findings: Sequence[Finding]) -> None:
 
 
 def _run_corpus(args: argparse.Namespace, *, repo_root: Path) -> int:
-    """Publish the corpus and manifest.json. Returns 0 or 2; see `_run`."""
+    """Publish the corpus and manifest.json, and the site corpus when `--site-out` is
+    given. Returns 0, 2 or 3; see `main`."""
+    if args.site_out is not None:
+        check_site_out(args.site_out)
     sources = load_sources(repo_root / _SOURCES_FILE)
     hub = load_hub(repo_root / _HUB_FILE)
     disabled = {
@@ -466,13 +492,43 @@ def _run_corpus(args: argparse.Namespace, *, repo_root: Path) -> int:
                     )
                 )
 
-            if not guard_failed(findings):
-                _publish(staging_root, out_dir=args.out)
+            # The site corpus is built before the manifest corpus moves out of
+            # staging, since it reads from there. Its own checks and errors gate only
+            # the site corpus, so the manifest corpus publishes on its own findings.
+            staging_site = staging_root / _SITE_STAGING_DIR
+            site_findings: list[Finding] = []
+            site_failed = False
+            if args.site_out is not None:
+                try:
+                    site_findings = build_site_corpus(
+                        manifest,
+                        manifest_root=staging_root,
+                        out_dir=staging_site,
+                        root_title=hub.title or "",
+                        tabs=load_tabs(repo_root / _HUB_FILE),
+                        required_pages=load_required_pages(
+                            repo_root / REQUIRED_PAGES_FILE
+                        ),
+                        redirects=load_redirects(repo_root / REDIRECTS_FILE),
+                        baseline=load_baseline(repo_root / BASELINE_FILE),
+                    )
+                except (SiteCorpusError, SiteChecksError) as exc:
+                    print(f"error: site corpus: {exc}", file=sys.stderr)
+                    site_failed = True
+                site_failed = site_failed or guard_failed(site_findings)
 
-    _report(disabled=disabled, pages=pages, findings=findings)
+            corpus_failed = guard_failed(findings)
+            if not corpus_failed:
+                _publish(staging_root, out_dir=args.out)
+                if args.site_out is not None and not site_failed:
+                    publish_site_corpus(staging_site, out_dir=args.site_out)
+
+    _report(disabled=disabled, pages=pages, findings=[*findings, *site_findings])
     # The roadmap has already published by the time this line runs (see `_run`), so
     # a corpus-half failure here is 2, not 1: partial publish, not "nothing written".
-    return 2 if guard_failed(findings) else 0
+    if corpus_failed:
+        return 2
+    return 3 if site_failed else 0
 
 
 def _run_guards(
@@ -594,6 +650,16 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
             "Directory holding sources.yaml, hub.yaml, roadmap/, and "
             "content/hub (default: the current directory). Point it at a copy to try "
             "a registry change without editing the real one."
+        ),
+    )
+    parser.add_argument(
+        "--site-out",
+        type=Path,
+        default=None,
+        help=(
+            "Also write the corpus in the layout docs/contracts/docs-corpus.md "
+            "defines, from the same pages, into this directory, replacing it. It must "
+            "be absent, empty, or an earlier site corpus."
         ),
     )
     parser.add_argument(
