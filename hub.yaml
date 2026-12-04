@@ -55,6 +55,11 @@ nav:
     children:
       - title: SDK quickstart
         page: build/quickstart.md
+      - title: Patterns
+        page: build/patterns/index.md
+        children:
+          - title: A live figure in your article
+            page: build/patterns/live-figure.md
       - title: Keys and limits
         page: build/keys-and-limits.md
       - title: Embed a chart

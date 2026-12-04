@@ -33,24 +33,25 @@ The build refuses any `.mdx`, `.js`, `.ts` or other `.json` file. `@fumadocs/loc
 
 ## Pages
 
-A page is a `.md` file that opens with YAML front matter. Values are strings, quoted where YAML would read them as another type, such as a timestamp. An essay's `tags` is a list of strings.
+A page is a `.md` file that opens with YAML front matter. Values are strings, quoted where YAML would read them as another type, such as a timestamp. An essay's `tags` and a pattern's `blocks` are lists of strings.
 
-| Key             | Required               | Meaning                                                                                                                                                                           |
-| --------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`            | yes                    | The page's id, unique in the corpus and stable when the page moves. It is the id the manifest gives the page, which the site refers to, such as `hub/use/studio` or `oda_reader`. |
-| `title`         | yes                    | The page title, shown as its heading, in the nav, and in the browser tab.                                                                                                         |
-| `description`   | no                     | One sentence, used as the meta description and in search results.                                                                                                                 |
-| `kind`          | no                     | `page` (the default), `skill` for an agent skill's page, or `external` for a package documented elsewhere.                                                                        |
-| `external_url`  | with `kind: external`  | Where the package's own documentation lives.                                                                                                                                      |
-| `source_repo`   | no                     | The GitHub repository the page comes from, as `owner/name`.                                                                                                                       |
-| `source_path`   | no                     | The file's path in that repository.                                                                                                                                               |
-| `source_commit` | no                     | The commit the build read.                                                                                                                                                        |
-| `last_modified` | no                     | When that file last changed, in UTC ISO 8601 with a trailing `Z`.                                                                                                                 |
-| `template`      | no                     | `essay` for an essay, or `essay-index` for `tech-blog/index.md`, the page that lists the essays (see [Essays](#essays)).                                                          |
-| `date`          | with `template: essay` | The essay's publication date, as `YYYY-MM-DD`.                                                                                                                                    |
-| `author`        | no                     | The essay's byline. The site shows "The DFO team" without it.                                                                                                                     |
-| `tags`          | no                     | The essay's topics, a list of strings.                                                                                                                                            |
-| `status`        | no                     | `draft` marks an unfinished essay, which the site labels as a draft and leaves out of the RSS feed.                                                                               |
+| Key             | Required               | Meaning                                                                                                                                                                                                                                                           |
+| --------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`            | yes                    | The page's id, unique in the corpus and stable when the page moves. It is the id the manifest gives the page, which the site refers to, such as `hub/use/studio` or `oda_reader`.                                                                                 |
+| `title`         | yes                    | The page title, shown as its heading, in the nav, and in the browser tab.                                                                                                                                                                                         |
+| `description`   | no                     | One sentence, used as the meta description and in search results.                                                                                                                                                                                                 |
+| `kind`          | no                     | `page` (the default), `skill` for an agent skill's page, or `external` for a package documented elsewhere.                                                                                                                                                        |
+| `external_url`  | with `kind: external`  | Where the package's own documentation lives.                                                                                                                                                                                                                      |
+| `source_repo`   | no                     | The GitHub repository the page comes from, as `owner/name`.                                                                                                                                                                                                       |
+| `source_path`   | no                     | The file's path in that repository.                                                                                                                                                                                                                               |
+| `source_commit` | no                     | The commit the build read.                                                                                                                                                                                                                                        |
+| `last_modified` | no                     | When that file last changed, in UTC ISO 8601 with a trailing `Z`.                                                                                                                                                                                                 |
+| `template`      | no                     | `essay` for an essay, or `essay-index` for `tech-blog/index.md`, the page that lists the essays (see [Essays](#essays)); `pattern` for a pattern, or `pattern-index` for `build/patterns/index.md`, the page that lists the patterns (see [Patterns](#patterns)). |
+| `date`          | with `template: essay` | The essay's publication date, as `YYYY-MM-DD`.                                                                                                                                                                                                                    |
+| `author`        | no                     | The essay's byline. The site shows "The DFO team" without it.                                                                                                                                                                                                     |
+| `tags`          | no                     | The essay's topics, a list of strings.                                                                                                                                                                                                                            |
+| `status`        | no                     | `draft` marks an unfinished essay or pattern, which the site labels as a draft. A draft essay stays out of the RSS feed.                                                                                                                                          |
+| `blocks`        | no                     | The pages a pattern combines, as a list of page paths such as `build/embed`.                                                                                                                                                                                      |
 
 The build refuses any other key. A skill's own front matter (`name`, `license`) stays in its repository and its zip. The build writes the skill page's header from it.
 
@@ -196,11 +197,32 @@ status: "draft"
 ---
 ```
 
-The build refuses an essay without a `date` that names a calendar day as `YYYY-MM-DD`, a `template` other than `essay` or `essay-index`, `essay-index` on any page but `tech-blog/index.md`, a `status` other than `draft`, an empty `author`, `tags` that is not a list of distinct non-empty strings, and `date`, `author`, `tags` or `status` on a page that is not an essay.
+The build refuses an essay without a `date` that names a calendar day as `YYYY-MM-DD`, a `template` other than `essay`, `essay-index`, `pattern` or `pattern-index`, `essay-index` on any page but `tech-blog/index.md`, a `status` other than `draft`, an empty `author`, `tags` that is not a list of distinct non-empty strings, and `date`, `author` or `tags` on a page that is not an essay. `status` belongs to an essay or a pattern.
 
-The site checks less. It refuses a version holding an essay without a `YYYY-MM-DD` `date`, a `template` other than `essay` or `essay-index`, a `status` other than `draft`, or an empty `author` or tag, and keeps serving the version before it. It accepts the other cases the build refuses, and drops a repeated tag.
+The site checks less. It refuses a version holding an essay without a `YYYY-MM-DD` `date`, a `template` it does not name, a `status` other than `draft`, or an empty `author` or tag, and keeps serving the version before it. It accepts the other cases the build refuses, and drops a repeated tag.
 
 The essay keys are optional and additive, so the contract stays at version 1.
+
+## Patterns
+
+The Build with the DFO tab's patterns are the `build/patterns` folder. Its `index.md` sets `template: pattern-index`, and the site draws it as its body followed by the list of every page that sets `template: pattern`, each with its title, description, draft mark and building blocks. A pattern page shows the eyebrow "Pattern", the title, the description, the page actions and a "Building blocks" row that links each page in `blocks` by its title, then the body. The body holds the sections The problem, How it fits together, A working example, When not to use it, and Reference, and a `mermaid` fence in it draws as a diagram. A pattern is a page like any other, so it has a Markdown twin and a line in `llms.txt`, with a "Draft:" mark while it is a draft. The build writes the pattern keys from hub pages only.
+
+```yaml
+---
+id: "hub/build/patterns/live-figure"
+title: "A live figure in your article"
+description: "Put a DFO chart in your own page that redraws on current data each time a reader opens it."
+template: "pattern"
+status: "draft"
+blocks: ["use/studio", "build/embed", "data/versions"]
+---
+```
+
+The build refuses `pattern-index` on any page but `build/patterns/index.md`, `status` or `blocks` on the index, a pattern `status` other than `draft`, `blocks` that is not a list of distinct page paths with no slash at either end, a block that names no page in the corpus, and `blocks` on a page that is not a pattern.
+
+The site checks less. It refuses a version holding a `template` it does not name, a `status` other than `draft`, or `blocks` that is not a list of strings, and keeps serving the version before it. It leaves a block that names no page out of the row.
+
+The pattern keys are optional and additive, so the contract stays at version 1.
 
 ## External packages
 

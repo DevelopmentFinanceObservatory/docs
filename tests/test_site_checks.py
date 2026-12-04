@@ -289,3 +289,60 @@ def test_essay_front_matter_follows_the_contract(tmp_path, front, errors):
         root, required_pages=(), redirects=(), baseline=_NO_BASELINE
     )
     assert [f.path for f in findings] == ["extra.md"] * errors
+
+
+_PATTERN = '---\nid: "x"\ntitle: "X"\ntemplate: "pattern"\n'
+
+
+@pytest.mark.parametrize(
+    ("file", "front", "errors"),
+    [
+        ("extra.md", _PATTERN + 'status: "draft"\nblocks: ["guide/one", ""]\n', 1),
+        ("extra.md", _PATTERN + 'status: "draft"\nblocks: ["guide/one"]\n', 0),
+        ("extra.md", _PATTERN + 'blocks: ["guide/gone"]\n', 1),
+        ("extra.md", _PATTERN + 'blocks: ["guide/one", "guide/one"]\n', 1),
+        ("extra.md", _PATTERN + 'blocks: "guide/one"\n', 1),
+        ("extra.md", _PATTERN + 'status: "final"\n', 1),
+        ("extra.md", _PATTERN + 'date: "2026-12-03"\n', 1),
+        ("extra.md", '---\nid: "x"\ntitle: "X"\nblocks: ["guide/one"]\n', 1),
+        ("extra.md", '---\nid: "x"\ntitle: "X"\ntemplate: "pattern-index"\n', 1),
+        (
+            "build/patterns/index.md",
+            '---\nid: "x"\ntitle: "X"\ntemplate: "pattern-index"\n',
+            0,
+        ),
+        (
+            "build/patterns/index.md",
+            '---\nid: "x"\ntitle: "X"\ntemplate: "pattern-index"\nstatus: "draft"\n',
+            1,
+        ),
+    ],
+    ids=[
+        "empty-block-path",
+        "full-pattern",
+        "unresolved-block",
+        "repeated-block",
+        "blocks-not-a-list",
+        "other-status",
+        "essay-key-on-pattern",
+        "blocks-without-template",
+        "index-outside-build-patterns",
+        "index",
+        "status-on-index",
+    ],
+)
+def test_pattern_front_matter_follows_the_contract(tmp_path, file, front, errors):
+    # A page at build/patterns/index.md is in no meta.json and no tab; those findings
+    # are the same with plain front matter, so only the difference counts.
+    root = _valid(tmp_path)
+    (root / file).parent.mkdir(parents=True, exist_ok=True)
+
+    def findings(text: str) -> list[str]:
+        (root / file).write_text(text + "---\n\nBody.\n")
+        found = check_site_files(
+            root, required_pages=(), redirects=(), baseline=_NO_BASELINE
+        )
+        return [f.message for f in found]
+
+    plain = findings('---\nid: "x"\ntitle: "X"\n')
+    assert len(findings(front)) - len(plain) == errors

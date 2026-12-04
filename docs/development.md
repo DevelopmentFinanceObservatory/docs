@@ -121,4 +121,8 @@ A page an `exclude` row named was renamed or removed upstream. Update the patter
 
 ### Essay front matter the site cannot read
 
-Only with `--site-out`. A hub page sets `template: essay` without a `date` as `YYYY-MM-DD`, sets another `template` or `status` value, repeats a tag, sets `template: essay-index` anywhere but `tech-blog/index.md`, or sets `date`, `author`, `tags` or `status` without `template: essay`. The build reads these keys from hub pages only, and drops them from a source repository's pages. The build names the file. The rules are in the contract ("Essays").
+Only with `--site-out`. A hub page sets `template: essay` without a `date` as `YYYY-MM-DD`, sets another `template` or `status` value, repeats a tag, sets `template: essay-index` anywhere but `tech-blog/index.md`, or sets `date`, `author` or `tags` without `template: essay`, or `status` without `template: essay` or `template: pattern`. The build reads these keys from hub pages only, and drops them from a source repository's pages. The build names the file. The rules are in the contract ("Essays").
+
+### Pattern front matter the site cannot read
+
+Only with `--site-out`. A hub page sets `template: pattern` with `blocks` that is not a list of page paths, a block that names no page, or a `status` other than `draft`, sets `template: pattern-index` anywhere but `build/patterns/index.md`, or sets `blocks` without `template: pattern`. Fix the path, or add the page the block names. The build names the file. The rules are in the contract ("Patterns").

@@ -41,3 +41,5 @@ pages:
     used_by: docs home
   - path: reference/mcp
     used_by: docs home
+  - path: build/patterns
+    used_by: docs navigation (Build with the DFO, Patterns)

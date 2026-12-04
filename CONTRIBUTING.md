@@ -76,6 +76,23 @@ tags: [data model, provenance]
 
 The site lists essays newest first at `/docs/tech-blog`, with a draft labelled as one. A draft stays out of the RSS feed and carries a "Draft:" mark in `llms.txt`.
 
+## Writing a pattern
+
+A pattern for the Build with the DFO tab is a hub page in `content/hub/build/patterns/`, listed under the Patterns heading in `hub.yaml`. Its front matter adds `template: pattern`, `blocks` (the paths of the pages it combines, which the build checks), and `status: draft` while it is unfinished. The body holds the sections The problem, How it fits together (a `mermaid` diagram), A working example, When not to use it, and Reference.
+
+```markdown
+---
+description: Put a DFO chart in your own page that redraws on current data each time a reader opens it.
+template: pattern
+status: draft
+blocks: [use/studio, build/embed, data/versions]
+---
+
+# A live figure in your article
+```
+
+The site lists patterns at `/docs/build/patterns` and shows each block by its page title.
+
 Pages describe the current state. Leave out "As of" dates and counts that change as the DFO grows, such as the number of sources or skills, and link the live list instead: `/data/sources`, a Wikibase class page, or the Skills section. Put planned work on the roadmap at `/data/roadmap`. Where a page needs a fact that cannot be checked, leave an HTML comment such as `<!-- TODO: link when the API guide is public -->` in place of a guess. HTML comments are author notes, and the build drops them from the published corpus.
 
 Write in British English, in short sentences, in the second person for tutorials and how-tos. Pages carry no emoji. Write each paragraph as one line. The mdformat pre-commit hook runs with `--wrap no`.
