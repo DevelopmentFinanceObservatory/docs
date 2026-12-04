@@ -22,8 +22,9 @@
 # on a source merge"). The hourly `schedule` run covers repositories that send nothing, such
 # as package repositories outside the organisation. Both runs build from the default
 # branch, `dev`. A run that finds the corpus unchanged leaves the `corpus` branch alone
-# (the commit step finds no diff) and `dfo-docs-publish` finds the version already in the
-# bucket by its SHA-256, so an hourly run with nothing new writes nothing.
+# (the commit step finds no diff), and `dfo-docs-publish` finds the live version serving
+# the same content by its content digest, so an hourly run with nothing new writes no
+# version and leaves `current.json` alone.
 #
 # Every step that can fail captures its exit status into an output, because a step runs
 # under bash -e and a failing command in a plain assignment would kill the shell before its status could be read. Guarding the assignment with an
@@ -40,11 +41,16 @@
 # defines (`--site-out`). On `dev`, the `publish-site-corpus` job uploads it to the
 # staging bucket with `dfo-docs-publish` and moves that bucket's `current.json`, from
 # GitHub Environment `corpus-staging`. It runs only when the build job passed, so a
-# failed build or link check leaves the bucket alone. A push to `main` builds nothing:
-# the `promote-site-corpus` job, from Environment `corpus-production` and after its
-# approval, copies the version the staging bucket's `current.json` names into the
-# production bucket unchanged with `dfo-docs-publish promote` and moves the production
-# `current.json`. Production therefore serves exactly what staging served. Each
+# failed build or link check leaves the bucket alone. It records the version staging
+# serves after the run and that version's archive SHA-256 in the `staged-version`
+# artifact. While the staging bucket holds `paused.json` (written by `dfo-docs-publish
+# restore`), the publish writes nothing and says why; a `workflow_dispatch` with
+# `ignore_pause` set publishes anyway. A push to `main` builds nothing: the
+# `staged-version` job reads the newest `staged-version` artifact from a `dev` run before
+# any approval, and the `promote-site-corpus` job, from Environment `corpus-production`
+# and after its approval, promotes exactly that version with `dfo-docs-publish promote`,
+# refusing it if staging's archive of it has another SHA-256. Staging's `current.json`
+# is never read after approval, so production serves the artefact the approver saw. Each
 # environment holds the variables `GCP_WIF_PROVIDER`, `DOCS_CORPUS_BUCKET` and
 # `DOCS_PUBLISHER_SERVICE_ACCOUNT`, which dfo-infra's `scripts/handoff.sh <env>
 # docs-corpus` writes; `corpus-production` also holds `DOCS_CORPUS_STAGING_BUCKET`, the
@@ -70,6 +76,13 @@ on:
           without touching it.
         required: false
         default: corpus
+      ignore_pause:
+        description: >-
+          Publish to the bucket even though it holds paused.json, which
+          `dfo-docs-publish restore` writes. Scheduled runs always respect the pause.
+        type: boolean
+        required: false
+        default: false
   schedule:
     - cron: "17 * * * *"
   repository_dispatch:
@@ -270,6 +283,9 @@ jobs:
     permissions:
       contents: read
       id-token: write
+    outputs:
+      version: ${{ steps.publish.outputs.version }}
+      sha256: ${{ steps.publish.outputs.sha256 }}
     steps:
       - name: Check out dfo-docs
         uses: actions/checkout@v7
@@ -300,20 +316,82 @@ jobs:
       # dfo-docs-publish runs the corpus checks again, refuses a corpus that drops a
       # page or skill zip the live version or baseline-urls.yaml lists without a
       # redirect, or is older than the live version, uploads the version, writes
-      # current.json last, and prunes old versions. A rerun picks up where a failed
-      # run stopped.
+      # current.json last, and prunes old versions, keeping the one good.json marks.
+      # A corpus with the live version's content digest writes nothing, and a paused
+      # bucket writes nothing and exits 0. Either way it writes the version staging
+      # serves, and its archive SHA-256, to the step outputs. A rerun picks up where a
+      # failed run stopped.
       - name: Publish the site corpus
+        id: publish
         env:
           DOCS_CORPUS_BUCKET: ${{ vars.DOCS_CORPUS_BUCKET }}
+          IGNORE_PAUSE: ${{ github.event_name == 'workflow_dispatch' && inputs.ignore_pause }}
         run: |
           set -euo pipefail
           if [ -z "$DOCS_CORPUS_BUCKET" ]; then
             echo "::error::DOCS_CORPUS_BUCKET is not set in this GitHub Environment; run dfo-infra's scripts/handoff.sh <env> docs-corpus."
             exit 1
           fi
-          uv run dfo-docs-publish --site-out published-site --bucket "gs://$DOCS_CORPUS_BUCKET"
+          pause_args=()
+          if [ "$IGNORE_PAUSE" = "true" ]; then pause_args=(--ignore-pause); fi
+          uv run dfo-docs-publish --site-out published-site --bucket "gs://$DOCS_CORPUS_BUCKET" --outputs "$GITHUB_OUTPUT" "${pause_args[@]}"
+
+      - name: Record the staged version
+        env:
+          VERSION: ${{ steps.publish.outputs.version }}
+          SHA256: ${{ steps.publish.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          jq -n --arg version "$VERSION" --arg sha256 "$SHA256" '{version: $version, sha256: $sha256}' > staged-version.json
+          echo "Staging serves $VERSION (archive SHA-256 $SHA256)." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the staged version for promotion
+        uses: actions/upload-artifact@v7
+        with:
+          name: staged-version
+          path: staged-version.json
+          if-no-files-found: error
+          retention-days: 90
+
+  # Runs before any approval, so the version and hash it finds are fixed when the
+  # approver sees them in this job's summary. It needs no Google credentials.
+  staged-version:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      version: ${{ steps.find.outputs.version }}
+      sha256: ${{ steps.find.outputs.sha256 }}
+    steps:
+      - name: Find the version staging serves
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          run_id=$(gh api --paginate "repos/$GH_REPO/actions/artifacts?name=staged-version&per_page=100" \
+            --jq '.artifacts[] | select(.expired | not) | select(.workflow_run.head_branch == "dev") | [.created_at, (.workflow_run.id | tostring)] | @tsv' \
+            | sort -r | awk -F'\t' 'NR == 1 { print $2 }')
+          if [ -z "$run_id" ]; then
+            echo "::error::No staged-version artifact from a dev run; publish to staging first."
+            exit 1
+          fi
+          gh run download "$run_id" --name staged-version --dir staged
+          version=$(jq -r '.version' staged/staged-version.json)
+          sha256=$(jq -r '.sha256' staged/staged-version.json)
+          if ! [[ "$version" =~ ^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{7}$ && "$sha256" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::Run $run_id recorded a malformed staged version: $version $sha256"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
+          echo "Promoting $version (archive SHA-256 $sha256), staged by run $run_id." >> "$GITHUB_STEP_SUMMARY"
 
   promote-site-corpus:
+    needs: staged-version
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     environment: corpus-production
@@ -341,19 +419,27 @@ jobs:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ vars.DOCS_PUBLISHER_SERVICE_ACCOUNT }}
 
-      # dfo-docs-publish promote refuses when staging has no current.json or its version
-      # is incomplete, when production holds that version with another archive or
-      # serves a newer one, and when the version drops a page or skill zip that
+      # dfo-docs-publish promote refuses when staging lacks the version or its archive
+      # has another SHA-256, when production holds that version with another archive
+      # or serves a newer one, when production holds paused.json (unless the dispatch
+      # sets ignore_pause), and when the version drops a page or skill zip that
       # production serves or baseline-urls.yaml lists, without a redirect. It writes
-      # production's current.json last and prunes old production versions. A rerun, after success or a failed pointer write, finishes cleanly.
-      - name: Promote the staging site corpus
+      # production's current.json last and prunes old production versions, keeping
+      # the one good.json marks. A rerun, after success or a failed pointer write,
+      # finishes cleanly.
+      - name: Promote the staged site corpus
         env:
           DOCS_CORPUS_BUCKET: ${{ vars.DOCS_CORPUS_BUCKET }}
           DOCS_CORPUS_STAGING_BUCKET: ${{ vars.DOCS_CORPUS_STAGING_BUCKET }}
+          VERSION: ${{ needs.staged-version.outputs.version }}
+          SHA256: ${{ needs.staged-version.outputs.sha256 }}
+          IGNORE_PAUSE: ${{ github.event_name == 'workflow_dispatch' && inputs.ignore_pause }}
         run: |
           set -euo pipefail
           if [ -z "$DOCS_CORPUS_BUCKET" ] || [ -z "$DOCS_CORPUS_STAGING_BUCKET" ]; then
             echo "::error::DOCS_CORPUS_BUCKET and DOCS_CORPUS_STAGING_BUCKET must both be set in GitHub Environment corpus-production; run dfo-infra's scripts/handoff.sh dfo-prod docs-corpus."
             exit 1
           fi
-          uv run dfo-docs-publish promote --from "gs://$DOCS_CORPUS_STAGING_BUCKET" --bucket "gs://$DOCS_CORPUS_BUCKET"
+          pause_args=()
+          if [ "$IGNORE_PAUSE" = "true" ]; then pause_args=(--ignore-pause); fi
+          uv run dfo-docs-publish promote --from "gs://$DOCS_CORPUS_STAGING_BUCKET" --bucket "gs://$DOCS_CORPUS_BUCKET" --version "$VERSION" --sha256 "$SHA256" "${pause_args[@]}"

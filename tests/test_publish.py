@@ -18,10 +18,14 @@ from dfo_docs.publish import (
     GcsBucket,
     LocalBucket,
     PublishError,
+    PublishingPausedError,
     main,
+    mark_good,
     promote_site_corpus,
     publish_site_corpus,
     read_corpus,
+    restore_version,
+    resume_publishing,
     versions_to_prune,
 )
 from dfo_docs.site_checks import Baseline
@@ -82,7 +86,10 @@ def _corpus(
     drop_zip: bool = False,
     redirects: tuple[tuple[str, str], ...] = (),
     extra: dict[str, str] | None = None,
+    content: str | None = None,
 ) -> Path:
+    """A site corpus whose skill page carries `content`, the version by default, so
+    each version serves different content unless a test gives two the same."""
     files = {
         "index.md": _HOME,
         "meta.json": json.dumps(
@@ -97,7 +104,7 @@ def _corpus(
         "guide/index.md": _PAGE,
         "guide/meta.json": json.dumps({"pages": [] if drop_guide else ["one"]}),
         "skills/meta.json": json.dumps({"pages": ["alpha"]}),
-        "skills/alpha.md": _PAGE,
+        "skills/alpha.md": f"{_PAGE}{version if content is None else content}\n",
         "corpus.json": json.dumps(
             {
                 "contract_version": 1,
@@ -136,6 +143,7 @@ def test_writes_the_files_then_the_archive_then_the_pointer(tmp_path):
 
     assert bucket.writes == [
         f"versions/{V1}/files/skills/alpha.zip",
+        f"versions/{V1}/version.json",
         f"versions/{V1}/corpus.tar.gz",
         POINTER,
     ]
@@ -185,6 +193,7 @@ def test_a_failed_upload_leaves_the_pointer_unchanged_and_a_rerun_finishes(
     assert bucket.names(f"versions/{V2}/") == [
         f"versions/{V2}/corpus.tar.gz",
         f"versions/{V2}/files/skills/alpha.zip",
+        f"versions/{V2}/version.json",
     ]
 
 
@@ -284,11 +293,15 @@ def test_keeps_the_live_version_and_the_previous_two(tmp_path):
         # both stay whatever their age.
         ([V1, V2, V3, V4], V1, V4, 1, [V2, V3]),
         ([V1], V1, None, 2, []),
+        # The version marked good stays on top of the count, however old.
+        ([V0, V1, V2, V3, V4], V4, V3, 1, [V1, V2]),
     ],
 )
 def test_versions_to_prune(versions, live, previous, keep, pruned):
+    good = V0 if V0 in versions else None
     assert (
-        versions_to_prune(versions, live=live, previous=previous, keep=keep) == pruned
+        versions_to_prune(versions, live=live, previous=previous, keep=keep, good=good)
+        == pruned
     )
 
 
@@ -334,7 +347,7 @@ def test_the_first_publish_to_an_empty_bucket_keeps_every_baseline_url(
 
     def run():
         if promote:
-            return promote_site_corpus(staging, target, baseline=_BASELINE)
+            return _promote(staging, target, baseline=_BASELINE)
         return publish_site_corpus(
             read_corpus(root), target, required_pages=[], baseline=_BASELINE
         )
@@ -392,6 +405,28 @@ def test_republishing_the_live_version_writes_nothing(tmp_path):
     assert published.unchanged
     assert bucket.writes == []
     assert bucket.objects == before
+
+
+def test_hourly_builds_of_the_same_content_leave_one_version(tmp_path):
+    bucket = FakeBucket()
+    first = _publish(tmp_path, bucket, V1, content="same")
+    before, bucket.writes = dict(bucket.objects), []
+
+    for version in (V2, V3):
+        published = publish_site_corpus(
+            read_corpus(_corpus(tmp_path / version, version, content="same")),
+            bucket,
+            required_pages=[],
+            baseline=_NO_BASELINE,
+        )
+        assert published.unchanged
+        assert published.pointer == first
+
+    assert bucket.writes == []
+    assert bucket.objects == before
+    assert bucket.versions() == {V1}
+    # Different content publishes as before.
+    assert _publish(tmp_path, bucket, V4, content="changed")["version"] == V4
 
 
 @pytest.mark.parametrize("live", [True, False])
@@ -459,6 +494,122 @@ def test_cli_publishes_to_a_local_directory(tmp_path):
     )
 
 
+def test_pruning_keeps_the_version_marked_good(tmp_path):
+    bucket = FakeBucket()
+    _publish(tmp_path, bucket, V0)
+    with pytest.raises(PublishError, match="SHA-256"):
+        mark_good(bucket, sha256="0" * 64)
+    assert mark_good(bucket)["version"] == V0
+
+    for version in (V1, V2, V3, V4):
+        root = _corpus(tmp_path / version, version)
+        publish_site_corpus(
+            read_corpus(root), bucket, required_pages=[], baseline=_NO_BASELINE, keep=1
+        )
+
+    assert bucket.versions() == {V0, V3, V4}
+
+
+def test_restore_serves_a_kept_version_that_lacks_a_newer_page_and_pauses(tmp_path):
+    bucket = FakeBucket()
+    _publish(tmp_path, bucket, V1, drop_guide=True)
+    bad = _publish(tmp_path, bucket, V2)
+    with pytest.raises(CorpusRefusedError):
+        publish_site_corpus(
+            read_corpus(tmp_path / V1),
+            bucket,
+            required_pages=[],
+            baseline=_NO_BASELINE,
+            rollback=True,
+        )
+
+    restored = restore_version(bucket, version=V1, reason="V2 breaks the site")
+
+    pointer = json.loads(bucket.objects[POINTER])
+    assert pointer == restored.pointer
+    assert (pointer["version"], pointer["previous"]) == (V1, V2)
+    assert pointer["previous_sha256"] == bad["sha256"]
+    before = dict(bucket.objects)
+    with pytest.raises(PublishingPausedError):
+        _publish(tmp_path, bucket, V3)
+    assert bucket.objects == before
+
+    assert resume_publishing(bucket) is not None
+    assert resume_publishing(bucket) is None
+    assert _publish(tmp_path, bucket, V3)["version"] == V3
+
+
+def test_restore_refuses_an_archive_that_fails_its_hash(tmp_path):
+    bucket = FakeBucket()
+    _publish(tmp_path, bucket, V1)
+    _publish(tmp_path, bucket, V2)
+    before = dict(bucket.objects)
+
+    with pytest.raises(PublishError, match="SHA-256"):
+        restore_version(bucket, version=V1, reason="r", sha256="0" * 64)
+    bucket.objects[f"versions/{V1}/corpus.tar.gz"] = b"tampered"
+    with pytest.raises(PublishError, match="SHA-256"):
+        restore_version(bucket, version=V1, reason="r")
+    # A version published before version.json existed needs the hash named.
+    bucket.objects = dict(before)
+    del bucket.objects[f"versions/{V1}/version.json"]
+    with pytest.raises(PublishError, match="no SHA-256"):
+        restore_version(bucket, version=V1, reason="r")
+    assert bucket.objects == {
+        name: data
+        for name, data in before.items()
+        if name != f"versions/{V1}/version.json"
+    }
+
+
+def _promote(
+    staging: FakeBucket,
+    production: FakeBucket,
+    *,
+    baseline: Baseline = _NO_BASELINE,
+    **kwargs,
+):
+    """Promote the version staging's pointer names, as the workflow passes it on."""
+    pointer = json.loads(staging.objects[POINTER])
+    return promote_site_corpus(
+        staging,
+        production,
+        version=pointer["version"],
+        sha256=pointer["sha256"],
+        baseline=baseline,
+        **kwargs,
+    )
+
+
+def test_cli_restores_pauses_and_resumes(tmp_path, capsys):
+    (tmp_path / "baseline-urls.yaml").write_text("pages: []\nfiles: []\n")
+    (tmp_path / "required-pages.yaml").write_text("pages: []\n")
+    bucket = tmp_path / "bucket"
+    for version in (V1, V2):
+        site = _corpus(tmp_path / version, version)
+        argv = ["--site-out", str(site), "--repo-root", str(tmp_path)]
+        assert main([*argv, "--bucket", str(bucket)]) == 0
+    assert main(["mark-good", "--bucket", str(bucket)]) == 0
+    restore = ["restore", "--bucket", str(bucket), "--version", V1]
+    assert main([*restore, "--reason", "V2 broke the site"]) == 0
+    assert (bucket / "paused.json").is_file()
+
+    site = _corpus(tmp_path / V3, V3)
+    publish = ["--site-out", str(site), "--repo-root", str(tmp_path)]
+    outputs = tmp_path / "outputs"
+    capsys.readouterr()
+    code = main([*publish, "--bucket", str(bucket), "--outputs", str(outputs)])
+    assert code == 0
+    assert "paused" in capsys.readouterr().out
+    assert json.loads((bucket / POINTER).read_text())["version"] == V1
+    assert outputs.read_text().startswith(f"version={V1}\n")
+
+    assert main(["resume", "--bucket", str(bucket)]) == 0
+    assert main([*publish, "--bucket", str(bucket)]) == 0
+    assert json.loads((bucket / POINTER).read_text())["version"] == V3
+    assert json.loads((bucket / "good.json").read_text())["version"] == V2
+
+
 def _staging(tmp_path: Path, *versions: str) -> FakeBucket:
     bucket = FakeBucket()
     for version in versions:
@@ -470,26 +621,75 @@ def test_promote_copies_the_staging_version_unchanged(tmp_path):
     staging = _staging(tmp_path, V1, V2)
     production = FakeBucket()
 
-    published = promote_site_corpus(staging, production, baseline=_NO_BASELINE)
+    published = _promote(staging, production)
 
     pointer = json.loads(staging.objects[POINTER])
     assert production.writes == [
         f"versions/{V2}/files/skills/alpha.zip",
+        f"versions/{V2}/version.json",
         f"versions/{V2}/corpus.tar.gz",
         POINTER,
     ]
-    for name in production.writes[:2]:
+    for name in production.writes[:3]:
         assert production.objects[name] == staging.objects[name]
-    unchanged = {"contract_version", "version", "archive", "sha256", "files"}
+    unchanged = {
+        "contract_version",
+        "version",
+        "archive",
+        "sha256",
+        "content_sha256",
+        "files",
+    }
     assert {key: published.pointer[key] for key in unchanged} == {
         key: pointer[key] for key in unchanged
     }
     assert published.pointer["previous"] is None
 
     production.writes.clear()
-    rerun = promote_site_corpus(staging, production, baseline=_NO_BASELINE)
+    rerun = _promote(staging, production)
     assert rerun.unchanged
     assert production.writes == []
+
+
+def test_promote_copies_the_approved_version_whatever_staging_serves(tmp_path):
+    staging = _staging(tmp_path, V1)
+    approved = json.loads(staging.objects[POINTER])
+    _publish(tmp_path / "staging", staging, V2)
+    production = FakeBucket()
+
+    with pytest.raises(PublishError, match="SHA-256"):
+        promote_site_corpus(
+            staging,
+            production,
+            version=V1,
+            sha256="0" * 64,
+            baseline=_NO_BASELINE,
+        )
+    assert production.objects == {}
+
+    published = promote_site_corpus(
+        staging,
+        production,
+        version=approved["version"],
+        sha256=approved["sha256"],
+        baseline=_NO_BASELINE,
+    )
+    assert (published.pointer["version"], published.pointer["sha256"]) == (
+        V1,
+        approved["sha256"],
+    )
+
+
+def test_promote_respects_a_pause_in_production_unless_told_to_ignore_it(tmp_path):
+    staging = _staging(tmp_path, V1, V2)
+    production = _staging(tmp_path / "prod", V1)
+    restore_version(production, version=V1, reason="hold")
+    before = dict(production.objects)
+
+    with pytest.raises(PublishingPausedError):
+        _promote(staging, production)
+    assert production.objects == before
+    assert _promote(staging, production, ignore_pause=True).pointer["version"] == V2
 
 
 def test_promote_after_a_failed_pointer_write_writes_only_the_pointer(tmp_path):
@@ -497,16 +697,11 @@ def test_promote_after_a_failed_pointer_write_writes_only_the_pointer(tmp_path):
     production = FakeBucket()
     production.fail_on = POINTER
     with pytest.raises(PublishError):
-        promote_site_corpus(staging, production, baseline=_NO_BASELINE)
+        _promote(staging, production)
 
     production.fail_on = None
     production.writes.clear()
-    assert (
-        promote_site_corpus(staging, production, baseline=_NO_BASELINE).pointer[
-            "version"
-        ]
-        == V1
-    )
+    assert _promote(staging, production).pointer["version"] == V1
     assert production.writes == [POINTER]
 
 
@@ -521,35 +716,36 @@ def test_promote_refuses_another_build_under_the_same_version_id(tmp_path):
     )
     before = dict(production.objects)
     with pytest.raises(PublishError, match="another archive"):
-        promote_site_corpus(staging, production, baseline=_NO_BASELINE)
+        _promote(staging, production)
     assert production.objects == before
 
 
 def test_promote_refuses_an_empty_or_incomplete_staging_bucket(tmp_path):
-    with pytest.raises(PublishError, match="no current"):
-        promote_site_corpus(FakeBucket(), FakeBucket(), baseline=_NO_BASELINE)
-
     staging = _staging(tmp_path, V1)
+    pointer = json.loads(staging.objects[POINTER])
     del staging.objects[f"versions/{V1}/corpus.tar.gz"]
     production = FakeBucket()
-    with pytest.raises(PublishError, match="incomplete"):
-        promote_site_corpus(staging, production, baseline=_NO_BASELINE)
+    for source in (FakeBucket(), staging):
+        with pytest.raises(PublishError, match="incomplete"):
+            promote_site_corpus(
+                source,
+                production,
+                version=V1,
+                sha256=pointer["sha256"],
+                baseline=_NO_BASELINE,
+            )
     assert production.objects == {}
 
 
 def test_promote_refuses_an_older_version_and_a_dropped_live_page(tmp_path):
     production = _staging(tmp_path / "prod", V1, V2)
     with pytest.raises(PublishError, match="older"):
-        promote_site_corpus(
-            _staging(tmp_path / "a", V1), production, baseline=_NO_BASELINE
-        )
+        _promote(_staging(tmp_path / "a", V1), production)
     # V1 is kept in production with the same archive, so the rollback moves only
     # the pointer.
     production.writes.clear()
     live = json.loads(production.objects[POINTER])
-    rolled_back = promote_site_corpus(
-        _staging(tmp_path / "b", V1), production, baseline=_NO_BASELINE, rollback=True
-    )
+    rolled_back = _promote(_staging(tmp_path / "b", V1), production, rollback=True)
     assert (
         rolled_back.pointer["previous"],
         rolled_back.pointer["previous_sha256"],
@@ -562,21 +758,32 @@ def test_promote_refuses_an_older_version_and_a_dropped_live_page(tmp_path):
     staging = FakeBucket()
     _publish(tmp_path / "c", staging, V3, drop_guide=True)
     with pytest.raises(CorpusRefusedError):
-        promote_site_corpus(staging, production, baseline=_NO_BASELINE)
+        _promote(staging, production)
     assert json.loads(production.objects[POINTER])["version"] == V1
 
 
 def test_cli_promotes_between_local_directories(tmp_path):
     staging_dir, production_dir = tmp_path / "staging", tmp_path / "production"
-    assert (
-        main(["promote", "--from", str(staging_dir), "--bucket", str(production_dir)])
-        == 1
-    )
+    buckets = ["--from", str(staging_dir), "--bucket", str(production_dir)]
+    assert main(["promote", *buckets, "--version", V1, "--sha256", "0" * 64]) == 1
     (tmp_path / "baseline-urls.yaml").write_text("pages: []\nfiles: []\n")
     (tmp_path / "required-pages.yaml").write_text("pages: []\n")
-    site = _corpus(tmp_path / "site", V1)
-    argv = ["--site-out", str(site), "--repo-root", str(tmp_path)]
-    assert main([*argv, "--bucket", str(staging_dir)]) == 0
+    outputs = tmp_path / "outputs"
+    argv = ["--site-out", str(_corpus(tmp_path / "site", V1)), "--repo-root"]
+    assert (
+        main(
+            [
+                *argv,
+                str(tmp_path),
+                "--bucket",
+                str(staging_dir),
+                "--outputs",
+                str(outputs),
+            ]
+        )
+        == 0
+    )
+    staged = dict(line.split("=", 1) for line in outputs.read_text().splitlines())
 
     code = main(
         [
@@ -587,12 +794,16 @@ def test_cli_promotes_between_local_directories(tmp_path):
             str(production_dir),
             "--repo-root",
             str(tmp_path),
+            "--version",
+            staged["version"],
+            "--sha256",
+            staged["sha256"],
         ]
     )
 
     assert code == 0
     pointer = json.loads(LocalBucket(production_dir).read(POINTER) or b"")
-    assert pointer["version"] == V1
+    assert (pointer["version"], pointer["sha256"]) == (V1, staged["sha256"])
     assert (production_dir / pointer["files"] / "skills/alpha.zip").is_file()
 
 

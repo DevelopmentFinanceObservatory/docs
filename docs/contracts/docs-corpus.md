@@ -318,7 +318,10 @@ Each environment has its own bucket. A published version is immutable, and a poi
 ```text
 versions/<version>/corpus.tar.gz      every .md, meta.json and corpus.json
 versions/<version>/files/<path>       every other file, at its path under /docs
+versions/<version>/version.json       the archive's SHA-256 and the content digest
 current.json                          the pointer
+good.json                             the version that passed its smoke test
+paused.json                           present while publishing is paused
 ```
 
 `corpus.tar.gz` is a gzip tar of the corpus with paths relative to its root. The site downloads it, and streams the files under `files/` from the bucket on request, so a skill zip never reaches an instance's disk. A version is never overwritten.
@@ -331,6 +334,7 @@ current.json                          the pointer
   "version": "20261203T090000Z-4c73448",
   "archive": "versions/20261203T090000Z-4c73448/corpus.tar.gz",
   "sha256": "9f2c…",
+  "content_sha256": "5b1d…",
   "files": "versions/20261203T090000Z-4c73448/files/",
   "previous": "20261202T060000Z-41627bc",
   "previous_sha256": "e41a…",
@@ -344,14 +348,19 @@ current.json                          the pointer
 | `version`          | The version served.                                                |
 | `archive`          | The archive's object path in the bucket.                           |
 | `sha256`           | The archive's SHA-256, in lower-case hex.                          |
+| `content_sha256`   | The content digest (below). The site ignores it.                   |
 | `files`            | The object path prefix of the version's files.                     |
 | `previous`         | The version this one replaced, or `null` for the first.            |
 | `previous_sha256`  | The SHA-256 of the archive `previous` names, or `null` with it.    |
 | `published_at`     | When the pointer was written, in UTC ISO 8601 with a trailing `Z`. |
 
-The publisher uploads the archive and the files, then writes `current.json` as one object. A Cloud Storage object write is atomic, so a reader sees the old pointer or the new one. A rollback writes `current.json` naming an earlier version.
+The publisher uploads the files, then `version.json`, then the archive, then writes `current.json` as one object. A Cloud Storage object write is atomic, so a reader sees the old pointer or the new one. A restore writes `current.json` naming an earlier version.
 
-Every build of the `dev` branch, whether started by a push, the daily schedule, or a source repository, publishes to the dev bucket and moves its pointer. A push to `main` builds nothing. After the production approval, it promotes the version the dev bucket's pointer names: it copies that version's archive and files unchanged into the production bucket under the same version, then moves the production pointer. Production docs change when `dev` is merged into `main`, and production serves the exact version staging served. A pull request build publishes nothing.
+The content digest is the SHA-256 of what the site serves from a version: every archived file by name and bytes, with `corpus.json` read without its build fields (`version`, `generated_at`, `generator_commit`), and every file under `files/`. A build whose digest equals the live version's is not published, so builds of unchanged sources at different times leave one version.
+
+`good.json` names a version and its archive SHA-256, and pruning keeps that version. `paused.json` holds the restored version, the reason and the time; while it exists, publishes and promotes to that bucket write nothing unless told to ignore it. The site reads neither file, nor `version.json`.
+
+Every build of the `dev` branch, whether started by a push, the hourly schedule, or a source repository, publishes to the dev bucket and moves its pointer when its content differs from the live version's, and records the version the dev bucket serves and its archive SHA-256. A push to `main` builds nothing. Before the production approval it reads the newest of those records; after the approval it promotes exactly that version, refusing it if the dev bucket's archive of it has another SHA-256: it copies the version's archive and files unchanged into the production bucket under the same version, then moves the production pointer. Production docs change when `dev` is merged into `main`, and production serves the version the approver saw. A pull request build publishes nothing.
 
 The site refuses a pointer or a `corpus.json` whose `contract_version` it does not know, and keeps serving the version it has. When the archive `version` names fails its checks and the site has nothing loaded, it loads `previous` instead and checks it against `previous_sha256`.
 
