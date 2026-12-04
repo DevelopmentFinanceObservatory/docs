@@ -9,7 +9,7 @@ license: CC-BY-4.0
 
 Core concepts in sovereign debt analysis, domestic and external, that hold across data sources.
 
-To load this skill in your own agent, see [Use skills in your own agent](../../hub/skills/use-in-your-agent.md). [Download this skill as a zip](../debt-concepts.zip).
+To add this skill to your assistant, see [Add DFO skills to your assistant](../../hub/start/add-skills.md). [Download this skill as a zip](../debt-concepts.zip).
 
 Public debt splits into domestic debt (owed to residents) and external debt (owed to non-residents). The statistical standard draws the line by the residency of the creditor, so a dollar bond bought by local banks is domestic debt and a local-currency bond bought by foreign investors is external debt. Sources also split debt by currency (domestic-currency and foreign-currency debt), or by market of issue, in which the BIS counts a bond as international when it is registered, listed, or governed by law outside the issuer's country. The three disagree on local-currency bonds held abroad and on Eurobonds held at home, so a domestic debt figure depends on the line its source draws.
 

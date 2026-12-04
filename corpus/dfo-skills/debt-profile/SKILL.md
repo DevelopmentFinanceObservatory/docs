@@ -9,7 +9,7 @@ license: CC-BY-4.0
 
 Context for describing a country's external debt: how much it owes and how that has changed, who borrowed, which creditors hold the debt, its cost and terms, debt service against exports and revenue, upcoming payments, debt flows, arrears and reserves, and comparisons with peers.
 
-To load this skill in your own agent, see [Use skills in your own agent](../../hub/skills/use-in-your-agent.md). [Download this skill as a zip](../debt-profile.zip).
+To add this skill to your assistant, see [Add DFO skills to your assistant](../../hub/start/add-skills.md). [Download this skill as a zip](../debt-profile.zip).
 
 A debt profile describes a country's external debt from the debtor's side: its size and trend, its borrowers and creditors, its cost, what it costs to service, and what comes due next. Whether the debt is sustainable is the judgement of an IMF and World Bank debt sustainability analysis, which the debt-sustainability skill covers. The debt-concepts skill covers the choices behind an "external public debt" figure, and the debt-ids skill covers the World Bank's International Debt Statistics, the source for most of what follows.
 

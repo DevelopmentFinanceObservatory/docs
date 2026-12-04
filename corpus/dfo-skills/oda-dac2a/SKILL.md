@@ -9,7 +9,7 @@ license: CC-BY-4.0
 
 Context for working with the OECD DAC2A table, ODA disbursements by donor and recipient country or region.
 
-To load this skill in your own agent, see [Use skills in your own agent](../../hub/skills/use-in-your-agent.md). [Download this skill as a zip](../oda-dac2a.zip).
+To add this skill to your assistant, see [Add DFO skills to your assistant](../../hub/start/add-skills.md). [Download this skill as a zip](../oda-dac2a.zip).
 
 ## What it is
 

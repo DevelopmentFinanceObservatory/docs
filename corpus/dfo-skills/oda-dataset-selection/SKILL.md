@@ -9,7 +9,7 @@ license: CC-BY-4.0
 
 Context for choosing the dataset that answers an ODA or development finance question.
 
-To load this skill in your own agent, see [Use skills in your own agent](../../hub/skills/use-in-your-agent.md). [Download this skill as a zip](../oda-dataset-selection.zip).
+To add this skill to your assistant, see [Add DFO skills to your assistant](../../hub/start/add-skills.md). [Download this skill as a zip](../oda-dataset-selection.zip).
 
 ## What each dataset answers
 

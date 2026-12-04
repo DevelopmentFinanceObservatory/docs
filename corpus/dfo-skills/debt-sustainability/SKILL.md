@@ -9,7 +9,7 @@ license: CC-BY-4.0
 
 Context on how the IMF and World Bank assess whether a country's public debt is sustainable, and how far public data can approximate their assessments.
 
-To load this skill in your own agent, see [Use skills in your own agent](../../hub/skills/use-in-your-agent.md). [Download this skill as a zip](../debt-sustainability.zip).
+To add this skill to your assistant, see [Add DFO skills to your assistant](../../hub/start/add-skills.md). [Download this skill as a zip](../debt-sustainability.zip).
 
 Debt is sustainable when a government can meet its debt obligations without restructuring, arrears, or a policy adjustment too large to be feasible. The official judgement comes from a debt sustainability analysis (DSA), which IMF and World Bank staff prepare for IMF programmes and regular IMF reviews (Article IV consultations) and publish in IMF country reports. A DSA is based on 10-year or longer projections, the whole public sector including domestic debt and guarantees, present values, stress tests, and staff judgement. The DFO supplies historical external debt stocks and flows, contractual projections of debt service, historical fiscal and external indicators from the World Development Indicators, and IMF projections of GDP only. Indicators built from them describe some of the pressures a DSA weighs, and none of its projected paths. Where an official rating exists, the DSA is the authority, and a different reading of the indicators comes from one of the differences below.
 

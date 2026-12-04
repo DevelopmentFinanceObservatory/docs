@@ -9,7 +9,7 @@ license: CC-BY-4.0
 
 Core definitions, measures and classifications in ODA analysis.
 
-To load this skill in your own agent, see [Use skills in your own agent](../../hub/skills/use-in-your-agent.md). [Download this skill as a zip](../oda-concepts.zip).
+To add this skill to your assistant, see [Add DFO skills to your assistant](../../hub/start/add-skills.md). [Download this skill as a zip](../oda-concepts.zip).
 
 This skill covers what the main ODA measures mean, how they are calculated, how donors and sectors are grouped, and which indicator fits which question about a donor's effort or priorities.
 

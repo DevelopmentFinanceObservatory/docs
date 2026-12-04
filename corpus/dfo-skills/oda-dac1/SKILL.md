@@ -9,7 +9,7 @@ license: CC-BY-4.0
 
 Context for working with the OECD DAC1 table, the donor-level totals of ODA, OOF, export credits and private flows by aid type.
 
-To load this skill in your own agent, see [Use skills in your own agent](../../hub/skills/use-in-your-agent.md). [Download this skill as a zip](../oda-dac1.zip).
+To add this skill to your assistant, see [Add DFO skills to your assistant](../../hub/start/add-skills.md). [Download this skill as a zip](../oda-dac1.zip).
 
 ## What it is
 

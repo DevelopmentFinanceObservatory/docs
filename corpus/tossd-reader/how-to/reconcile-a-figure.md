@@ -51,9 +51,9 @@ Three entries extend beyond the checks below: `b02_core_contribution_*` sums cor
 
 1. **Verify active units.** `reconcile()`'s `unit` field reports the active scale. `get_tossd` defaults to `usd_thousand`. Pass `units="usd_million"` to match figures published in millions.
 
-2. **Check aggregate row inclusion.** `n_aggregate_rows`, `aggregate_value`, and `aggregate_share_pct` report summary rows. Above, aggregates contribute USD 99.4 billion of the USD 497.7 billion total across all rows. Keep aggregate rows when reconciling the publisher's headline total. Exclude them for provider rankings or calculations restricted to named reporting institutions (`~df["is_aggregate"]`, or `df.tossd.exclude_aggregates()`). See [How to rank providers by disbursement](rank-providers.md).
+2. **Check aggregate row inclusion.** `n_aggregate_rows`, `aggregate_value`, and `aggregate_share_pct` report summary rows. Above, aggregates contribute USD 99.4 billion of the USD 497.7 billion total across all rows. Keep aggregate rows when reconciling the publisher's headline total. Exclude them for provider rankings or calculations restricted to named reporting institutions (`~df["is_aggregate"]`, or `df.tossd.exclude_aggregates()`). See [How to rank providers by disbursement](https://onecampaign.github.io/tossd-reader/latest/how-to/rank-providers/).
 
-3. **Confirm the price basis.** Current prices (`usd_disbursement`) capture nominal flows. Deflated prices (`usd_disbursement_deflated`) hold constant prices adjusted for inflation. `usd_disbursement_total` and `usd_disbursement_deflated_total` present both bases side by side. Confirm which basis the external figure uses. See [How to compare TOSSD totals across years](compare-years.md).
+3. **Confirm the price basis.** Current prices (`usd_disbursement`) capture nominal flows. Deflated prices (`usd_disbursement_deflated`) hold constant prices adjusted for inflation. `usd_disbursement_total` and `usd_disbursement_deflated_total` present both bases side by side. Confirm which basis the external figure uses. See [How to compare TOSSD totals across years](https://onecampaign.github.io/tossd-reader/latest/how-to/compare-years/).
 
 4. **Verify pillar coverage.** `pillars_present` lists the distinct `tossd_pillar` values in `df`, showing `(1, 2)` above where all rows carry pillar assignments. Filtering by `pillars=1` or `pillars=2` on `get_tossd()` restricts rows to Pillar I (cross-border flows) or Pillar II (global public goods). The default `pillars=None` includes all pillars present. Confirm whether the figure you are checking applies a pillar filter.
 
@@ -95,6 +95,6 @@ Two figures agree once every `reconcile()` entry lines up (unit, price basis, ag
 
 ## See also
 
-- [About the amount columns](../about/amounts.md) for commitment versus disbursement definitions and price adjustments.
-- [Reproducibility and vintages](../about/reproducibility.md) for tracking data revisions using HTTP ETags.
+- [About the amount columns](https://onecampaign.github.io/tossd-reader/latest/about/amounts/) for commitment versus disbursement definitions and price adjustments.
+- [Reproducibility and vintages](https://onecampaign.github.io/tossd-reader/latest/about/reproducibility/) for tracking data revisions using HTTP ETags.
 - [Verbs](https://onecampaign.github.io/tossd-reader/latest/reference/verbs/#reconcile-in-practice) for `reconcile()`'s full entry list and `get_provenance()`'s deep-copy and attrs-survival details.

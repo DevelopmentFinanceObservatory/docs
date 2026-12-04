@@ -9,7 +9,7 @@ license: CC-BY-4.0
 
 How the OECD DAC measures and reports ODA.
 
-To load this skill in your own agent, see [Use skills in your own agent](../../hub/skills/use-in-your-agent.md). [Download this skill as a zip](../oda-measures.zip).
+To add this skill to your assistant, see [Add DFO skills to your assistant](../../hub/start/add-skills.md). [Download this skill as a zip](../oda-measures.zip).
 
 This skill covers how ODA figures are measured, including the flow type, the price basis, and how each financing instrument is valued in ODA. oda-dataset-selection covers which dataset to use.
 

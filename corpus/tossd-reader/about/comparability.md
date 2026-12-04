@@ -79,7 +79,7 @@ Analysts working across international development datasets frequently compare TO
 
 ## Related
 
-- [How to compare totals across years](../how-to/compare-years.md). Multi-year queries in constant prices.
+- [How to compare totals across years](https://onecampaign.github.io/tossd-reader/latest/how-to/compare-years/). Multi-year queries in constant prices.
 - [About pillars and aggregate rows](pillars-and-aggregates.md). Details on Pillar I, Pillar II, and aggregate records.
-- [About the amount columns](amounts.md). Current prices, constant prices, and deflator calculations.
+- [About the amount columns](https://onecampaign.github.io/tossd-reader/latest/about/amounts/). Current prices, constant prices, and deflator calculations.
 - [Helpers](https://onecampaign.github.io/tossd-reader/latest/reference/helpers/). Full reference for `get_structural_breaks()`.

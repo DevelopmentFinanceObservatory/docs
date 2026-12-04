@@ -53,11 +53,11 @@ Python 3.12 or newer.
 
 - Initial queries for a year download the full published annual dataset (55 to 91 MB per year).
 - The `columns="minimal"` preset loads the core financial and classification fields, keeping memory usage low during interactive analysis.
-- Query parameters filter on years, providers, recipients, and pillars at load time. The `filters=` argument extends load-time filtering to sector, purpose, channel, modality, and three more dimensions. See [How to filter by sector](how-to/filter-by-sector.md).
+- Query parameters filter on years, providers, recipients, and pillars at load time. The `filters=` argument extends load-time filtering to sector, purpose, channel, modality, and three more dimensions. See [How to filter by sector](https://onecampaign.github.io/tossd-reader/latest/how-to/filter-by-sector/).
 
 ## Where to start
 
 - [Build a six-year Senegal disbursement trend](tutorials/first-analysis.md) walks through a query, provider rankings, multi-year trends, and constant prices for Senegal.
 - [About pillars and aggregate rows](about/pillars-and-aggregates.md) explains how Pillar I and Pillar II differ and how to handle summary records safely.
-- [About the amount columns](about/amounts.md) details current prices, constant prices, and the eight financial metrics in the dataset.
+- [About the amount columns](https://onecampaign.github.io/tossd-reader/latest/about/amounts/) details current prices, constant prices, and the eight financial metrics in the dataset.
 - [Query](https://onecampaign.github.io/tossd-reader/latest/reference/query/) documents `get_tossd()`, its filter parameters, and code resolution helpers.

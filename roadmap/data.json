@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-04T06:11:45Z",
-  "generator_commit": "4c7344877f0a5d79721509237cf89308a128e79f",
+  "generated_at": "2026-12-04T16:31:37Z",
+  "generator_commit": "ba6bf8e7175449633181d8bc7a04438a08af59b8",
   "track": "data",
   "categories": [
     {
@@ -44,7 +44,7 @@
     {
       "id": "oecd-dac1",
       "title": "OECD DAC1 Total Flows by Provider",
-      "description": "Each provider's total ODA and other flows by type of aid, including ODA as a share of GNI.",
+      "description": "Providers' total ODA and other flows by type of aid, including ODA as a share of GNI.",
       "categories": [
         "aid-oda"
       ],
@@ -111,7 +111,7 @@
     {
       "id": "imf-weo",
       "title": "IMF World Economic Outlook (WEO)",
-      "description": "GDP, savings, capital formation and output gap figures and projections for countries and country groups.",
+      "description": "GDP, savings, capital formation and output gap data and projections for countries and country groups.",
       "categories": [
         "economy"
       ],
@@ -218,7 +218,7 @@
     {
       "id": "oecd-total-use-multilateral-system",
       "title": "OECD Providers' Total Use of the Multilateral System",
-      "description": "Each provider's core and earmarked contributions to multilateral organisations.",
+      "description": "Providers' core and earmarked contributions to multilateral organisations.",
       "categories": [
         "aid-oda"
       ],
@@ -248,7 +248,7 @@
     {
       "id": "oda-nowcasting",
       "title": "ODA nowcasting",
-      "description": "Develop and test a method for estimating aid before official figures arrive, starting with a case study of health ODA. Publish estimates if the method proves viable.",
+      "description": "Develop and test a method for estimating aid before official data are published, starting with a case study of health ODA. Publish estimates if the method proves viable.",
       "categories": [
         "aid-oda",
         "health"

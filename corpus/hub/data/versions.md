@@ -1,23 +1,23 @@
 ---
-description: What spec_id and content_version name, how a definition differs from a snapshot, and which ids reproduce the exact rows in code.
+description: What spec_id and content_version identify, how a live request differs from a snapshot, and which ids reproduce the exact rows in code.
 ---
 
 # Versions and snapshots
 
-A StatVar defines one kind of number, and a dcid identifies a graph node. [The knowledge graph](knowledge-graph.md) explains both.
+An indicator (a statistical variable) defines one kind of number, and a dcid identifies a graph node. [The ontology and the knowledge graph](ontology.md) explains both.
 
-Every DFO dataset carries two ids. The `spec_id` names the question. The `content_version` names one answer to it, the exact rows retrieved at one moment. Share links, downloads, and analysis tools use both. The examples on this page use the dataset for France's basic health care grants to Togo:
+Every DFO dataset has two ids. The `spec_id` identifies the spec, the data request. The `content_version` identifies one version, the exact rows the spec returned at one time. Share links, downloads, and analysis tools use both. The examples on this page use the dataset for France's basic health care grants to Togo:
 
 ```
 spec_19e75bf0f03c57ec5445816962ae3896   ODA standard grants for basic health care, France to Togo
 cv_bb41020eae566cb1de761425ac5cd493     the rows it returns until the data behind them changes
 ```
 
-Its `content_version` changes whenever the data behind it does, so a fetch today may return a different one.
+The `content_version` changes when the rows change, so a later fetch can return a different one.
 
 ## The spec and its `spec_id`
 
-A spec is the DFO's exact reading of a data request, written as graph references. It describes which observations to fetch and holds no data. Here is the identity of the spec above, taken from a Search response:
+A spec is the DFO's exact interpretation of a data request, written as graph references. It describes which observations to fetch and does not contain data. The spec above has this identity in a Search response:
 
 ```json
 {
@@ -60,21 +60,21 @@ for q in "ODA standard grants for basic health care from France to Togo" \
 done
 ```
 
-The hash leaves out the StatVars the spec resolves to, the years with data, and the facet the platform picks (one edition of a figure, defined by its provenance, unit, and measurement method, as [The knowledge graph](knowledge-graph.md#facets) explains), so the id stays stable when a source adds a year or the graph gains a StatVar. Here `requested_window` is `all`, so the same `spec_id` covers each new year the OECD Creditor Reporting System (CRS) publishes.
+The hash leaves out the indicators the spec resolves to, the years with data, and the facet the platform selects. The id therefore stays the same when a source adds a year or the graph gains an indicator. A facet is the provenance, unit, and measurement method of an observation, as [The ontology and the knowledge graph](ontology.md#facets) explains. Here `requested_window` is `all`, so the same `spec_id` covers the new years the OECD Creditor Reporting System (CRS) publishes.
 
-Searching only computes a `spec_id`. The first download, share link, or explicit registration writes the definition to the registry, where anyone can fetch it by id.
+Searching computes a `spec_id` and stores nothing. The first download, share link, or explicit registration saves the spec in the registry, where anyone can fetch it by `spec_id`.
 
 ## The `content_version`
 
-A `content_version` is `cv_` followed by 32 hex characters. It digests the materialised rows: each row's variable, roles, period, value and unit, and the method and provenance of the facet it came from. Fetching the spec again returns the same `content_version` whenever the rows come out the same, even if the graph, a source, a rate table, or the DFO's software changed in between. When the OECD revises a figure, or a processing change alters a row, the next fetch returns a new one.
+A `content_version` is `cv_` followed by 32 hex characters. It is a digest of the materialised rows: their indicators, roles, periods, values, and units, and the measurement methods and provenances of their facets. Fetching the spec again returns the same `content_version` whenever the rows are identical, even if the graph, a source, a rate table, or the DFO's software changed in between. When the OECD revises a number, or a processing change alters a row, the next fetch returns a new one.
 
 A snapshot keeps the lineage of the run that first produced its rows: the graph and source revisions it read and any conversion inputs. A later run that yields the same rows returns the same `content_version` and leaves that record as it was.
 
-One `spec_id` collects many `content_version`s over time. One `content_version` can be rendered as CSV, Excel, Parquet, or a zipped [bundle](bundle.md), and each rendering is a separate file identified by its own `artifact_digest` (`sha256:` and 64 hex characters).
+One `spec_id` has many `content_version`s over time. The DFO can render one `content_version` as CSV, Excel, Parquet, or a zipped [bundle](bundle.md). The formats are separate files, and every file has an `artifact_digest` (`sha256:` and 64 hex characters).
 
-## Definitions and snapshots
+## Live requests and snapshots
 
-A definition is the `spec_id` alone. Fetching it re-runs the question against the live graph and can return newer data. Fetching this one returns:
+A live request uses the `spec_id` alone. Fetching it re-runs the spec against the live graph and can return newer rows. Fetching this one returns:
 
 ```json
 {
@@ -93,7 +93,7 @@ curl -s "$DFO_API/api/v1/datasets/spec_19e75bf0f03c57ec5445816962ae3896" |
   jq '{content_version, window: .coverage.window}'
 ```
 
-A snapshot is the pair. Fetching it serves the stored record and files exactly as they were first made, without querying the graph. In practice, you keep the `content_version` from an earlier fetch or download, and fetch the snapshot with it later. The snapshot for this dataset returns:
+A snapshot is the `spec_id` with a `content_version`. Fetching it returns the stored record and files exactly as they were first made, without querying the graph. Keep the `content_version` from an earlier fetch or download, and fetch the snapshot with it later. The snapshot for this dataset returns:
 
 ```json
 {
@@ -117,23 +117,23 @@ curl -s "$DFO_API/api/v1/datasets/spec_19e75bf0f03c57ec5445816962ae3896/$CV" |
   jq '{spec_id: .definition.spec_id, content_version, rows: .coverage.rows, artifacts: [.artifacts[] | {artifact_digest, tier, url}]}'
 ```
 
-Each artifact carries a `url`, a download link that keeps resolving while the DFO still holds the stored rows. It is a path on the API host. A `GET` on it answers `302`, redirecting to the file at a signed storage URL that lasts 5 minutes, so fetch the link when you want the file and follow the redirect.
+A file in `artifacts` has a `url`, a download link that works while the DFO stores the rows. It is a path on the API host. A `GET` on it returns `302` and redirects to the file at a signed storage URL that is valid for 5 minutes. Fetch the link when you want the file, and follow the redirect.
 
-Snapshot files live in one of two tiers. The working tier keeps them for 30 days from when they were stored, and downloading them in that time doesn't reset the clock. After that, the snapshot returns `410` with code `artifact_expired`, pointing to the definition. A download link saved earlier renews its file when fetched, while the DFO still holds the stored rows, and answers `410 artifact_expired` once they are gone. Pinning copies a file to the pinned tier, where it never expires. Only the DFO's own site can pin.
+The DFO stores snapshot files in one of two tiers. The working tier keeps a file for at least 30 days after the DFO stores it. A download in the first 23 days leaves that date unchanged. A download link fetched in the last 7 days, or after the 30 days, renews its file for another 30 days while the DFO stores the file or the rows it came from. Once both are gone, the snapshot returns `410` with code `artifact_expired` and the `spec_id` route. Pinning copies a file to the pinned tier, where it never expires. Any caller can pin a version through `POST /api/v1/datasets/{spec_id}/{content_version}/pin`, within a daily limit.
 
 ## Where the ids appear
 
-- Share links on `/data` are short `/s/…` links. A live link stores the `spec_id` and replays the definition each time it opens. A snapshot link stores the `spec_id` and `content_version`, and the site pins the snapshot when it can. A Studio canvas or card link is live or a snapshot, as its owner chose, and the choice is reflected in the link and its embed. Existing Studio links are snapshots. [Share live data or a snapshot](../build/share.md) covers the choice.
-- A download is named `dfo_<sources>_<YYYY-MM-DD>_<format>_<version>.zip`, where `<version>` is the first six characters of the `content_version` after `cv_`. Its `datapackage.json` carries the full `spec_id`. [The data bundle](bundle.md) lists each file and name.
-- The DFO MCP server's `get_data` tool returns a frame reference, the pair `{spec_id, content_version}`, and every analysis tool takes one.
+- Share links on `/data` are short `/s/…` links. A live link stores the `spec_id` and re-runs the spec whenever it opens. A snapshot link stores the `spec_id` and `content_version`, and the site pins the snapshot when it can. A Studio canvas or card link is live or a snapshot, as its owner chose, and its embed follows the same choice. A Chat + Canvas link is always a snapshot, and Studio links made before live links existed are snapshots. [Use the website](../start/use-the-website.md#share-a-result) covers the choice.
+- A download is named `dfo_<sources>_<YYYY-MM-DD>_<format>_<version>.zip`, where `<version>` is the first six characters of the `content_version` after `cv_`. Its `datapackage.json` contains the full `spec_id`. [The data bundle](bundle.md) lists the files and their names.
+- The DFO MCP server's `get_data` tool returns a frame reference, `{spec_id, content_version}`, which every analysis tool accepts.
 
 ## Reproduce the exact rows in code
 
-Keep both ids with a script, notebook, or replication package. The `content_version` fetches the exact rows you used for as long as the snapshot is kept. The `spec_id` reruns your question on current data after the snapshot expires, and those rows may differ from the ones you used.
+Keep both ids with a script, notebook, or replication package. The `content_version` fetches the exact rows you used for as long as the DFO keeps the snapshot. The `spec_id` re-runs the spec on current data after the snapshot expires, and those rows may differ from the ones you used.
 
-Use a snapshot link to cite the data in a report. [Cite and licence](../about/cite-and-licence.md) shows the format.
+Use a snapshot link to cite the data in a report. [Cite the DFO](cite.md) shows the format.
 
 ## Next
 
 - [The data bundle](bundle.md) lists what a download contains, including the call that reproduces it.
-- [Share live data or a snapshot](../build/share.md) shows how to pick between the two kinds of links on `/data`.
+- [Use the website](../start/use-the-website.md#share-a-result) shows how to pick between the two kinds of links on `/data`.

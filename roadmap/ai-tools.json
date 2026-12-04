@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-04T06:11:45Z",
-  "generator_commit": "4c7344877f0a5d79721509237cf89308a128e79f",
+  "generated_at": "2026-12-04T16:31:37Z",
+  "generator_commit": "ba6bf8e7175449633181d8bc7a04438a08af59b8",
   "track": "ai-tools",
   "categories": [
     {
@@ -21,7 +21,7 @@
     {
       "id": "switchable-plan-decisions",
       "title": "Clearer plans with switchable decisions",
-      "description": "Studio's plan card leads with the question, a short summary and the decisions that shape the answer: how sectors and regions are counted, whether multilateral spending is included, gross or net flows, and how phrases such as \"major donors\" are read. Defaults follow OECD counting conventions, and each answer ends with a \"Counted as\" line. Each decision can be switched in one click, on the plan card before a run or from chips under the answer afterwards, and the figure is recalculated without a new search. Plans list each decision once and take about half as long, and Studio prepares the data while you review the plan.",
+      "description": "Studio's plan card leads with the question, a short summary and the decisions that shape the answer: how sectors and regions are counted, whether multilateral spending is included, gross or net flows, and how phrases such as \"the largest providers\" are read. Defaults follow OECD counting conventions, and answers end with a \"Counted as\" line. Decisions can be switched in one click, on the plan card before a run or from chips under the answer afterwards, and the number is recalculated without a new search. Plans list a decision only once and take about half as long, and Studio prepares the data while you review the plan.",
       "categories": [
         "analysis"
       ],
@@ -31,7 +31,7 @@
     {
       "id": "new-analytical-operations",
       "title": "New analytical operations",
-      "description": "Studio can give one figure across every row, join tables whose key columns have different names, and compute each donor's share of a pooled total.",
+      "description": "Studio can give one number across every row, join tables whose key columns have different names, and compute the providers' shares of a pooled total.",
       "categories": [
         "analysis"
       ],

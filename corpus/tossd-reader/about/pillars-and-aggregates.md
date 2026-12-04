@@ -76,7 +76,7 @@ For debt instruments, the TOSSD methodology applies a uniform concessionality be
 
 ## Related
 
-- [How to rank providers by disbursement](../how-to/rank-providers.md). Step-by-step aggregate exclusion with 2024 figures.
-- [How to split Pillar II into its sub-pillars](../how-to/analyse-by-subpillar.md). The II.A and II.B filter, coverage figures, and warning behaviour.
-- [How to measure Pillar II expenditures in the provider country](../how-to/provider-costs.md). Domestic provider cost filtering across sectors 910 and 930.
+- [How to rank providers by disbursement](https://onecampaign.github.io/tossd-reader/latest/how-to/rank-providers/). Step-by-step aggregate exclusion with 2024 figures.
+- [How to split Pillar II into its sub-pillars](https://onecampaign.github.io/tossd-reader/latest/how-to/analyse-by-subpillar/). The II.A and II.B filter, coverage figures, and warning behaviour.
+- [How to measure Pillar II expenditures in the provider country](https://onecampaign.github.io/tossd-reader/latest/how-to/provider-costs/). Domestic provider cost filtering across sectors 910 and 930.
 - [Helpers](https://onecampaign.github.io/tossd-reader/latest/reference/helpers/). Full parameter reference for `filter_provider_costs()`.
