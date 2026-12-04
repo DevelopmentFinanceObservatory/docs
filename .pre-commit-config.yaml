@@ -102,6 +102,17 @@ repos:
       - id: actionlint
 
   # ---------------------------------------------------------------------------
+  # Prose style on hub pages (.vale.ini, docs/style-guide.md). Keep the rev in
+  # step with VALE_VERSION in .github/workflows/ci.yml. The golang hook builds
+  # Vale from source at this tag, so the first run takes a minute.
+  # ---------------------------------------------------------------------------
+  - repo: https://github.com/vale-cli/vale
+    rev: v3.29.0
+    hooks:
+      - id: vale
+        files: ^content/hub/.*\.md$
+
+  # ---------------------------------------------------------------------------
   # Markdown formatting (GFM + front matter)
   # ---------------------------------------------------------------------------
   - repo: https://github.com/hukkin/mdformat

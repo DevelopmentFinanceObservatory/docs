@@ -73,7 +73,13 @@ A card whose period follows the newest data moves with each new release. When so
 If one card cannot be refreshed, the other cards still show current data and that card shows one of these messages:
 
 - "Current data is temporarily unavailable. Try again later." Select **Try again** on the card, or open the link again later.
+
+<!-- vale DFO.EditRelative = NO -->
+
 - "This card can no longer be refreshed."
+
+<!-- vale DFO.EditRelative = YES -->
+
 - "Live data is unavailable for this link."
 
 **Download Data** on a live card gives the current rows. When the rows are still being prepared, it says "Current data is still being prepared. Try again in N seconds."
@@ -107,12 +113,16 @@ Open the link in a private or incognito window:
 
 When a snapshot cannot be created, most error messages suggest sharing a live link.
 
+<!-- vale DFO.EmDash = NO -->
+
 | Message                                                                                                      | Cause                                                                 | Fix                                                                                                         |
 | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | "This result is too large to capture as a snapshot…"                                                         | The Datasets API caps the size of each response.                      | Narrow the search (fewer countries, a shorter time range, or a more specific measure) or share a live link. |
 | "This result describes a family of series rather than specific ones…"                                        | The query matches a group of series with no specific data to capture. | Choose a more specific measure in the query sentence, or share a live link.                                 |
 | "The data platform can't capture this result right now." / "The data platform couldn't capture this result." | The data platform could not create the snapshot.                      | Share a live link, or download the data and send the file.                                                  |
 | "Couldn't create the link — try again."                                                                      | Link creation failed.                                                 | Try again.                                                                                                  |
+
+<!-- vale DFO.EmDash = YES -->
 
 Studio declines a live link while checking the cards if a card cannot be refreshed, the canvas has more than 20 data cards, or live data is unavailable. Select **Share a snapshot instead** to make a snapshot of the same canvas or card. The dialog says why:
 
