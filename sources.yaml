@@ -125,7 +125,7 @@ sources:
     docs_dir: skills
     internal_dir: internal/skills
     path: skills
-    title: All skills
+    title: Skills
     exclude:
       - dfo-faq
 

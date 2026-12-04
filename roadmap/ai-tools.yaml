@@ -18,11 +18,11 @@ entries:
       Studio's plan card leads with the question, a short summary and the
       decisions that shape the answer: how sectors and regions are counted,
       whether multilateral spending is included, gross or net flows, and how
-      phrases such as "major donors" are read. Defaults follow OECD counting
-      conventions, and each answer ends with a "Counted as" line. Each decision
+      phrases such as "the largest providers" are read. Defaults follow OECD counting
+      conventions, and answers end with a "Counted as" line. Decisions
       can be switched in one click, on the plan card before a run or from chips
-      under the answer afterwards, and the figure is recalculated without a new
-      search. Plans list each decision once and take about half as long, and
+      under the answer afterwards, and the number is recalculated without a new
+      search. Plans list a decision only once and take about half as long, and
       Studio prepares the data while you review the plan.
     categories: [analysis]
     status: released
@@ -31,8 +31,8 @@ entries:
   - id: new-analytical-operations
     title: New analytical operations
     description: >-
-      Studio can give one figure across every row, join tables whose key
-      columns have different names, and compute each donor's share of a pooled
+      Studio can give one number across every row, join tables whose key
+      columns have different names, and compute the providers' shares of a pooled
       total.
     categories: [analysis]
     status: released

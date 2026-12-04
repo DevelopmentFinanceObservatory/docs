@@ -62,7 +62,7 @@ The build passes collapsible `???` blocks through unchanged, where they render a
 
 Show a right and a wrong example as two consecutive fences titled `Right` and `Wrong`, such as ```` ```python title="Right" ````. Keep both visible. An explanation of either half goes in the fence as an ordinary comment.
 
-Use tabs only for alternatives a reader picks one of, such as curl or Python, pandas or R, or one assistant or another. Each tab holds a working example that gives the same result as the others. Leave a blank line after `:::tabs`, before and after each `::tab` line, and before the closing `:::`. The formatter mangles tabs without these blank lines.
+Use tabs only for alternatives a reader picks one of, such as curl or Python, pandas or R, or one assistant or another. Each tab contains a working example that gives the same result as the others. Leave a blank line after `:::tabs`, before and after each `::tab` line, and before the closing `:::`. The formatter mangles tabs without these blank lines.
 
 ````markdown
 :::tabs
@@ -82,7 +82,7 @@ curl -s "$DFO_API/..."
 :::
 ````
 
-Title a fence that holds a file the reader saves, such as ```` ```json title=".mcp.json" ````. Draw a diagram as a `mermaid` fence, such as `flowchart LR`, with short node labels in plain words.
+Title a fence that contains a file the reader saves, such as ```` ```json title=".mcp.json" ````. Draw a diagram as a `mermaid` fence, such as `flowchart LR`, with short node labels in plain words.
 
 ## Writing an essay
 
@@ -118,30 +118,6 @@ blocks: [use/studio, build/embed, data/versions]
 ```
 
 The site lists patterns at `/docs/build/patterns` and shows each block by its page title.
-
-## Writing a changelog entry
-
-A changelog entry is a hub page in `content/hub/changelog/`, named for its date and subject, such as `2026-11-27-card-notes.md`, and listed at the top of the Changelog heading's children in `hub.yaml`, so the sidebar and `llms.txt` run newest first. Its front matter adds `template: changelog-entry` and a `date` as `YYYY-MM-DD`, the day the change reached production, and may set `versions`, a non-empty list of the package versions it ships. The build fails an entry without a date.
-
-```markdown
----
-description: A card's note shows in the card foot wherever the card appears, and a note can carry links.
-template: changelog-entry
-date: "2026-11-27"
----
-
-# Card notes show in the card foot
-```
-
-An entry that ships a package adds one `versions` row per package, with the version quoted:
-
-```yaml
-versions:
-  - name: development-finance (Python)
-    version: "0.9.0"
-```
-
-The site lists entries newest first at `/docs/changelog`, each with its body, and publishes them as an RSS feed. Describe what a reader can do after the change, in the present tense.
 
 ## Links
 

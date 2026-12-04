@@ -1,9 +1,3 @@
-# Analyse the colour of each bar
+# Spelling
 
-Open **Customize** in Claude. The organisation recognises the licence. Set `color` to a hex value. Ask the Center for Global Development about the chart. Ask Gray in the finance team about it. Color is also a column name in the file.
-
-<!-- vale DFO.Spelling = NO -->
-
-The chart labelled "Favorite series" keeps its own text.
-
-<!-- vale DFO.Spelling = YES -->
+The colour of the chart shows the behaviour of the indicator. The team analysed and normalised the data, and modelling is labelled in the catalogue. The World Health Organization and the Center for Global Development keep their own names. Write the program in Python, and check the meter. A file can license its code, and the licence covers the terms in `license_type`.

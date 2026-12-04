@@ -1,0 +1,9 @@
+# The published prose in a roadmap track file: entry titles and descriptions.
+engine: dasel
+scopes:
+  - name: title
+    expr: entries.all().title
+    type: text
+  - name: description
+    expr: entries.all().description
+    type: md

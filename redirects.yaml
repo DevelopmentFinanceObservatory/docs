@@ -5,29 +5,31 @@ redirects:
   - from: about/cite-and-licence
     to: data/cite
   - from: api/quickstart
-    to: build/quickstart
+    to: start/quickstart
   - from: build/api-keys
     to: build/keys-and-limits
   - from: build/share
-    to: use/studio
+    to: start/use-the-website
+  - from: build/use-data-in-code
+    to: build/use-a-download-in-code
   - from: data/glossary
-    to: data/reading-figures
+    to: data/reading-development-finance-data
   - from: data/knowledge-graph
     to: data/ontology
   - from: get-started/get-data
-    to: use/find-a-figure
+    to: start/use-the-website
   - from: get-started/use-studio
-    to: use/studio
+    to: start/use-the-website
   - from: mcp/connect
-    to: use/connect-an-assistant
+    to: start/connect-an-assistant
   - from: mcp/what-you-can-ask
-    to: use/connect-an-assistant
+    to: start/connect-an-assistant
   - from: skills/dfo-faq
-    to: use/how-the-dfo-answers
+    to: data/how-the-dfo-answers
   - from: skills/use-in-your-agent
-    to: use/skills-in-your-agent
+    to: start/add-skills
   - from: skills/what-a-skill-is
-    to: use/skills
+    to: start/skills
   - from: tools/oda-reader/advanced
     to: tools/oda-reader
   - from: tools/oda-reader/caching

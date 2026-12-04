@@ -3,45 +3,47 @@
 pages:
   - path: ""
     used_by: header Docs link, docs home
-  - path: use/connect-an-assistant
-    used_by: Docs menu (Connect an assistant), build tools; llms.txt task router; docs home
-  - path: use/find-a-figure
-    used_by: Docs menu (Use the DFO); docs home
-  - path: use/studio
+  - path: start/connect-an-assistant
+    used_by: Docs menu action, build tools; llms.txt task router; docs home
+  - path: start/use-the-website
     used_by: llms.txt task router; docs home
+  - path: data
+    used_by: Docs menu (Data)
+  - path: build
+    used_by: Docs menu (Build)
+  - path: reference
+    used_by: Docs menu (Reference)
   - path: data/where-the-numbers-come-from
     used_by: Docs menu (Data); docs home
-  - path: use/skills
-    used_by: Docs menu (Skills)
+  - path: start/skills
+    used_by: llms.txt task router
   - path: tools/oda-reader
-    used_by: Docs menu (Python packages), build tools
+    used_by: build tools
   - path: data/cite
-    used_by: Docs menu (Cite the DFO); docs home
-  - path: build/quickstart
-    used_by: Docs menu (Build with the DFO), build tools; docs home
+    used_by: docs home
+  - path: start/quickstart
+    used_by: Docs menu (Build), build tools; docs home
   - path: build/embed
     used_by: build tools; docs home
   - path: build/keys-and-limits
     used_by: API keys panel, API key problem responses
   - path: api/conventions
     used_by: llms.txt task router
-  - path: build/use-data-in-code
+  - path: build/use-a-download-in-code
     used_by: llms.txt task router
-  - path: use/skills-in-your-agent
+  - path: start/add-skills
     used_by: llms.txt task router; docs home
   - path: data/known-limitations
     used_by: docs home
-  - path: use/how-the-dfo-answers
+  - path: data/how-the-dfo-answers
+    used_by: Docs menu (Get started); docs home
+  - path: data/when-it-cannot-answer
     used_by: docs home
-  - path: use/when-it-cannot-answer
-    used_by: docs home
-  - path: build/http-api
+  - path: build/api
     used_by: docs home
   - path: build/build-an-agent
     used_by: docs home
   - path: reference/mcp
-    used_by: docs home
+    used_by: Docs menu (Reference); docs home
   - path: build/patterns
-    used_by: docs navigation (Build with the DFO, Patterns)
-  - path: changelog
-    used_by: changelog index and its RSS feed
+    used_by: docs navigation (Build, Patterns)

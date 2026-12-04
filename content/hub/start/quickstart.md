@@ -1,10 +1,13 @@
 ---
-description: Ask the DFO a question from Python or TypeScript, check what it understood, get the table, and fetch that exact version again later.
+description: Ask the DFO a question from Python or TypeScript, check its interpretation, get the dataset, and fetch that exact version again later.
+keywords: [python, typescript, install, client]
 ---
 
 # SDK quickstart
 
-The Python and TypeScript clients for the Development Finance Observatory (DFO) turn a plain-language question into a versioned table. You need no account or API key.
+The Python and TypeScript clients for the Development Finance Observatory (DFO) call the DFO APIs from code. Use them to build analyses, pipelines, and applications.
+
+You don't need an API key to get started. Guides and changelogs for both are in the [SDK repository](https://github.com/DevelopmentFinanceObservatory/sdk).
 
 ## Install
 
@@ -31,7 +34,7 @@ npm install @developmentfinance/client
 
 ## Ask a question
 
-Search interprets your question and returns a reading that names the measure, the places, the years, the unit, and the source. Only the reading comes back at this step, so you can check it before downloading rows.
+Search interprets your question and returns its interpretation: the indicator, the places, the years, the unit, and the source. This step does not return rows, so you can check the interpretation before you download any.
 
 :::tabs
 
@@ -61,11 +64,11 @@ Germany's net disbursements (bilateral flows) to Nigeria for official developmen
   Fetch: answer.fetch()
 ```
 
-Check the reading before you fetch. Search is model-driven, so the reading can differ from what you meant. Here, "ODA" became net bilateral disbursements in current US dollars. If the reading is wrong, reword the question (for example, "gross ODA disbursements from Germany to Nigeria in constant prices"). When a question has several readings, the answer lists them numbered from 0. Call `answer.choose(0)` (`await answer.choose(0)` in TypeScript) to get a new answer for the first reading.
+Check the interpretation before you fetch the data. Here, search interpreted "ODA" as net bilateral disbursements in current US dollars. To get a different interpretation, reword the question, for example "gross ODA disbursements from Germany to Nigeria in constant prices". When a question has several interpretations, the answer lists them, numbered from 0. Call `answer.choose(0)` (`await answer.choose(0)` in TypeScript) to get a new answer for the first interpretation.
 
-## Fetch and save the table
+## Fetch and save the dataset
 
-`answer.fetch()` builds the table on the DFO's servers and downloads it.
+`answer.fetch()` builds the dataset on the DFO's servers and downloads it.
 
 :::tabs
 
@@ -125,11 +128,11 @@ await data.save("german-oda.parquet");
 
 `data.save()` writes the rows, the citation, and the version reference to one Parquet file.
 
-Your output will differ. The DFO picks up new releases from each source, so the version id, the years, and the values change over time. The `cv_` id is the content version. It names this exact set of rows.
+Your output will differ. The DFO imports new releases of a source, so the `content_version`, the years, and the numbers change over time. The `cv_` id is the `content_version`. It identifies these exact rows.
 
 ## Check whether the data changed
 
-`data.ref` identifies the exact version you fetched. Pass it to `fetch()` with `latest` set and compare the returned reference with the saved one. The two references stay equal while the DFO serves the same rows.
+`data.ref` identifies the exact version you fetched. Pass it to `fetch()` with `latest` set and compare the returned reference with the saved one. The two references are equal while the DFO serves the same rows.
 
 :::tabs
 
@@ -145,7 +148,7 @@ if new.ref != old.ref:
     new.save("german-oda.parquet")
 ```
 
-`dfo.fetch(old.ref)` without `latest` returns the saved version's rows again, until the "held until" date printed on the dataset.
+`dfo.fetch(old.ref)` without `latest` returns the saved version's rows again, until the date printed after `held until` on the dataset.
 
 ::tab{label="TypeScript"}
 
@@ -162,13 +165,13 @@ if (!newest.ref.equals(old.ref)) {
 }
 ```
 
-`client.fetch(old.ref)` without `latest` returns the saved version's rows again, until the "held until" date printed on the dataset.
+`client.fetch(old.ref)` without `latest` returns the saved version's rows again, until the date printed after `held until` on the dataset.
 
 :::
 
 ## Next
 
-- Get a free API key in [Keys and limits](keys-and-limits.md). A script without a key gets 20 API calls a minute for its network address, and a key gives your account 600.
-- Read the [Python](https://github.com/DevelopmentFinanceObservatory/sdk/blob/main/python/README.md) and [TypeScript](https://github.com/DevelopmentFinanceObservatory/sdk/blob/main/typescript/README.md) SDK guides for multiple readings, narrowing a fetch, computing a figure on the DFO, cards and shares, and pipelines.
-- [Call the HTTP API directly](http-api.md) from any other language.
+- Get a free API key in [Keys and limits](../build/keys-and-limits.md). A script without a key gets 20 API calls a minute for its IP address, and a key gives your account 600.
+- Read the [Python](https://github.com/DevelopmentFinanceObservatory/sdk/blob/main/python/README.md) and [TypeScript](https://github.com/DevelopmentFinanceObservatory/sdk/blob/main/typescript/README.md) SDK guides for multiple interpretations, narrowing a fetch, computing a number on the DFO, cards and shares, and pipelines.
+- [Call the API directly](../build/api.md) from any other language.
 - Read [Updates and revisions](../data/updates-and-revisions.md) for how long the DFO keeps a version and what a pinned version is.

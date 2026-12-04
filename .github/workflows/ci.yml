@@ -75,8 +75,14 @@ jobs:
           tar -xzf "$archive" -C "$RUNNER_TEMP/vale"
           echo "$RUNNER_TEMP/vale" >> "$GITHUB_PATH"
 
-      - name: Check hub pages
-        run: vale content/hub
+      - name: Check hub pages and roadmap entries
+        run: vale content/hub roadmap/ai-tools.yaml roadmap/data.yaml roadmap/platform.yaml
 
       - name: Check the rule samples
         run: python3 scripts/check_vale_fixtures.py
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.0.0
+
+      - name: Check the home block of the hub index
+        run: uv run python scripts/check_home_text.py
