@@ -209,7 +209,7 @@ The build clones every enabled source over HTTPS without credentials, so none of
 
 ## Pull requests
 
-Branch from `dev` and open the pull request into `dev`. A push to `dev` rebuilds the corpus the site reads, and a pull request runs the build without publishing. A draft pull request runs only the Prose workflow, which comments on the prose it adds, so mark it ready when you want the other checks. CI runs ruff, ty, the tests on Python 3.13 and 3.14, Vale on the hub pages, the build, and the link check. A page change needs a description in its front matter and working links. Code changes need tests and must pass these checks.
+Branch from `dev` and open the pull request into `dev`. A push to `dev` rebuilds the corpus the site reads, and a pull request runs the build without publishing. A draft pull request runs the same CI as a ready one, and the Prose workflow comments on the prose it adds. CI runs ruff, ty, the tests on Python 3.13 and 3.14, Vale on the hub pages, actionlint and zizmor on the workflows, the build, and the link check, and the `ci` check passes only when all of them pass. The `corpus` branch and the staging publish wait for every check. A page change needs a description in its front matter and working links. Code changes need tests and must pass these checks.
 
 Commit messages follow Conventional Commits, such as `docs(hub): describe the first run without a cache`.
 

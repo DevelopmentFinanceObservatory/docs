@@ -1,23 +1,35 @@
 name: CI
 
-# A draft pull request runs nothing; marking it ready starts the run. The push to
-# dev or main is the only test of the merged tree.
+# build.yml calls this workflow as its `checks` job on every pull request, draft or
+# ready, and on every run of `dev`, and its `ci` job is the check for the `dev` and
+# `main` rulesets to require. The corpus branch and the staging bucket change only
+# when every job here passed. The jobs run in parallel, each on its own checkout and install.
+#
+# This workflow declares no concurrency group, because a called workflow that shares its
+# caller's group waits on the caller and deadlocks. build.yml's group cancels a
+# superseded pull request run, these jobs included.
 on:
-  push:
-    branches: [dev, main]
-  pull_request:
-    branches: [dev, main]
-    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_call: {}
+
+# A called workflow gets no more than its caller grants, and build.yml grants
+# contents: read.
+permissions: {}
 
 jobs:
   lint:
-    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.0.0
+        uses: astral-sh/setup-uv@ae62891fec2bb8e7d6c99fc78c9fec3a63790f8d # v10.0.0
+        with:
+          version: "0.13.10"
 
       - name: Set up Python 3.13
         run: uv python install '3.13'
@@ -35,16 +47,22 @@ jobs:
         run: uv run ty check 'src/dfo_docs'
 
   test:
-    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
     strategy:
       matrix:
         python-version: ["3.13", "3.14"]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.0.0
+        uses: astral-sh/setup-uv@ae62891fec2bb8e7d6c99fc78c9fec3a63790f8d # v10.0.0
+        with:
+          version: "0.13.10"
 
       - name: Set up Python ${{ matrix.python-version }}
         run: uv python install ${{ matrix.python-version }}
@@ -56,15 +74,19 @@ jobs:
         run: uv run pytest --cov='src/dfo_docs' --cov-report=xml --cov-report=term
 
   vale:
-    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
     env:
       # Keep in step with the Vale version prose-vale pins at the ci-tools commit
       # in .pre-commit-config.yaml.
       VALE_VERSION: "3.29.0"
       VALE_SHA256: 00356ae1bacd1160aa415664f3ed0d34ce9ef5319c61d31123a97366ea1a2f64
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install Vale
         run: |
@@ -83,7 +105,38 @@ jobs:
         run: vale content/hub roadmap/ai-tools.yaml roadmap/data.yaml roadmap/platform.yaml
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.0.0
+        uses: astral-sh/setup-uv@ae62891fec2bb8e7d6c99fc78c9fec3a63790f8d # v10.0.0
+        with:
+          version: "0.13.10"
 
       - name: Check the home block of the hub index
         run: uv run python scripts/check_home_text.py
+
+  # actionlint (with shellcheck over every run block) and zizmor read the files under
+  # .github only. The actionlint image is pinned by digest and zizmor by release, in step
+  # with the actionlint and zizmor hooks in .pre-commit-config.yaml. zizmor runs offline,
+  # so the result depends on no outside data. uvx resolves zizmor under pyproject.toml's
+  # `exclude-newer`, so a zizmor release younger than seven days fails to install here.
+  workflow-lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: actionlint
+        run: >-
+          docker run --rm --volume "$PWD:/repo" --workdir /repo
+          rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+          -color
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@ae62891fec2bb8e7d6c99fc78c9fec3a63790f8d # v10.0.0
+        with:
+          version: "0.13.10"
+
+      - name: zizmor
+        run: uvx zizmor==1.33.1 --offline .github

@@ -9,13 +9,16 @@ on:
     types: [opened, edited, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pull-requests: write
-  checks: write
+# Each job grants what the ci-tools workflow it calls needs: comments on the pull
+# request and check annotations.
+permissions: {}
 
 jobs:
   prose:
+    permissions:
+      contents: read
+      pull-requests: write
+      checks: write
     uses: ONEcampaign/ci-tools/.github/workflows/prose.yml@abcbb7fc60062afc7aebaa6bdd0571b603043310 # prose-v0.3.2
     with:
       mode: ${{ github.event_name == 'workflow_dispatch' && 'report' || 'review' }}
@@ -23,6 +26,10 @@ jobs:
 
   pr-text:
     if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      pull-requests: write
+      checks: write
     uses: ONEcampaign/ci-tools/.github/workflows/pr-text.yml@abcbb7fc60062afc7aebaa6bdd0571b603043310 # prose-v0.3.2
     with:
       vale-version: "3.29.0"

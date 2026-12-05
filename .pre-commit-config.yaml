@@ -101,6 +101,13 @@ repos:
     hooks:
       - id: actionlint
 
+  # Static security audit of workflows (unpinned actions, template injection, excessive permissions).
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: v1.33.1
+    hooks:
+      - id: zizmor
+        args: [--offline]
+
   # ---------------------------------------------------------------------------
   # Prose style on hub pages and roadmap entries (.vale.ini, docs/style-guide.md).
   # prose-vale runs the Vale version CI runs on the lines a commit adds and syncs

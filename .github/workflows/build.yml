@@ -1,18 +1,24 @@
-# Fetches every enabled source, normalises it, checks the roadmap, builds the manifest,
-# the corpus and the site corpus, runs the guards, checks links, and publishes. The site
-# corpus, which carries the roadmap (docs/contracts/docs-corpus.md, "Roadmap"), goes to
-# the staging bucket; `corpus/`, `manifest.json` and `manifest.schema.json` go to the
-# `corpus` branch, which registry-health.yml checks for external link rot and where
-# the manifest schema's `$id` points.
+# Runs CI (ci.yml), fetches every enabled source, normalises it, checks the roadmap,
+# builds the manifest, the corpus and the site corpus, runs the guards, checks links, and
+# publishes. The site corpus, which carries the roadmap (docs/contracts/docs-corpus.md,
+# "Roadmap"), goes to the staging bucket; `corpus/`, `manifest.json` and
+# `manifest.schema.json` go to the `corpus` branch, which registry-health.yml checks
+# for external link rot and where the manifest schema's `$id` points.
 #
 # `scripts/build.py` returns one of four exit codes (src/dfo_docs/cli.py's main): 0
 # (everything built), 1 (the roadmap failed, or something before the corpus did), 2 (the
 # corpus failed), or 3 (the corpus built and the site corpus did not). The corpus also
 # depends on lychee, which runs outside the CLI, so "the corpus is good" here means a
-# build exit of 0 or 3 *and* lychee passing; this workflow is the one place that
-# conjunction is formed. Only then does the `corpus` branch change. The site corpus
-# reaches the bucket only on a build exit of 0 and a passing link check. Any other
-# outcome fails the job.
+# build exit of 0 or 3 *and* lychee passing. This workflow is the one place that
+# conjunction is formed. Only then, and only when every CI job passed, does the `corpus`
+# branch change. The site corpus reaches the bucket only on a build exit of 0, a passing
+# link check, and every CI job passing. Any other outcome fails the `build` job.
+#
+# CI gate: the `checks` job calls ci.yml (ruff, ty, the tests, Vale, workflow lint)
+# beside `build` on every run that builds, and the `ci` job passes only when `checks`
+# and `build` both passed. `ci` is the check for the `dev` and `main` rulesets to
+# require. The `publish-corpus-branch` job needs `checks` to pass, and
+# `publish-site-corpus` needs `ci` to pass.
 #
 # Freshness: a merge in a source repository reaches the staging corpus within minutes when
 # that repository sends a `source-docs-updated` `repository_dispatch` with the client
@@ -20,9 +26,9 @@
 # on a source merge"). The hourly `schedule` run covers repositories that send nothing, such
 # as package repositories outside the organisation. Both runs build from the default
 # branch, `dev`. A run that finds the corpus unchanged leaves the `corpus` branch alone
-# (the commit step finds no diff), and `dfo-docs-publish` finds the live version serving
+# (the commit finds no diff), and `dfo-docs-publish` finds the live version serving
 # the same content by its content digest, so an hourly run with nothing new writes no
-# version and leaves `current.json` alone. The commit step compares `manifest.json`
+# version and leaves `current.json` alone. The commit compares `manifest.json`
 # without its build fields, so a rebuild of the same pages commits nothing.
 #
 # Every step that can fail captures its exit status into an output, because a step runs
@@ -31,16 +37,19 @@
 # lychee's, below.
 #
 # Sources: every registered repository is public, so the build clones them all anonymously
-# and the job holds no secret beyond the workflow token that publishes the `corpus` branch.
+# and the `build` job holds a read-only workflow token. The workflow grants no permission
+# itself. Each job states its own, and `publish-corpus-branch`, which pushes the `corpus`
+# branch, is the only job that can write to the repository.
 #
 # Branches: `dev` is the integration branch and the only one that publishes the `corpus`
-# branch. A pull request into `dev` or `main` runs everything except the publish steps.
+# branch. A pull request into `dev` or `main` runs CI and the build and publishes
+# nothing. A draft pull request runs every job a ready one does.
 #
 # Site corpus: the build also writes the corpus in the layout docs/contracts/docs-corpus.md
 # defines (`--site-out`). On `dev`, the `publish-site-corpus` job uploads it to the
 # staging bucket with `dfo-docs-publish` and moves that bucket's `current.json`, from
-# GitHub Environment `corpus-staging`. It runs only when the build job passed, so a
-# failed build or link check leaves the bucket alone. It records the version staging
+# GitHub Environment `corpus-staging`. It runs only when the `ci` job passed, so a
+# failed check, build or link check leaves the bucket alone. It records the version staging
 # serves after the run, the version staging's `good.json` marks (written by
 # `dfo-docs-publish mark-good` after a smoke test passes), and their archive SHA-256s in
 # the `staged-version` artifact. A `workflow_dispatch` on `dev` with `mark_good_version`
@@ -64,8 +73,6 @@
 # staging bucket's name, and its publisher account needs read access to that bucket. The
 # publisher account's Workload Identity binding admits only that branch together with
 # that environment.
-#
-# A draft pull request skips the build; marking it ready starts the run.
 name: Build and publish corpus
 
 on:
@@ -73,7 +80,7 @@ on:
     branches: [dev, main]
   pull_request:
     branches: [dev, main]
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
     inputs:
       publish_branch:
@@ -120,23 +127,33 @@ on:
 # then run while a publish is in flight; if that publish records `good.json` just before
 # the mark and uploads its artifact just after, `promote` refuses the stale record, and
 # dispatching the mark again fixes it.
+# ci.yml declares no group of its own, so this group covers the `checks` jobs too.
 concurrency:
   group: dfo-docs-build-${{ github.ref }}${{ (inputs.mark_good_version || inputs.mark_good_sha256) && '-mark-good' || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
+  # `main` promotes what staging published (see `promote-site-corpus`) and a mark
+  # dispatch marks a staging version good (see `mark-good`); neither builds or checks
+  # anything. A pull request into `main` runs both.
+  checks:
+    if: github.ref != 'refs/heads/main' && !(inputs.mark_good_version || inputs.mark_good_sha256)
+    # actionlint 1.7.12 rejects zizmor's preferred `$/` form, so the path stays relative.
+    uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository]
+    permissions:
+      contents: read
+
   build:
-    # `main` promotes what staging published (see `promote-site-corpus`) and builds
-    # nothing; a pull request into `main` builds and checks.
-    if: github.event.pull_request.draft != true && github.ref != 'refs/heads/main' && !(inputs.mark_good_version || inputs.mark_good_sha256)
+    if: github.ref != 'refs/heads/main' && !(inputs.mark_good_version || inputs.mark_good_sha256)
     runs-on: ubuntu-latest
-    env:
-      # Every place that needs the publish branch's name reads this variable, so a
-      # `workflow_dispatch` can rehearse a failure against a throwaway branch.
-      PUBLISH_BRANCH: ${{ inputs.publish_branch || 'corpus' }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      # 'true' only when the `corpus` artifact was uploaded.
+      corpus_ok: ${{ steps.corpus.outputs.corpus_ok }}
     steps:
       - name: Log what started the run
         env:
@@ -151,19 +168,20 @@ jobs:
           fi
 
       - name: Check out dfo-docs
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.0.0
+        uses: astral-sh/setup-uv@ae62891fec2bb8e7d6c99fc78c9fec3a63790f8d # v10.0.0
+        with:
+          version: "0.13.10"
 
       - name: Set up Python 3.13
         run: uv python install '3.13'
 
       - name: Install dependencies
         run: uv sync --frozen
-
-      - name: Run tests
-        run: uv run pytest -q
 
       - name: Build the roadmap and the corpus
         id: build
@@ -181,7 +199,7 @@ jobs:
           echo "status=$build_status" >> "$GITHUB_OUTPUT"
 
       - name: Install lychee
-        uses: taiki-e/install-action@v2
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: lychee@0.24.2
 
@@ -190,10 +208,12 @@ jobs:
         # A build exit of 1 or 2 writes no published/corpus/, so lychee is skipped and a
         # missing directory does not obscure the build's own error. Captured the same
         # way as the build's own status above, for the same bash -e reason.
+        env:
+          BUILD_STATUS: ${{ steps.build.outputs.status }}
         run: |
           set -uo pipefail
           if [ ! -d published/corpus ]; then
-            echo "published/corpus does not exist (build status ${{ steps.build.outputs.status }}); skipping the link check."
+            echo "published/corpus does not exist (build status $BUILD_STATUS); skipping the link check."
             echo "status=skipped" >> "$GITHUB_OUTPUT"
           elif lychee --config lychee.toml published/corpus/; then
             echo "status=0" >> "$GITHUB_OUTPUT"
@@ -202,12 +222,136 @@ jobs:
           fi
 
       # A pull request build runs every step above this one, so the build, the guards and
-      # the link check all gate the merge. This step writes the `corpus` branch, and a
-      # pull request or a run from another branch must not move it, so it stops there.
-      - name: Publish corpus and manifest to the corpus branch
+      # the link check all gate the merge. The corpus is good on a build exit of 0 or 3
+      # with lychee passing; on `dev` outside a pull request it goes to the
+      # `publish-corpus-branch` job, which writes the `corpus` branch. Hidden files are
+      # kept, since that job replaces `corpus/` on the branch whole.
+      - name: Keep the corpus for the corpus branch
         if: (steps.build.outputs.status == '0' || steps.build.outputs.status == '3') && steps.lychee.outputs.status == '0' && github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: corpus
+          path: |
+            published/corpus/
+            published/manifest.json
+            published/manifest.schema.json
+          include-hidden-files: true
+          if-no-files-found: error
+          # publish-corpus-branch's newer-run check reads these artifacts, so every run keeps
+          # them for the same time.
+          retention-days: 7
+          # A re-run of this job uploads again under the same name.
+          overwrite: true
+
+      - name: Record that the corpus is kept
+        id: corpus
+        if: (steps.build.outputs.status == '0' || steps.build.outputs.status == '3') && steps.lychee.outputs.status == '0' && github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'
+        run: echo "corpus_ok=true" >> "$GITHUB_OUTPUT"
+
+      # The site corpus exists only when everything passed (build exit 0), and the
+      # final step below fails the job, which skips `publish-site-corpus`, on a link
+      # check failure.
+      - name: Keep the site corpus for the publish job
+        if: steps.build.outputs.status == '0' && github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site-corpus
+          path: published-site/
+          if-no-files-found: error
+          retention-days: 7
+          # A re-run of this job uploads again under the same name.
+          overwrite: true
+
+      # Every step above captures its own exit status into an output, so the corpus
+      # artifact is kept when only the site corpus failed. Nothing above this point
+      # fails the job on its own, so this is the one place that does, and it must run
+      # whether or not an earlier step's condition skipped it.
+      - name: Fail the job on a build or link-check problem
+        if: always()
+        env:
+          build_status: ${{ steps.build.outputs.status }}
+          lychee_status: ${{ steps.lychee.outputs.status }}
+        run: |
+          if [ "$lychee_status" = "skipped" ]; then
+            lychee_detail="lychee skipped (published/corpus does not exist)"
+          else
+            lychee_detail="lychee exited $lychee_status"
+          fi
+          if [ "$build_status" != "0" ] || [ "$lychee_status" != "0" ]; then
+            echo "::error::build exited $build_status, $lychee_detail."
+            exit 1
+          fi
+
+  # The check for the `dev` and `main` rulesets to require. A skipped required check
+  # counts as passed, so this job runs whatever `checks` and `build` concluded and
+  # fails unless both passed. A build exit of 3 fails `build`, so it fails this job too.
+  ci:
+    if: always() && github.ref != 'refs/heads/main' && !(inputs.mark_good_version || inputs.mark_good_sha256)
+    needs: [checks, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "$RESULTS"
+          jq -e 'all(. == "success")' <<< "$RESULTS"
+
+  # Writes the `corpus` branch from the `corpus` artifact. It needs `checks` to pass and
+  # the corpus to be good, whatever the site corpus did, so a build exit of 3 still
+  # moves the branch while `build` and `ci` fail. A pull request or a run from another
+  # branch must not move it.
+  #
+  # A re-run of this job downloads its own run's artifact, which a newer run may have
+  # superseded, so it refuses when a newer run built a corpus or published the branch.
+  # Run ids only increase, so "newer" is a larger run id, which also orders two builds of
+  # the same `dev` commit. Every publish commit records its run in a `Build-Run-Id`
+  # trailer. A newer run that found nothing to commit leaves no trailer, so the job also
+  # reads the run ids of unexpired `corpus` artifacts from `dev`. Both corpus artifacts
+  # keep the same retention, so a newer run's artifact outlives any older one a re-run
+  # could still download.
+  publish-corpus-branch:
+    needs: [checks, build]
+    if: >-
+      !cancelled() && needs.checks.result == 'success' && needs.build.outputs.corpus_ok == 'true'
+      && github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    env:
+      # Every place that needs the publish branch's name reads this variable, so a
+      # `workflow_dispatch` can rehearse a failure against a throwaway branch.
+      PUBLISH_BRANCH: ${{ inputs.publish_branch || 'corpus' }}
+    steps:
+      - name: Fetch the corpus
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: corpus
+          path: published
+
+      - name: Refuse a corpus a newer run built
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          newest=$(gh api --paginate "repos/$GH_REPO/actions/artifacts?name=corpus&per_page=100" \
+            --jq '.artifacts[] | select(.expired | not) | select(.workflow_run.head_branch == "dev") | .workflow_run.id' \
+            | sort -n | tail -n 1)
+          if [ -n "$newest" ] && [ "$newest" -gt "$RUN_ID" ]; then
+            echo "::error::Run $newest built a newer corpus than this run ($RUN_ID), so this run leaves the $PUBLISH_BRANCH branch alone."
+            exit 1
+          fi
+
+      - name: Publish corpus and manifest to the corpus branch
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.run_id }}
         run: |
           set -euo pipefail
 
@@ -215,15 +359,20 @@ jobs:
           git clone --quiet "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" /tmp/corpus-publish
           cd /tmp/corpus-publish
 
-          # The commit below happens in this clone, not in the workspace checkout, so
-          # the identity has to be set here (repo-local is enough; it's a fresh clone
-          # that's deleted at the end of the job). Setting it before the `cd` above, in
-          # the workspace checkout, configures a different repository and leaves this
-          # clone with no identity, which git rejects with an "empty ident name" error.
+          # The commit below happens in this clone, so the identity is set here, after
+          # the `cd`. A repo-local identity is enough, because the clone is fresh and is
+          # deleted at the end of the job. Without it git rejects the commit with an
+          # "empty ident name" error.
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
-          if ! git checkout "$PUBLISH_BRANCH" 2>/dev/null; then
+          if git checkout "$PUBLISH_BRANCH" 2>/dev/null; then
+            published_run=$(git log -1 --format='%(trailers:key=Build-Run-Id,valueonly)' | tr -d '[:space:]')
+            if [ -n "$published_run" ] && [ "$published_run" -gt "$RUN_ID" ]; then
+              echo "::error::Run $published_run published the $PUBLISH_BRANCH branch after this run ($RUN_ID) built its corpus, so this run leaves the branch alone."
+              exit 1
+            fi
+          else
             git checkout --orphan "$PUBLISH_BRANCH"
             git rm -rf . > /dev/null 2>&1 || true
           fi
@@ -250,46 +399,16 @@ jobs:
           if git diff --cached --quiet; then
             echo "Nothing changed; $PUBLISH_BRANCH branch already matches this build."
           else
-            git commit -m "Publish from ${GITHUB_SHA}"
+            git commit -m "Publish from ${GITHUB_SHA}" -m "Build-Run-Id: ${RUN_ID}"
             git push origin "$PUBLISH_BRANCH"
           fi
 
-      # The site corpus exists only when everything passed (build exit 0), and the
-      # final step below fails the job, which skips `publish-site-corpus`, on a link
-      # check failure.
-      - name: Keep the site corpus for the publish job
-        if: steps.build.outputs.status == '0' && github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'
-        uses: actions/upload-artifact@v7
-        with:
-          name: site-corpus
-          path: published-site/
-          if-no-files-found: error
-          retention-days: 7
-
-      # Every step above captures its own exit status into an output, so the corpus
-      # branch publishes when only the site corpus failed. Nothing above this point
-      # fails the job on its own, so this is the one place that does, and it must run
-      # whether or not an earlier step's condition skipped it.
-      - name: Fail the job on a build or link-check problem
-        if: always()
-        run: |
-          build_status="${{ steps.build.outputs.status }}"
-          lychee_status="${{ steps.lychee.outputs.status }}"
-          if [ "$lychee_status" = "skipped" ]; then
-            lychee_detail="lychee skipped (published/corpus does not exist)"
-          else
-            lychee_detail="lychee exited $lychee_status"
-          fi
-          if [ "$build_status" != "0" ] || [ "$lychee_status" != "0" ]; then
-            echo "::error::build exited $build_status, $lychee_detail."
-            exit 1
-          fi
-
   publish-site-corpus:
-    needs: build
+    needs: [build, ci]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'
     runs-on: ubuntu-latest
     environment: corpus-staging
+    timeout-minutes: 10
     permissions:
       contents: read
       id-token: write
@@ -300,12 +419,14 @@ jobs:
       good_sha256: ${{ steps.publish.outputs.good_sha256 }}
     steps:
       - name: Check out dfo-docs
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.0.0
+        uses: astral-sh/setup-uv@ae62891fec2bb8e7d6c99fc78c9fec3a63790f8d # v10.0.0
+        with:
+          version: "0.13.10"
 
       - name: Set up Python 3.13
         run: uv python install '3.13'
@@ -314,13 +435,13 @@ jobs:
         run: uv sync --frozen
 
       - name: Fetch the site corpus
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: site-corpus
           path: published-site
 
       - name: Authenticate to Google
-        uses: google-github-actions/auth@v3
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ vars.DOCS_PUBLISHER_SERVICE_ACCOUNT }}
@@ -362,7 +483,7 @@ jobs:
           echo "Staging serves $VERSION (archive SHA-256 $SHA256); good.json marks ${GOOD_VERSION:-no version}." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the staged version for promotion
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: staged-version
           path: staged-version.json
@@ -376,6 +497,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && (inputs.mark_good_version || inputs.mark_good_sha256)
     runs-on: ubuntu-latest
     environment: corpus-staging
+    timeout-minutes: 10
     permissions:
       contents: read
       id-token: write
@@ -397,12 +519,14 @@ jobs:
           fi
 
       - name: Check out dfo-docs
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.0.0
+        uses: astral-sh/setup-uv@ae62891fec2bb8e7d6c99fc78c9fec3a63790f8d # v10.0.0
+        with:
+          version: "0.13.10"
 
       - name: Set up Python 3.13
         run: uv python install '3.13'
@@ -411,7 +535,7 @@ jobs:
         run: uv sync --frozen
 
       - name: Authenticate to Google
-        uses: google-github-actions/auth@v3
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ vars.DOCS_PUBLISHER_SERVICE_ACCOUNT }}
@@ -445,7 +569,7 @@ jobs:
           echo "Marked $GOOD_VERSION good on staging (archive SHA-256 $GOOD_SHA256); staging serves $VERSION. The next release promotes $GOOD_VERSION." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the staged version for promotion
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: staged-version
           path: staged-version.json
@@ -457,6 +581,7 @@ jobs:
   staged-version:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && !(inputs.mark_good_version || inputs.mark_good_sha256)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       actions: read
       contents: read
@@ -498,17 +623,20 @@ jobs:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && !(inputs.mark_good_version || inputs.mark_good_sha256)
     runs-on: ubuntu-latest
     environment: corpus-production
+    timeout-minutes: 10
     permissions:
       contents: read
       id-token: write
     steps:
       - name: Check out dfo-docs
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.0.0
+        uses: astral-sh/setup-uv@ae62891fec2bb8e7d6c99fc78c9fec3a63790f8d # v10.0.0
+        with:
+          version: "0.13.10"
 
       - name: Set up Python 3.13
         run: uv python install '3.13'
@@ -517,7 +645,7 @@ jobs:
         run: uv sync --frozen
 
       - name: Authenticate to Google
-        uses: google-github-actions/auth@v3
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ vars.DOCS_PUBLISHER_SERVICE_ACCOUNT }}
