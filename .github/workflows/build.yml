@@ -1,8 +1,9 @@
 # Fetches every enabled source, normalises it, checks the roadmap, builds the manifest,
 # the corpus and the site corpus, runs the guards, checks links, and publishes. The site
 # corpus, which carries the roadmap (docs/contracts/docs-corpus.md, "Roadmap"), goes to
-# the staging bucket; `corpus/` and `manifest.json` go to the `corpus` branch, which
-# registry-health.yml checks for external link rot.
+# the staging bucket; `corpus/`, `manifest.json` and `manifest.schema.json` go to the
+# `corpus` branch, which registry-health.yml checks for external link rot and where
+# the manifest schema's `$id` points.
 #
 # `scripts/build.py` returns one of four exit codes (src/dfo_docs/cli.py's main): 0
 # (everything built), 1 (the roadmap failed, or something before the corpus did), 2 (the
@@ -72,9 +73,9 @@ on:
     inputs:
       publish_branch:
         description: >-
-          The branch to publish corpus/ and manifest.json to. Defaults to `corpus`, the
-          branch registry-health.yml checks; point this at a throwaway branch to
-          rehearse a publish without touching it.
+          The branch to publish corpus/, manifest.json and manifest.schema.json to.
+          Defaults to `corpus`, the branch registry-health.yml checks; point this at a
+          throwaway branch to rehearse a publish without touching it.
         required: false
         default: corpus
       ignore_pause:

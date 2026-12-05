@@ -7,7 +7,8 @@
   "properties": {
     "schema_version": {
       "type": "integer",
-      "description": "The compatibility signal for this index, versioned independently of the manifest and of the track documents. Adding an optional field keeps it. Removing a field, renaming one, or changing what a field means bumps it. Adding or removing a track leaves it alone, since tracks are data here rather than a fixed enum."
+      "description": "The compatibility signal for this index, versioned independently of the manifest and of the track documents. Adding an optional field keeps it. Removing a field, renaming one, or changing what a field means bumps it. Adding or removing a track leaves it alone, since tracks are data here rather than a fixed enum.",
+      "const": 1
     },
     "generated_at": {
       "type": "string",
@@ -45,7 +46,8 @@
         },
         "label": {
           "type": "string",
-          "description": "The tab's display text, in sentence case. Change it freely, since `id` is what anything stored keys on."
+          "description": "The tab's display text, in sentence case. Change it freely, since `id` is what anything stored keys on.",
+          "minLength": 1
         },
         "description": {
           "type": "string",

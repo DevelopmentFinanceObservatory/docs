@@ -14,12 +14,15 @@ what the generator actually emits; this file is what keeps each pair honest.
 
 from __future__ import annotations
 
+import copy
 import json
 import os
+import shutil
 import subprocess
 from importlib import resources
 from pathlib import Path
 
+import pytest
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import best_match
 
@@ -32,7 +35,7 @@ from dfo_docs.models import (
     Source,
     SourceKind,
 )
-from dfo_docs.roadmap import load_roadmap, roadmap_documents
+from dfo_docs.roadmap import RoadmapError, load_roadmap, roadmap_documents
 
 COMMIT_DATE = "2026-08-14T16:43:28+00:00"
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -327,3 +330,65 @@ def test_roadmap_track_released_entry_without_released_on_fails_validation():
     }
     validator = Draft202012Validator(_roadmap_track_schema())
     assert not validator.is_valid(invalid)
+
+
+def _real_roadmap_documents() -> dict[str, dict]:
+    index_refs, tracks = load_roadmap(REPO_ROOT / "roadmap")
+    return roadmap_documents(
+        index_refs,
+        tracks,
+        generated_at="2026-12-05T09:00:00Z",
+        generator_commit="4c7344877f0a5d79721509237cf89308a128e79f",
+    )
+
+
+def _empty_track_label(documents: dict[str, dict]) -> tuple[str, dict]:
+    index = copy.deepcopy(documents["roadmap.json"])
+    index["tracks"][0]["label"] = ""
+    return "roadmap.json", index
+
+
+def _released_without_released_on(documents: dict[str, dict]) -> tuple[str, dict]:
+    track = copy.deepcopy(documents["roadmap/data.json"])
+    released = next(e for e in track["entries"] if e["status"] == "released")
+    del released["released_on"]
+    return "roadmap/data.json", track
+
+
+def _empty_category_label(documents: dict[str, dict]) -> tuple[str, dict]:
+    track = copy.deepcopy(documents["roadmap/data.json"])
+    track["categories"][0]["label"] = ""
+    return "roadmap/data.json", track
+
+
+@pytest.mark.parametrize(
+    "edit",
+    [_empty_track_label, _released_without_released_on, _empty_category_label],
+)
+def test_schemas_refuse_real_output_the_site_refuses(edit):
+    """The website's reader (src/lib/roadmap/corpusRoadmap.ts) refuses each of these
+    edits of real output, so the published schemas must refuse them too."""
+    relative, document = edit(_real_roadmap_documents())
+    schema = (
+        _roadmap_schema() if relative == "roadmap.json" else _roadmap_track_schema()
+    )
+    assert not Draft202012Validator(schema).is_valid(document)
+
+
+def test_build_refuses_a_roadmap_its_schemas_refuse(tmp_path):
+    """An empty label passes the YAML loader; the schema check in
+    `roadmap_documents` stops it before anything is written."""
+    shutil.copytree(REPO_ROOT / "roadmap", tmp_path / "roadmap")
+    index_file = tmp_path / "roadmap" / "index.yaml"
+    index_file.write_text(index_file.read_text().replace("label: Data", 'label: ""', 1))
+    index_refs, tracks = load_roadmap(tmp_path / "roadmap")
+
+    with pytest.raises(
+        RoadmapError, match=r"roadmap\.json breaks roadmap\.schema\.json"
+    ):
+        roadmap_documents(
+            index_refs,
+            tracks,
+            generated_at="2026-12-05T09:00:00Z",
+            generator_commit=None,
+        )

@@ -204,7 +204,8 @@ def _check_roadmap(*, repo_root: Path) -> _Roadmap | None:
     """Load and guard the roadmap. Returns it, or `None` when a guard found an error.
 
     `load_roadmap` raises `RoadmapError` on a missing `roadmap/` directory or
-    malformed YAML, which propagates to `main`'s catch-all.
+    malformed YAML, and `roadmap_documents` on a document that breaks its published
+    schema; either propagates to `main`'s catch-all.
     """
     roadmap_dir = repo_root / _ROADMAP_DIR
     index, tracks = load_roadmap(roadmap_dir)
@@ -218,6 +219,14 @@ def _check_roadmap(*, repo_root: Path) -> _Roadmap | None:
     _report_roadmap(findings)
     if guard_failed(findings):
         return None
+    # The documents the build will write, checked against the published schemas
+    # before any source is fetched. Build fields take their final values later.
+    roadmap_documents(
+        index,
+        tracks,
+        generated_at=datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        generator_commit=None,
+    )
     print(f"Roadmap: {len(index)} track(s) checked.")
     return _Roadmap(index=index, tracks=tracks)
 

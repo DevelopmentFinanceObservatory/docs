@@ -3,9 +3,10 @@
 Follows `registry.load_sources` for shape: `yaml.safe_load`, `describe_yaml_error` for
 a parse failure, and a domain-specific error naming the file and the offending field.
 
-Validation here is structural rather than `jsonschema`-based, since `jsonschema` is a
-dev-only dependency; the emitted artefacts are checked against the published schemas
-in tests/test_schema.py. Three rules the published schemas cannot express on their own
+The loader checks the YAML's structure and names the file and field at fault.
+`roadmap_documents` then validates every document it emits against its published
+schema (src/dfo_docs/schema/), so the build refuses any roadmap the schemas refuse and
+the site, which reads the same schemas, never meets one. Three rules the published schemas cannot express on their own
 because they span more than one document -- a track named in the index having a
 document whose own `track` agrees, a category an entry names being declared in its own
 track, and entry ids being unique across all tracks together -- are build guards
@@ -20,13 +21,19 @@ carries at `roadmap.json` and `roadmap/<track>.json` (docs/contracts/docs-corpus
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from functools import cache
+from importlib import resources
 from pathlib import Path
 from typing import Any
 
 import yaml
+from jsonschema import Draft202012Validator, FormatChecker
+from jsonschema.exceptions import best_match
+from jsonschema.protocols import Validator
 
 from dfo_docs.models import (
     ROADMAP_INDEX_SCHEMA_VERSION,
@@ -362,7 +369,30 @@ def roadmap_documents(
                 "entries": [_entry_json(entry) for entry in content.entries],
             }
         )
+    for relative, document in documents.items():
+        _check_schema(relative, document)
     return documents
+
+
+@cache
+def _validator(schema_file: str) -> Validator:
+    text = (resources.files("dfo_docs") / "schema" / schema_file).read_text("utf-8")
+    return Draft202012Validator(json.loads(text), format_checker=FormatChecker())
+
+
+def _check_schema(relative: str, document: dict[str, object]) -> None:
+    """Raise `RoadmapError` when `document` breaks the published schema for its
+    path: roadmap.schema.json for `roadmap.json`, roadmap-track.schema.json for a
+    track document."""
+    schema_file = (
+        "roadmap.schema.json"
+        if relative == ROADMAP_INDEX_FILE
+        else "roadmap-track.schema.json"
+    )
+    error = best_match(_validator(schema_file).iter_errors(document))
+    if error is not None:
+        at = "/".join(str(part) for part in error.absolute_path) or "(root)"
+        raise RoadmapError(f"{relative} breaks {schema_file} at {at}: {error.message}")
 
 
 def _without_none(raw: dict[str, object]) -> dict[str, object]:
