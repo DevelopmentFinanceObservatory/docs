@@ -1,7 +1,0 @@
-extends: occurrence
-message: "Split this sentence: it runs past 35 words."
-link: https://github.com/DevelopmentFinanceObservatory/docs/blob/dev/docs/style-guide.md#sentences
-level: warning
-scope: sentence
-max: 35
-token: \b(\w+)\b

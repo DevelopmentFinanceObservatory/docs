@@ -86,12 +86,8 @@ repos:
     hooks:
       - id: codespell
         args: [--write-changes]
-        # The Vale spelling list and its fixtures spell words the British way
-        # on purpose.
         exclude: |
           (?x)^(
-            styles/DFO/Spelling\.yml|
-            tests/fixtures/vale/Spelling/.*|
             .*\.lock|
             .*\.parquet|
             .*\.feather
@@ -107,12 +103,21 @@ repos:
 
   # ---------------------------------------------------------------------------
   # Prose style on hub pages and roadmap entries (.vale.ini, docs/style-guide.md). Keep the rev in
-  # step with VALE_VERSION in .github/workflows/ci.yml. The golang hook builds
-  # Vale from source at this tag, so the first run takes a minute.
+  # step with VALE_VERSION in .github/workflows/ci.yml and vale-version in
+  # .github/workflows/prose.yml. The golang hook builds Vale from source at this
+  # tag, so the first run takes a minute. `vale sync` installs the Prose package
+  # that .vale.ini pins before the check runs. A Vale built from source cannot tell
+  # which release to fetch grammars from, so VALE_GRAMMARS_URL names it.
   # ---------------------------------------------------------------------------
   - repo: https://github.com/vale-cli/vale
     rev: v3.29.0
     hooks:
+      - id: vale
+        alias: vale-sync
+        name: vale sync
+        entry: env VALE_GRAMMARS_URL=https://github.com/vale-cli/vale/releases/download/v3.29.0 vale sync
+        pass_filenames: false
+        always_run: true
       - id: vale
         files: ^(content/hub/.*\.md|roadmap/(ai-tools|data|platform)\.yaml)$
       # Vale skips front matter values nested in a mapping, so this runs

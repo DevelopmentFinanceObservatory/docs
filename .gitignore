@@ -40,3 +40,15 @@ AGENTS.md
 # Raw data must not be committed
 data/raw/*
 !data/raw/.gitkeep
+
+# Vale styles installed by `vale sync` from the package in .vale.ini. The Roadmap
+# view and the Local vocabulary belong to this repository.
+/styles/*
+!/styles/config/
+/styles/config/*
+!/styles/config/views/
+/styles/config/views/*
+!/styles/config/views/Roadmap.yml
+!/styles/config/vocabularies/
+/styles/config/vocabularies/*
+!/styles/config/vocabularies/Local/
