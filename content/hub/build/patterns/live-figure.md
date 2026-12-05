@@ -5,7 +5,7 @@ status: draft
 blocks: [start/use-the-website, build/embed, data/versions]
 ---
 
-# A live figure in your article
+# A live number in your article
 
 ## The problem
 

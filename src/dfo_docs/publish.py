@@ -14,7 +14,7 @@ while `good.json` is absent; a failure there is reported as a warning, since the
 publish has happened.
 
 Each version carries a content digest (`content_digest`): the SHA-256 of what the site
-serves from it, leaving out the build fields of `corpus.json`. `current.json` and
+serves from it, leaving out the build fields of `corpus.json` and the roadmap files. `current.json` and
 `version.json` record it as `content_sha256`, and a publish whose corpus has the live
 version's digest writes nothing, so hourly builds of unchanged sources add no versions.
 
@@ -69,6 +69,7 @@ import requests
 from google.auth.transport.requests import AuthorizedSession
 
 from dfo_docs.guards import Finding, Severity, guard_failed
+from dfo_docs.roadmap import is_roadmap_file
 from dfo_docs.site_checks import (
     BASELINE_FILE,
     REQUIRED_PAGES_FILE,
@@ -371,12 +372,19 @@ def read_corpus(root: Path) -> Corpus:
             problems.append(f"{relative} is a symlink")
         elif not path.is_file():
             continue
-        elif path.suffix == ".md" or path.name == META_FILE or relative == CORPUS_FILE:
+        elif (
+            path.suffix == ".md"
+            or path.name == META_FILE
+            or relative == CORPUS_FILE
+            or is_roadmap_file(relative)
+        ):
             archived.append(relative)
         elif path.suffix in _SERVED_SUFFIXES:
             served.append(relative)
         else:
-            problems.append(f"{relative} is not a page, a meta.json, or a skill zip")
+            problems.append(
+                f"{relative} is not a page, a meta.json, a roadmap file, or a skill zip"
+            )
     if problems:
         raise PublishError(
             "the corpus holds files the contract refuses: " + "; ".join(problems)
@@ -401,7 +409,8 @@ def _redirects(meta: dict[str, object]) -> tuple[Redirect, ...]:
 
 
 def build_archive(corpus: Corpus) -> bytes:
-    """A gzip tar of the corpus's pages, `meta.json` files and `corpus.json`.
+    """A gzip tar of the corpus's pages, `meta.json` files, `corpus.json` and roadmap
+    files.
 
     Entries are sorted and carry no time or owner, so the same corpus gives the same
     bytes and the same SHA-256.
@@ -570,21 +579,23 @@ def content_digest(
     """The SHA-256 of what the site serves from a version.
 
     It covers every archived page and `meta.json` by name and bytes, `corpus.json`
-    without its build fields (`version`, `generated_at`, `generator_commit`), and every
-    file under `files/`. Two builds of the same sources at different times, or from
-    different dfo-docs commits that write the same files, share it.
+    and the roadmap files without their build fields (`version`, `generated_at`,
+    `generator_commit`), and every file under `files/`. Two builds of the same sources
+    at different times, or from different dfo-docs commits that write the same files,
+    share it.
 
     Args:
-        archived: The archive's files by name: pages, `meta.json` files and
-            `corpus.json`.
+        archived: The archive's files by name: pages, `meta.json` files,
+            `corpus.json` and the roadmap files.
         served: The version's `files/` objects by name below `files/`.
 
     Raises:
-        PublishError: `corpus.json` is not a JSON object.
+        PublishError: `corpus.json` or a roadmap file is not a JSON object.
     """
     entries: list[tuple[str, str, str]] = []
     for name, data in archived.items():
-        served_bytes = _served_corpus_json(data) if name == CORPUS_FILE else data
+        built = name == CORPUS_FILE or is_roadmap_file(name)
+        served_bytes = _without_build_fields(name, data) if built else data
         entries.append(("archive", name, hashlib.sha256(served_bytes).hexdigest()))
     entries.extend(
         ("files", name, hashlib.sha256(data).hexdigest())
@@ -593,13 +604,13 @@ def content_digest(
     return hashlib.sha256(json.dumps(sorted(entries)).encode()).hexdigest()
 
 
-def _served_corpus_json(data: bytes) -> bytes:
+def _without_build_fields(name: str, data: bytes) -> bytes:
     try:
         meta = json.loads(data)
     except json.JSONDecodeError as exc:
-        raise PublishError(f"{CORPUS_FILE} is not JSON: {exc}") from exc
+        raise PublishError(f"{name} is not JSON: {exc}") from exc
     if not isinstance(meta, dict):
-        raise PublishError(f"{CORPUS_FILE} is not a JSON object")
+        raise PublishError(f"{name} is not a JSON object")
     kept = {key: value for key, value in meta.items() if key not in _BUILD_FIELDS}
     return json.dumps(kept, sort_keys=True).encode()
 

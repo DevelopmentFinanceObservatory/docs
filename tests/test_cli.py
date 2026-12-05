@@ -18,7 +18,6 @@ from pathlib import Path
 
 import pytest
 
-from dfo_docs import cli
 from dfo_docs.cli import main
 
 COMMIT_DATE = "2026-08-14T16:43:28+00:00"
@@ -328,8 +327,7 @@ def test_nav_drift_error_fails_before_manifest_and_publishes_nothing(
     exit_code = main(["--out", str(out_dir)])
     output = capsys.readouterr().out
 
-    # A corpus-half failure: the roadmap fixture is sound and already published by
-    # the time nav drift is caught, so this is 2, not 1 (see dfo_docs.cli.main).
+    # A corpus failure with a sound roadmap: 2, not 1 (see dfo_docs.cli.main).
     assert exit_code == 2
     assert "missing.md" in output
     assert "[error]" in output
@@ -372,7 +370,7 @@ def test_guard_failure_leaves_previous_publish_untouched(chdir: Path):
 
     exit_code = main(["--out", str(out_dir)])
 
-    # A corpus-half failure with a sound roadmap: 2, not 1 (see dfo_docs.cli.main).
+    # A corpus failure with a sound roadmap: 2, not 1 (see dfo_docs.cli.main).
     assert exit_code == 2
     # The old publish is untouched: still the sentinel, not a fresh corpus/manifest.
     assert (out_dir / "corpus" / "sentinel.txt").is_file()
@@ -398,21 +396,20 @@ def test_no_guards_skips_directive_guard_but_not_nav_drift(chdir: Path):
         hub_yaml=_hub_yaml_mounting("drifted"),
     )
     exit_code = main(["--out", str(chdir / "out2"), "--no-guards"])
-    # Nav drift is a corpus-half failure with a sound roadmap: 2, not 1.
+    # Nav drift is a corpus failure with a sound roadmap: 2, not 1.
     assert exit_code == 2
 
 
-# --- the roadmap and the corpus are two independent artefacts -----------------------
+# --- the roadmap is checked before any source is fetched ---------------------------
 
 
 def test_roadmap_guard_failure_returns_1_and_publishes_nothing(
     chdir: Path, capsys: pytest.CaptureFixture
 ):
-    """The roadmap runs ahead of the corpus and is validated in full before either
-    artefact is written. An entry naming a category its own track does not declare
-    is caught by `dfo_docs.guards.check_roadmap_categories`, so the run stops there
-    before the corpus is ever reached: exit 1, and nothing is published at all, not
-    even the roadmap."""
+    """The roadmap is validated in full before the corpus stage starts. An entry
+    naming a category its own track does not declare is caught by
+    `dfo_docs.guards.check_roadmap_categories`, so the run stops there: exit 1, and
+    nothing is published."""
     repo = _sound_repo(chdir)
     _write_registry(
         chdir,
@@ -439,46 +436,9 @@ def test_roadmap_guard_failure_returns_1_and_publishes_nothing(
     assert not out_dir.exists()
 
 
-def test_roadmap_write_failure_leaves_out_dir_without_roadmap_files(
-    chdir: Path, monkeypatch: pytest.MonkeyPatch
-):
-    """A failure partway through writing the roadmap (here, a `SchemaError` from
-    `dfo_docs.cli._load_schema_bytes`, raised after `roadmap.json` and every
-    `roadmap/<track>.json` would already have been written) must still leave `out_dir`
-    with none of the roadmap's files in it: `_write_roadmap` stages everything and
-    moves it into `out_dir` only once every file has been written (see
-    `dfo_docs.cli._write_roadmap` and `_publish_roadmap`)."""
-    repo = _sound_repo(chdir)
-    _write_registry(
-        chdir,
-        sources_yaml=_sources_yaml("sound", repo),
-        hub_yaml=_hub_yaml_mounting("sound"),
-    )
-    out_dir = chdir / "out"
-
-    real_load_schema_bytes = cli._load_schema_bytes
-
-    def _raise_on_roadmap_schema(filename: str) -> bytes:
-        if filename == cli._ROADMAP_INDEX_SCHEMA_FILE:
-            raise cli.SchemaError(f"{filename} is missing")
-        return real_load_schema_bytes(filename)
-
-    monkeypatch.setattr(cli, "_load_schema_bytes", _raise_on_roadmap_schema)
-
-    exit_code = main(["--out", str(out_dir)])
-
-    assert exit_code == 1
-    assert not (out_dir / "roadmap.json").exists()
-    assert not (out_dir / "roadmap" / "data.json").exists()
-    assert not (out_dir / "roadmap.schema.json").exists()
-    assert not (out_dir / "roadmap-track.schema.json").exists()
-    assert not out_dir.exists()
-
-
-def test_corpus_failure_returns_2_having_published_the_roadmap(chdir: Path):
-    """A corpus-half failure (nav drift here) must not hold back an otherwise sound
-    roadmap: the roadmap publishes unconditionally and first, and only the corpus's
-    own exit code moves to 2."""
+def test_corpus_failure_returns_2_and_publishes_nothing(chdir: Path):
+    """A corpus failure (nav drift here) returns 2 and writes nothing: the roadmap
+    reaches the site only inside the site corpus."""
     repo = _drifted_repo(chdir)
     _write_registry(
         chdir,
@@ -490,11 +450,7 @@ def test_corpus_failure_returns_2_having_published_the_roadmap(chdir: Path):
     exit_code = main(["--out", str(out_dir)])
 
     assert exit_code == 2
-    assert (out_dir / "roadmap.json").is_file()
-    assert (out_dir / "roadmap" / "data.json").is_file()
-    assert (out_dir / "roadmap.schema.json").is_file()
-    assert (out_dir / "roadmap-track.schema.json").is_file()
-    assert not (out_dir / "manifest.json").exists()
+    assert not out_dir.exists()
 
 
 # --- a NormaliseError is reported cleanly, not as a traceback -----------------------
@@ -513,8 +469,7 @@ def test_normalise_error_is_reported_cleanly_not_as_a_traceback(
     exit_code = main(["--out", str(chdir / "out")])
     output = capsys.readouterr().err
 
-    # A NormaliseError raised during the corpus half, with a sound roadmap already
-    # published: 2, not 1.
+    # A NormaliseError raised during the corpus stage, with a sound roadmap: 2, not 1.
     assert exit_code == 2
     assert output.startswith("error: ")
     assert "MISSING.md" in output

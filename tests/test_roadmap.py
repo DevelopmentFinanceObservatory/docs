@@ -136,6 +136,18 @@ def test_malformed_index_yaml_names_the_file(tmp_path):
         load_roadmap(roadmap_dir)
 
 
+def test_track_id_meta_is_reserved(tmp_path):
+    roadmap_dir = _write_track(
+        tmp_path,
+        "meta",
+        "track: meta\ncategories: []\nentries: []\n",
+        index_ids=("meta",),
+    )
+
+    with pytest.raises(RoadmapError, match="reserved"):
+        load_roadmap(roadmap_dir)
+
+
 def test_malformed_track_yaml_names_the_file(tmp_path):
     roadmap_dir = _write_track(
         tmp_path,
