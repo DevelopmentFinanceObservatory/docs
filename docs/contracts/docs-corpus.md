@@ -30,7 +30,7 @@ The corpus holds five kinds of file:
 - `roadmap.json` at the root and one `roadmap/<track>.json` per roadmap track (see [Roadmap](#roadmap)).
 - Files the site serves as they are, at their path under `/docs`. The skill zips are the only such files.
 
-The build refuses any `.mdx`, `.js`, `.ts` or other `.json` file. `@fumadocs/local-md` compiles `.mdx` with `new Function` and imports `meta.js` and `meta.ts` as code, and the corpus gathers pages from repositories under three GitHub owners. The site passes `include: ['**/*.md', '**/meta.json']` to `localMd()`, so `local-md` reads nothing else, and the site reads `corpus.json` and the roadmap files on its own.
+The build refuses any `.mdx`, `.js` or `.ts` file, and any `.json` file other than `meta.json`, `corpus.json` and the roadmap files. `@fumadocs/local-md` compiles `.mdx` with `new Function` and imports `meta.js` and `meta.ts` as code, and the corpus gathers pages from repositories under three GitHub owners. The site passes `include: ['**/*.md', '**/meta.json']` to `localMd()`, so `local-md` reads nothing else, and the site reads `corpus.json` and the roadmap files on its own.
 
 ## Pages
 

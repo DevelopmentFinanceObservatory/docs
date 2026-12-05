@@ -50,7 +50,7 @@ _INDEX_FILE = "index.yaml"
 # a track document's path there, `roadmap/<track>.json`.
 ROADMAP_INDEX_FILE = "roadmap.json"
 
-_TRACK_FILE_RE = re.compile(r"^roadmap/[a-z0-9]+(-[a-z0-9]+)*\.json$")
+_TRACK_FILE_RE = re.compile(r"^roadmap/(?!meta\.json$)[a-z0-9]+(-[a-z0-9]+)*\.json$")
 _INDEX_REQUIRED_FIELDS = ("id", "label")
 _TRACK_REQUIRED_FIELDS = ("track", "categories", "entries")
 _CATEGORY_REQUIRED_FIELDS = ("id", "label")
@@ -133,6 +133,10 @@ def _load_index(path: Path) -> tuple[RoadmapTrackRef, ...]:
 
         track_id = row["id"]
         _validate_id(path, "id", track_id)
+        if track_id == "meta":
+            # roadmap/meta.json is the name the site corpus gives a docs
+            # folder's meta file.
+            raise RoadmapError(f"{path}: the track id 'meta' is reserved")
         if track_id in seen_ids:
             raise RoadmapError(f"{path}: duplicate track id {track_id!r}")
         seen_ids.add(track_id)
