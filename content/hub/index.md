@@ -21,8 +21,8 @@ home:
         - data/how-the-dfo-answers
         - data/when-it-cannot-answer
     - name: API and embeds
-      title: Put DFO data in your page or code
-      lede: Embed live charts, call the API from the SDKs or over HTTP, or connect an agent.
+      title: Use DFO data in your page or code
+      lede: Embed live charts, use the API and SDKs, or connect an agent.
       pages:
         - start/quickstart
         - build/embed
@@ -30,7 +30,7 @@ home:
         - build/build-an-agent
   connect:
     title: Connect your AI assistant
-    text: Add the DFO to your assistant with one address. You can use the MCP server without an account or token.
+    text: Add the DFO to your AI assistant
     pages:
       - start/connect-an-assistant
       - build/build-an-agent
