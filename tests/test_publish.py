@@ -911,8 +911,11 @@ def test_cli_promotes_between_local_directories(tmp_path):
         return dict(line.split("=", 1) for line in outputs.read_text().splitlines())
 
     assert staged()["good_version"] == ""
-    assert main(["mark-good", "--bucket", str(staging_dir)]) == 0
-    marked = staged()
+    outputs = tmp_path / "mark-good-outputs"
+    mark = ["mark-good", "--bucket", str(staging_dir), "--outputs", str(outputs)]
+    assert main(mark) == 0
+    marked = dict(line.split("=", 1) for line in outputs.read_text().splitlines())
+    assert marked["good_version"] == marked["version"] == V1
     promote = ["promote", *buckets, "--repo-root", str(tmp_path)]
 
     code = main(
