@@ -52,11 +52,16 @@
 # failed check, build or link check leaves the bucket alone. It records the version staging
 # serves after the run, the version staging's `good.json` marks (written by
 # `dfo-docs-publish mark-good` after a smoke test passes), and their archive SHA-256s in
-# the `staged-version` artifact. While the staging bucket holds `paused.json` (written by `dfo-docs-publish
+# the `staged-version` artifact. A `workflow_dispatch` on `dev` with `mark_good_version`
+# and `mark_good_sha256` builds nothing: the `mark-good` job, from the same environment,
+# marks that version good on staging and uploads a `staged-version` artifact recording
+# the mark, so the next release promotes it. While the staging bucket holds `paused.json` (written by `dfo-docs-publish
 # restore`), the publish writes nothing and says why; a `workflow_dispatch` with
 # `ignore_pause` set publishes anyway. A push to `main` builds nothing: the
 # `staged-version` job reads the newest `staged-version` artifact from a `dev` run before
 # any approval and takes the version marked good there, failing when staging has none.
+# It holds no Google credentials, since the publisher accounts admit only their own
+# branch and environment, so the artifact is how a mark reaches it.
 # The `promote-site-corpus` job, from Environment `corpus-production` and after its
 # approval, promotes exactly that version with `dfo-docs-publish promote`, which refuses
 # it if staging's archive of it has another SHA-256 or staging's `good.json` marks
@@ -92,6 +97,19 @@ on:
         type: boolean
         required: false
         default: false
+      mark_good_version:
+        description: >-
+          On dev only: mark this staging version good (for example
+          20261205T120422Z-7d59e84) after its smoke test passes, and record the mark
+          for the next release. Builds nothing. Needs mark_good_sha256.
+        required: false
+        default: ""
+      mark_good_sha256:
+        description: >-
+          The SHA-256 the marked version's archive must have, from staging's
+          current.json or the publish job's summary.
+        required: false
+        default: ""
   schedule:
     - cron: "17 * * * *"
   repository_dispatch:
@@ -104,26 +122,31 @@ on:
 # last one queued) and the last merge always publishes. The run in flight is never
 # cancelled. A `main` run waiting for the production approval holds only the `main`
 # group, so `dev` builds keep publishing to staging meanwhile. A new push to a pull
-# request cancels the run it supersedes, since a pull request build writes nothing.
+# request cancels the run it supersedes, since a pull request build writes nothing. A
+# mark dispatch has a group of its own, so a queued build never replaces it. A mark can
+# then run while a publish is in flight; if that publish records `good.json` just before
+# the mark and uploads its artifact just after, `promote` refuses the stale record, and
+# dispatching the mark again fixes it.
 # ci.yml declares no group of its own, so this group covers the `checks` jobs too.
 concurrency:
-  group: dfo-docs-build-${{ github.ref }}
+  group: dfo-docs-build-${{ github.ref }}${{ (inputs.mark_good_version || inputs.mark_good_sha256) && '-mark-good' || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions: {}
 
 jobs:
-  # `main` promotes what staging published (see `promote-site-corpus`) and builds or
-  # checks nothing. A pull request into `main` runs both.
+  # `main` promotes what staging published (see `promote-site-corpus`) and a mark
+  # dispatch marks a staging version good (see `mark-good`); neither builds or checks
+  # anything. A pull request into `main` runs both.
   checks:
-    if: github.ref != 'refs/heads/main'
+    if: github.ref != 'refs/heads/main' && !(inputs.mark_good_version || inputs.mark_good_sha256)
     # actionlint 1.7.12 rejects zizmor's preferred `$/` form, so the path stays relative.
     uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository]
     permissions:
       contents: read
 
   build:
-    if: github.ref != 'refs/heads/main'
+    if: github.ref != 'refs/heads/main' && !(inputs.mark_good_version || inputs.mark_good_sha256)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -214,6 +237,8 @@ jobs:
             published/manifest.schema.json
           include-hidden-files: true
           if-no-files-found: error
+          # publish-corpus-branch's newer-run check reads these artifacts, so every run keeps
+          # them for the same time.
           retention-days: 7
           # A re-run of this job uploads again under the same name.
           overwrite: true
@@ -261,7 +286,7 @@ jobs:
   # counts as passed, so this job runs whatever `checks` and `build` concluded and
   # fails unless both passed. A build exit of 3 fails `build`, so it fails this job too.
   ci:
-    if: always() && github.ref != 'refs/heads/main'
+    if: always() && github.ref != 'refs/heads/main' && !(inputs.mark_good_version || inputs.mark_good_sha256)
     needs: [checks, build]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -278,6 +303,15 @@ jobs:
   # the corpus to be good, whatever the site corpus did, so a build exit of 3 still
   # moves the branch while `build` and `ci` fail. A pull request or a run from another
   # branch must not move it.
+  #
+  # A re-run of this job downloads its own run's artifact, which a newer run may have
+  # superseded, so it refuses when a newer run built a corpus or published the branch.
+  # Run ids only increase, so "newer" is a larger run id, which also orders two builds of
+  # the same `dev` commit. Every publish commit records its run in a `Build-Run-Id`
+  # trailer. A newer run that found nothing to commit leaves no trailer, so the job also
+  # reads the run ids of unexpired `corpus` artifacts from `dev`. Both corpus artifacts
+  # keep the same retention, so a newer run's artifact outlives any older one a re-run
+  # could still download.
   publish-corpus-branch:
     needs: [checks, build]
     if: >-
@@ -286,6 +320,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      actions: read
       contents: write
     env:
       # Every place that needs the publish branch's name reads this variable, so a
@@ -298,9 +333,25 @@ jobs:
           name: corpus
           path: published
 
+      - name: Refuse a corpus a newer run built
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          newest=$(gh api --paginate "repos/$GH_REPO/actions/artifacts?name=corpus&per_page=100" \
+            --jq '.artifacts[] | select(.expired | not) | select(.workflow_run.head_branch == "dev") | .workflow_run.id' \
+            | sort -n | tail -n 1)
+          if [ -n "$newest" ] && [ "$newest" -gt "$RUN_ID" ]; then
+            echo "::error::Run $newest built a newer corpus than this run ($RUN_ID), so this run leaves the $PUBLISH_BRANCH branch alone."
+            exit 1
+          fi
+
       - name: Publish corpus and manifest to the corpus branch
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.run_id }}
         run: |
           set -euo pipefail
 
@@ -315,7 +366,13 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
-          if ! git checkout "$PUBLISH_BRANCH" 2>/dev/null; then
+          if git checkout "$PUBLISH_BRANCH" 2>/dev/null; then
+            published_run=$(git log -1 --format='%(trailers:key=Build-Run-Id,valueonly)' | tr -d '[:space:]')
+            if [ -n "$published_run" ] && [ "$published_run" -gt "$RUN_ID" ]; then
+              echo "::error::Run $published_run published the $PUBLISH_BRANCH branch after this run ($RUN_ID) built its corpus, so this run leaves the branch alone."
+              exit 1
+            fi
+          else
             git checkout --orphan "$PUBLISH_BRANCH"
             git rm -rf . > /dev/null 2>&1 || true
           fi
@@ -342,7 +399,7 @@ jobs:
           if git diff --cached --quiet; then
             echo "Nothing changed; $PUBLISH_BRANCH branch already matches this build."
           else
-            git commit -m "Publish from ${GITHUB_SHA}"
+            git commit -m "Publish from ${GITHUB_SHA}" -m "Build-Run-Id: ${RUN_ID}"
             git push origin "$PUBLISH_BRANCH"
           fi
 
@@ -433,10 +490,96 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
+  # Marks a staging version good after its smoke test passes, then records the mark in a
+  # `staged-version` artifact. That artifact is the newest from a `dev` run, so the next
+  # push to `main` promotes the marked version without waiting for another build.
+  mark-good:
+    if: github.event_name == 'workflow_dispatch' && (inputs.mark_good_version || inputs.mark_good_sha256)
+    runs-on: ubuntu-latest
+    environment: corpus-staging
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check the ref, version and hash
+        env:
+          REF: ${{ github.ref }}
+          VERSION: ${{ inputs.mark_good_version }}
+          SHA256: ${{ inputs.mark_good_sha256 }}
+        run: |
+          set -euo pipefail
+          if [ "$REF" != "refs/heads/dev" ]; then
+            echo "::error::Marks staging good only from dev; this run is on $REF."
+            exit 1
+          fi
+          if ! [[ "$VERSION" =~ ^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{7}$ && "$SHA256" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::mark_good_version must look like 20261205T120422Z-7d59e84 and mark_good_sha256 must be 64 hex characters."
+            exit 1
+          fi
+
+      - name: Check out dfo-docs
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@ae62891fec2bb8e7d6c99fc78c9fec3a63790f8d # v10.0.0
+        with:
+          version: "0.13.10"
+
+      - name: Set up Python 3.13
+        run: uv python install '3.13'
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Authenticate to Google
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.DOCS_PUBLISHER_SERVICE_ACCOUNT }}
+
+      # mark-good refuses a version staging does not hold or whose archive has another
+      # SHA-256, and then writes the live and marked versions to the step outputs.
+      - name: Mark the version good
+        id: mark
+        env:
+          DOCS_CORPUS_BUCKET: ${{ vars.DOCS_CORPUS_BUCKET }}
+          VERSION: ${{ inputs.mark_good_version }}
+          SHA256: ${{ inputs.mark_good_sha256 }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DOCS_CORPUS_BUCKET" ]; then
+            echo "::error::DOCS_CORPUS_BUCKET is not set in this GitHub Environment; run dfo-infra's scripts/handoff.sh <env> docs-corpus."
+            exit 1
+          fi
+          uv run dfo-docs-publish mark-good --bucket "gs://$DOCS_CORPUS_BUCKET" --version "$VERSION" --sha256 "$SHA256" --outputs "$GITHUB_OUTPUT"
+
+      - name: Record the staged version
+        env:
+          VERSION: ${{ steps.mark.outputs.version }}
+          SHA256: ${{ steps.mark.outputs.sha256 }}
+          GOOD_VERSION: ${{ steps.mark.outputs.good_version }}
+          GOOD_SHA256: ${{ steps.mark.outputs.good_sha256 }}
+        run: |
+          set -euo pipefail
+          jq -n --arg version "$VERSION" --arg sha256 "$SHA256" --arg good_version "$GOOD_VERSION" --arg good_sha256 "$GOOD_SHA256" \
+            '{version: $version, sha256: $sha256, good_version: $good_version, good_sha256: $good_sha256}' > staged-version.json
+          echo "Marked $GOOD_VERSION good on staging (archive SHA-256 $GOOD_SHA256); staging serves $VERSION. The next release promotes $GOOD_VERSION." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the staged version for promotion
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: staged-version
+          path: staged-version.json
+          if-no-files-found: error
+          retention-days: 90
+
   # Runs before any approval, so the version and hash it finds are fixed when the
   # approver sees them in this job's summary. It needs no Google credentials.
   staged-version:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && !(inputs.mark_good_version || inputs.mark_good_sha256)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -464,7 +607,7 @@ jobs:
           version=$(jq -r '.good_version // ""' staged/staged-version.json)
           sha256=$(jq -r '.good_sha256 // ""' staged/staged-version.json)
           if [ -z "$version" ]; then
-            echo "::error::Staging has no version marked good as of run $run_id. Run dfo-docs-publish mark-good on the staging bucket after its smoke test passes, then wait for the next dev run to record it."
+            echo "::error::Staging has no version marked good as of run $run_id. After its smoke test passes, run this workflow on dev with mark_good_version and mark_good_sha256."
             exit 1
           fi
           if ! [[ "$version" =~ ^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{7}$ && "$sha256" =~ ^[0-9a-f]{64}$ ]]; then
@@ -477,7 +620,7 @@ jobs:
 
   promote-site-corpus:
     needs: staged-version
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && !(inputs.mark_good_version || inputs.mark_good_sha256)
     runs-on: ubuntu-latest
     environment: corpus-production
     timeout-minutes: 10

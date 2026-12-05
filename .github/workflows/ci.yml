@@ -79,7 +79,8 @@ jobs:
     permissions:
       contents: read
     env:
-      # Keep in step with the vale hook's rev in .pre-commit-config.yaml.
+      # Keep in step with the Vale version prose-vale pins at the ci-tools commit
+      # in .pre-commit-config.yaml.
       VALE_VERSION: "3.29.0"
       VALE_SHA256: 00356ae1bacd1160aa415664f3ed0d34ce9ef5319c61d31123a97366ea1a2f64
     steps:
@@ -97,11 +98,11 @@ jobs:
           tar -xzf "$archive" -C "$RUNNER_TEMP/vale"
           echo "$RUNNER_TEMP/vale" >> "$GITHUB_PATH"
 
+      - name: Install the Prose package
+        run: vale sync --plain-progress
+
       - name: Check hub pages and roadmap entries
         run: vale content/hub roadmap/ai-tools.yaml roadmap/data.yaml roadmap/platform.yaml
-
-      - name: Check the rule samples
-        run: python3 scripts/check_vale_fixtures.py
 
       - name: Install uv
         uses: astral-sh/setup-uv@ae62891fec2bb8e7d6c99fc78c9fec3a63790f8d # v10.0.0
