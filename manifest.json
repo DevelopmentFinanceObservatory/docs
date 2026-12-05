@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "generated_at": "2026-12-05T11:19:52Z",
-  "generator_commit": "1b610e91ebebdea4a61be54af23202a52612deee",
+  "generated_at": "2026-12-05T12:54:48Z",
+  "generator_commit": "b7a20fd93513f83d7948a102838c0382cab9c85b",
   "nav": [
     {
       "id": "hub",
@@ -950,7 +950,7 @@
       "description": "Download seven development finance datasets with ODA Reader and use Python functions for filtering, bulk files, caching and schema translation.",
       "source_repo": "ONEcampaign/oda_reader",
       "source_path": "docs/docs/index.md",
-      "source_commit": "148170a27b00b8582152272340e48bf15bc34667",
+      "source_commit": "de5290be5d3731e0078e499a46a7cd6e61273457",
       "last_modified": "2026-10-13T13:35:44Z",
       "corpus_path": "corpus/oda_reader/index.md"
     },
@@ -962,7 +962,7 @@
       "description": "Understand the access problems ODA Reader addresses, compare it with direct downloads and SDMX libraries, and decide when another tool fits better.",
       "source_repo": "ONEcampaign/oda_reader",
       "source_path": "docs/docs/why-oda-reader.md",
-      "source_commit": "148170a27b00b8582152272340e48bf15bc34667",
+      "source_commit": "de5290be5d3731e0078e499a46a7cd6e61273457",
       "last_modified": "2026-10-13T13:35:44Z",
       "corpus_path": "corpus/oda_reader/why-oda-reader.md"
     },
@@ -974,7 +974,7 @@
       "description": "Install ODA Reader with uv or pip, download a year of DAC1 data, filter it by donor, and fetch DAC2a.",
       "source_repo": "ONEcampaign/oda_reader",
       "source_path": "docs/docs/getting-started.md",
-      "source_commit": "148170a27b00b8582152272340e48bf15bc34667",
+      "source_commit": "de5290be5d3731e0078e499a46a7cd6e61273457",
       "last_modified": "2026-12-04T16:00:43Z",
       "corpus_path": "corpus/oda_reader/getting-started.md"
     },
@@ -986,7 +986,7 @@
       "description": "What each of the seven datasets holds, from DAC1 aggregates to CRS project data and AidData, with the download function and an example for each.",
       "source_repo": "ONEcampaign/oda_reader",
       "source_path": "docs/docs/datasets.md",
-      "source_commit": "148170a27b00b8582152272340e48bf15bc34667",
+      "source_commit": "de5290be5d3731e0078e499a46a7cd6e61273457",
       "last_modified": "2026-10-27T21:09:58Z",
       "corpus_path": "corpus/oda_reader/datasets.md"
     },
@@ -998,7 +998,7 @@
       "description": "Filter ODA Reader downloads by dimension, combine values and filters, find valid codes, and diagnose empty or slow queries.",
       "source_repo": "ONEcampaign/oda_reader",
       "source_path": "docs/docs/filtering.md",
-      "source_commit": "148170a27b00b8582152272340e48bf15bc34667",
+      "source_commit": "de5290be5d3731e0078e499a46a7cd6e61273457",
       "last_modified": "2026-10-13T13:35:44Z",
       "corpus_path": "corpus/oda_reader/filtering.md"
     },
@@ -1010,7 +1010,7 @@
       "description": "Download the full CRS, DAC1, DAC2b, Multisystem and AidData files, stream the CRS and Multisystem files in chunks to save memory, and handle their .Stat schema.",
       "source_repo": "ONEcampaign/oda_reader",
       "source_path": "docs/docs/bulk-downloads.md",
-      "source_commit": "148170a27b00b8582152272340e48bf15bc34667",
+      "source_commit": "de5290be5d3731e0078e499a46a7cd6e61273457",
       "last_modified": "2026-11-04T11:49:46Z",
       "corpus_path": "corpus/oda_reader/bulk-downloads.md"
     },
@@ -1022,7 +1022,7 @@
       "description": "Configure API and bulk-file caches, change cache locations, clear stored data, and set request limits for OECD calls.",
       "source_repo": "ONEcampaign/oda_reader",
       "source_path": "docs/docs/caching.md",
-      "source_commit": "148170a27b00b8582152272340e48bf15bc34667",
+      "source_commit": "de5290be5d3731e0078e499a46a7cd6e61273457",
       "last_modified": "2026-10-28T10:05:38Z",
       "corpus_path": "corpus/oda_reader/caching.md"
     },
@@ -1034,7 +1034,7 @@
       "description": "How the pre_process and dotstat_codes options convert Data Explorer API columns and codes to the OECD.Stat schema, and which mode to pick.",
       "source_repo": "ONEcampaign/oda_reader",
       "source_path": "docs/docs/schema-translation.md",
-      "source_commit": "148170a27b00b8582152272340e48bf15bc34667",
+      "source_commit": "de5290be5d3731e0078e499a46a7cd6e61273457",
       "last_modified": "2026-10-13T13:35:44Z",
       "corpus_path": "corpus/oda_reader/schema-translation.md"
     },
@@ -1046,7 +1046,7 @@
       "description": "Fetch OECD DAC codelists such as purpose codes, recipients and provider agencies as snapshots, read their keys, and reconcile them against stored versions.",
       "source_repo": "ONEcampaign/oda_reader",
       "source_path": "docs/docs/codelists.md",
-      "source_commit": "148170a27b00b8582152272340e48bf15bc34667",
+      "source_commit": "de5290be5d3731e0078e499a46a7cd6e61273457",
       "last_modified": "2026-10-13T13:35:44Z",
       "corpus_path": "corpus/oda_reader/codelists.md"
     },
@@ -1058,7 +1058,7 @@
       "description": "Check codelist function signatures, snapshot attributes, frame columns, reconciliation results, module constants and exceptions.",
       "source_repo": "ONEcampaign/oda_reader",
       "source_path": "docs/docs/codelists-reference.md",
-      "source_commit": "148170a27b00b8582152272340e48bf15bc34667",
+      "source_commit": "de5290be5d3731e0078e499a46a7cd6e61273457",
       "last_modified": "2026-10-13T13:35:44Z",
       "corpus_path": "corpus/oda_reader/codelists-reference.md"
     },
@@ -1070,7 +1070,7 @@
       "description": "Map the 26 OECD codelist ids to names and fetch functions, and identify the contract that covers each codelist.",
       "source_repo": "ONEcampaign/oda_reader",
       "source_path": "docs/docs/codelist-ids.md",
-      "source_commit": "148170a27b00b8582152272340e48bf15bc34667",
+      "source_commit": "de5290be5d3731e0078e499a46a7cd6e61273457",
       "last_modified": "2026-10-13T13:35:44Z",
       "corpus_path": "corpus/oda_reader/codelist-ids.md"
     },
@@ -1082,7 +1082,7 @@
       "description": "Build SDMX filters with QueryBuilder, pin dataflow versions, tune rate limits, combine queries, and debug failed downloads.",
       "source_repo": "ONEcampaign/oda_reader",
       "source_path": "docs/docs/advanced.md",
-      "source_commit": "148170a27b00b8582152272340e48bf15bc34667",
+      "source_commit": "de5290be5d3731e0078e499a46a7cd6e61273457",
       "last_modified": "2026-10-27T20:51:05Z",
       "corpus_path": "corpus/oda_reader/advanced.md"
     },
