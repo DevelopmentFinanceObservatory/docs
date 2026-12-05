@@ -105,6 +105,13 @@ repos:
     hooks:
       - id: actionlint
 
+  # Static security audit of workflows (unpinned actions, template injection, excessive permissions).
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: v1.33.1
+    hooks:
+      - id: zizmor
+        args: [--offline]
+
   # ---------------------------------------------------------------------------
   # Prose style on hub pages and roadmap entries (.vale.ini, docs/style-guide.md). Keep the rev in
   # step with VALE_VERSION in .github/workflows/ci.yml. The golang hook builds

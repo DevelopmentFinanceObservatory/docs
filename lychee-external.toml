@@ -1,0 +1,15 @@
+# Link-checking config for registry-health.yml's monthly external link-rot check over
+# the `corpus` branch. lychee reads `lychee.toml` from the working directory when no
+# `--config` is given, and that file is offline, so this run names this file instead.
+#
+# Only http and https links are checked; build.yml's offline pass covers links between
+# corpus pages. Root-relative links such as `/studio` are mapped under the placeholder
+# `site-root` and skipped, as in lychee.toml. Sites such as oecd.org and imf.org answer
+# automated requests with 403 and rate-limit with 429, so both count as reachable; rot
+# shows as 404, 410 or a failed connection.
+
+no_progress = true
+scheme = ["https", "http"]
+root_dir = "site-root"
+exclude = ["/site-root/"]
+accept = ["200..=299", "403", "429"]
