@@ -11,22 +11,31 @@ document whose own `track` agrees, a category an entry names being declared in i
 track, and entry ids being unique across all tracks together -- are build guards
 (`dfo_docs.guards`).
 
-Mirrors `manifest.build_pages`'s split between content and envelope: this module
-returns each document's own content, and leaves the run's shared envelope fields
-(`schema_version`, `generated_at`, `generator_commit`), identical across the index and
-every track, for `cli.py` to add once, at emission.
+`load_roadmap` returns each document's own content. `roadmap_documents` adds the
+run's shared envelope fields (`schema_version`, `generated_at`, `generator_commit`),
+identical across the index and every track, and gives the documents the site corpus
+carries at `roadmap.json` and `roadmap/<track>.json` (docs/contracts/docs-corpus.md,
+"Roadmap").
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from dfo_docs.models import EntryStatus, RoadmapCategory, RoadmapEntry, RoadmapTrackRef
+from dfo_docs.models import (
+    ROADMAP_INDEX_SCHEMA_VERSION,
+    ROADMAP_TRACK_SCHEMA_VERSION,
+    EntryStatus,
+    RoadmapCategory,
+    RoadmapEntry,
+    RoadmapTrackRef,
+)
 from dfo_docs.yaml_errors import describe_yaml_error
 
 _ID_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
@@ -36,10 +45,21 @@ _ENTRY_ID_MAX_LENGTH = 64
 _PROVENANCE_RE = re.compile(r"^provenance/[A-Za-z0-9]+$")
 
 _INDEX_FILE = "index.yaml"
+
+# The roadmap index's path in the site corpus, beside `corpus.json`, and the pattern of
+# a track document's path there, `roadmap/<track>.json`.
+ROADMAP_INDEX_FILE = "roadmap.json"
+
+_TRACK_FILE_RE = re.compile(r"^roadmap/[a-z0-9]+(-[a-z0-9]+)*\.json$")
 _INDEX_REQUIRED_FIELDS = ("id", "label")
 _TRACK_REQUIRED_FIELDS = ("track", "categories", "entries")
 _CATEGORY_REQUIRED_FIELDS = ("id", "label")
 _ENTRY_REQUIRED_FIELDS = ("id", "title", "description", "status")
+
+
+def is_roadmap_file(relative: str) -> bool:
+    """True for the roadmap index or a track document, by its path in the site corpus."""
+    return relative == ROADMAP_INDEX_FILE or bool(_TRACK_FILE_RE.match(relative))
 
 
 class RoadmapError(ValueError):
@@ -297,3 +317,77 @@ def _read_yaml(path: Path) -> Any:
         return yaml.safe_load(text)
     except yaml.YAMLError as exc:
         raise RoadmapError(f"{path}: {describe_yaml_error(exc)}") from exc
+
+
+def roadmap_documents(
+    index: Sequence[RoadmapTrackRef],
+    tracks: Mapping[str, RoadmapTrackContent],
+    *,
+    generated_at: str,
+    generator_commit: str | None,
+) -> dict[str, dict[str, object]]:
+    """The roadmap index and every track document, by path in the site corpus.
+
+    `roadmap.json` lists the tracks in tab order, and each track's document sits at
+    the `file` its index entry names. `generated_at` and `generator_commit` are the
+    build's own, the values `corpus.json` carries, so every document of one build
+    shares them. A field without a value is left out.
+    """
+    documents: dict[str, dict[str, object]] = {
+        ROADMAP_INDEX_FILE: _without_none(
+            {
+                "schema_version": ROADMAP_INDEX_SCHEMA_VERSION,
+                "generated_at": generated_at,
+                "generator_commit": generator_commit,
+                "tracks": [_track_ref_json(ref) for ref in index],
+            }
+        )
+    }
+    for ref in index:
+        content = tracks[ref.id]
+        documents[ref.file] = _without_none(
+            {
+                "schema_version": ROADMAP_TRACK_SCHEMA_VERSION,
+                "generated_at": generated_at,
+                "generator_commit": generator_commit,
+                "track": content.track,
+                "categories": [
+                    {"id": category.id, "label": category.label}
+                    for category in content.categories
+                ],
+                "entries": [_entry_json(entry) for entry in content.entries],
+            }
+        )
+    return documents
+
+
+def _without_none(raw: dict[str, object]) -> dict[str, object]:
+    return {key: value for key, value in raw.items() if value is not None}
+
+
+def _track_ref_json(ref: RoadmapTrackRef) -> dict[str, object]:
+    return _without_none(
+        {
+            "id": ref.id,
+            "label": ref.label,
+            "description": ref.description,
+            "file": ref.file,
+        }
+    )
+
+
+def _entry_json(entry: RoadmapEntry) -> dict[str, object]:
+    return _without_none(
+        {
+            "id": entry.id,
+            "title": entry.title,
+            "description": entry.description,
+            "categories": list(entry.categories) or None,
+            "status": entry.status.value,
+            "expected": entry.expected,
+            "released_on": entry.released_on,
+            "version": entry.version,
+            "provenance": entry.provenance,
+            "url": entry.url,
+        }
+    )

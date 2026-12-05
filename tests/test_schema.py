@@ -5,10 +5,10 @@ For the manifest: builds an envelope through `manifest.build_pages` and
 `manifest.write_manifest` from fixtures exercising every node kind (`group` with and
 without a landing page, `page`, `external`) and every page kind (`page`, `skill`,
 `external`), then validates the written JSON against
-the published schema. For the roadmap: runs `dfo_docs.cli.main`, the real emission
-path, against this repository's own committed `roadmap/` directory, and validates
-`roadmap.json` and every `roadmap/<track>.json` it writes against their own published
-schemas. A schema validated only against a handwritten example proves nothing about
+the published schema. For the roadmap: emits this repository's own committed
+`roadmap/` directory through `roadmap.roadmap_documents`, the path the build writes
+into the site corpus, and validates `roadmap.json` and every `roadmap/<track>.json`
+against their own published schemas. A schema validated only against a handwritten example proves nothing about
 what the generator actually emits; this file is what keeps each pair honest.
 """
 
@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import subprocess
 from importlib import resources
 from pathlib import Path
@@ -24,7 +23,6 @@ from pathlib import Path
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import best_match
 
-from dfo_docs.cli import main as cli_main
 from dfo_docs.fetch import fetch_source
 from dfo_docs.manifest import build_pages, write_manifest
 from dfo_docs.models import (
@@ -34,6 +32,7 @@ from dfo_docs.models import (
     Source,
     SourceKind,
 )
+from dfo_docs.roadmap import load_roadmap, roadmap_documents
 
 COMMIT_DATE = "2026-08-14T16:43:28+00:00"
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -275,24 +274,19 @@ def test_roadmap_track_schema_is_itself_a_valid_draft_2020_12_schema():
     Draft202012Validator.check_schema(_roadmap_track_schema())
 
 
-def test_real_roadmap_output_validates_against_its_own_schemas(tmp_path: Path):
-    """Runs the real roadmap emission path (`dfo_docs.cli.main`) against a copy of
-    this repository's own committed `roadmap/` directory: real, substantive data for
-    the data track, and the empty-by-design shape for platform and ai-tools.
-
-    `--repo-root` here carries no `sources.yaml`, so the corpus half fails
-    immediately afterwards with exit 2, before touching the network; that failure is
-    irrelevant to this test, since the roadmap has already published unconditionally
-    by that point (see `dfo_docs.cli._run`).
-    """
-    repo_root = tmp_path / "repo"
-    shutil.copytree(REPO_ROOT / "roadmap", repo_root / "roadmap")
-    out_dir = tmp_path / "out"
-
-    exit_code = cli_main(["--out", str(out_dir), "--repo-root", str(repo_root)])
-
-    assert exit_code == 2
-    index = json.loads((out_dir / "roadmap.json").read_text())
+def test_real_roadmap_output_validates_against_its_own_schemas():
+    """Emits this repository's own committed `roadmap/` through `load_roadmap` and
+    `roadmap_documents`, the path the build writes into the site corpus: real,
+    substantive data for the data track, and the empty-by-design shape for platform
+    and ai-tools."""
+    index_refs, tracks = load_roadmap(REPO_ROOT / "roadmap")
+    documents = roadmap_documents(
+        index_refs,
+        tracks,
+        generated_at="2026-12-05T09:00:00Z",
+        generator_commit="4c7344877f0a5d79721509237cf89308a128e79f",
+    )
+    index = documents["roadmap.json"]
 
     index_errors = list(Draft202012Validator(_roadmap_schema()).iter_errors(index))
     assert not index_errors, best_match(index_errors)
@@ -300,13 +294,14 @@ def test_real_roadmap_output_validates_against_its_own_schemas(tmp_path: Path):
 
     track_validator = Draft202012Validator(_roadmap_track_schema())
     for ref in index["tracks"]:
-        track = json.loads((out_dir / ref["file"]).read_text())
+        track = documents[ref["file"]]
         track_errors = list(track_validator.iter_errors(track))
         assert not track_errors, best_match(track_errors)
         assert track["track"] == ref["id"]
 
-    data_track = json.loads((out_dir / "roadmap" / "data.json").read_text())
-    assert data_track["entries"], "the data track's real content should not be empty"
+    assert documents["roadmap/data.json"]["entries"], (
+        "the data track's real content should not be empty"
+    )
 
 
 def test_roadmap_missing_required_field_fails_validation():

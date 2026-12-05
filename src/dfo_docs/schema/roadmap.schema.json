@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/DevelopmentFinanceObservatory/docs/corpus/roadmap.schema.json",
+  "$id": "https://raw.githubusercontent.com/DevelopmentFinanceObservatory/docs/dev/src/dfo_docs/schema/roadmap.schema.json",
   "title": "dfo-docs roadmap index",
-  "description": "The published roadmap.json names the roadmap tracks and says where to fetch each one. It carries no entries. Each track is a separate document validated by roadmap-track.schema.json and owned by the team that owns that part of the product, so a track is edited, reviewed, and published without touching the others. Fetch this file first, render the tabs from it in array order, and load a track's own document when its tab is opened.",
+  "description": "The roadmap.json at the root of the site corpus names the roadmap tracks and says where each one sits. It carries no entries. Each track is a separate document validated by roadmap-track.schema.json and owned by the team that owns that part of the product, so a track is edited, reviewed, and published without touching the others. Read this file first, render the tabs from it in array order, and read each track's own document from the path its entry gives.",
   "type": "object",
   "properties": {
     "schema_version": {
@@ -54,7 +54,7 @@
         "file": {
           "type": "string",
           "pattern": "^roadmap/[a-z0-9]+(-[a-z0-9]+)*\\.json$",
-          "description": "The track document's path relative to the branch root, such as `roadmap/data.json`. Resolve it the way `corpus_path` is resolved in the manifest."
+          "description": "The track document's path relative to the site corpus root, the folder that holds roadmap.json, such as `roadmap/data.json`."
         }
       },
       "required": [

@@ -305,6 +305,8 @@ def test_files_sit_at_their_url_paths(built):
     files = {file for file in files if (site / file).is_file()}
     assert files == {
         "corpus.json",
+        "roadmap.json",
+        "roadmap/data.json",
         "meta.json",
         "index.md",
         "guide/meta.json",
@@ -514,6 +516,20 @@ def test_corpus_json_names_the_version_and_redirects(built):
         "generator_commit": manifest["generator_commit"],
         "redirects": [],
     }
+
+
+def test_roadmap_files_carry_the_corpus_build_fields(built):
+    _, site = built
+    corpus = json.loads((site / "corpus.json").read_text())
+    index = json.loads((site / "roadmap.json").read_text())
+    track = json.loads((site / index["tracks"][0]["file"]).read_text())
+    for document in (index, track):
+        assert document["generated_at"] == corpus["generated_at"]
+        assert document["generator_commit"] == corpus["generator_commit"]
+    assert index["tracks"] == [
+        {"id": "data", "label": "Data", "file": "roadmap/data.json"}
+    ]
+    assert track["track"] == "data"
 
 
 def test_site_out_holding_other_files_is_refused_untouched(tmp_path):
