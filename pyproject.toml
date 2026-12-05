@@ -22,7 +22,7 @@ dfo-docs-build = "dfo_docs.cli:main"
 dfo-docs-publish = "dfo_docs.publish:main"
 
 [build-system]
-requires = ["uv_build>=0.12.3,<0.13"]
+requires = ["uv_build>=0.12.3,<0.14"]
 build-backend = "uv_build"
 
 [dependency-groups]
