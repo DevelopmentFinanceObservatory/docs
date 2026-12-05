@@ -11,6 +11,7 @@ readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
     "google-auth>=2.59.1",
+    "jsonschema>=4.25.0",
     "markdown-it-py>=4.2",
     "PyYAML>=6.0",
     "requests>=2.34.2",
@@ -31,7 +32,6 @@ dev = [
     "ty>=0.0.59",
     "ruff>=0.15.0",
     "pre-commit>=4.6.0",
-    "jsonschema>=4.25.0",
 ]
 
 [tool.ruff]

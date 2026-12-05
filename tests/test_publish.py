@@ -92,9 +92,12 @@ def _corpus(
     redirects: tuple[tuple[str, str], ...] = (),
     extra: dict[str, str] | None = None,
     content: str | None = None,
+    roadmap_title: str = "A released dataset",
 ) -> Path:
     """A site corpus whose skill page carries `content`, the version by default, so
-    each version serves different content unless a test gives two the same."""
+    each version serves different content unless a test gives two the same. Its
+    roadmap files carry the version as their build fields, as a build writes them."""
+    build = {"generated_at": version, "generator_commit": version[-7:]}
     files = {
         "index.md": _HOME,
         "meta.json": json.dumps(
@@ -115,6 +118,32 @@ def _corpus(
                 "contract_version": 1,
                 "version": version,
                 "redirects": [{"from": s, "to": t} for s, t in redirects],
+            }
+        ),
+        "roadmap.json": json.dumps(
+            {
+                "schema_version": 1,
+                **build,
+                "tracks": [
+                    {"id": "data", "label": "Data", "file": "roadmap/data.json"}
+                ],
+            }
+        ),
+        "roadmap/data.json": json.dumps(
+            {
+                "schema_version": 1,
+                **build,
+                "track": "data",
+                "categories": [],
+                "entries": [
+                    {
+                        "id": "crs",
+                        "title": roadmap_title,
+                        "description": "Flows.",
+                        "status": "released",
+                        "released_on": "2026-10-14",
+                    }
+                ],
             }
         ),
         **({} if drop_guide else {"guide/one.md": _PAGE}),
@@ -165,6 +194,8 @@ def test_writes_the_files_then_the_archive_then_the_pointer(tmp_path):
             "guide/one.md",
             "index.md",
             "meta.json",
+            "roadmap.json",
+            "roadmap/data.json",
             "skills/alpha.md",
             "skills/meta.json",
         ]
@@ -453,8 +484,10 @@ def test_hourly_builds_of_the_same_content_leave_one_version(tmp_path):
     assert bucket.writes == []
     assert bucket.objects == before
     assert bucket.versions() == {V1}
-    # Different content publishes as before.
+    # Different content publishes as before, a roadmap change included.
     assert _publish(tmp_path, bucket, V4, content="changed")["version"] == V4
+    changed = _publish(tmp_path, bucket, V5, content="changed", roadmap_title="Other")
+    assert changed["version"] == V5
 
 
 def test_unchanged_content_still_meets_a_new_baseline(tmp_path):
@@ -504,9 +537,10 @@ def test_refuses_a_malformed_redirect_in_corpus_json(tmp_path, redirects):
         read_corpus(root)
 
 
-def test_refuses_a_file_the_contract_does_not_serve(tmp_path):
-    root = _corpus(tmp_path / V1, V1, extra={"skills/page.html": "<p>x</p>"})
-    with pytest.raises(PublishError):
+@pytest.mark.parametrize("name", ["skills/page.html", "notes.json", "roadmap/a/b.json"])
+def test_refuses_a_file_the_contract_does_not_serve(tmp_path, name):
+    root = _corpus(tmp_path / V1, V1, extra={name: "{}"})
+    with pytest.raises(PublishError, match="contract refuses"):
         read_corpus(root)
 
 

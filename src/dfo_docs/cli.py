@@ -1,32 +1,28 @@
 """Argument parsing and the run sequence executed by both `scripts/build.py` and
 `dfo-docs-build`.
 
-Runs the roadmap and the corpus as two independent artefacts, in that order. The
-roadmap reads local files under `roadmap/` and fetches nothing, so every way the docs
-build can fail is caused by something the roadmap does not touch; running it first and
-publishing it unconditionally, ahead of `load_sources`, is what stops a broken
-`sources.yaml` from blocking a roadmap update that has nothing to do with it. Load
-`roadmap/index.yaml` and every `roadmap/<track>.yaml`, run the roadmap's own guards,
-and, only if they pass, write `roadmap.json`, `roadmap/<track>.json`, and both roadmap
-schemas to a staging area and move them into `--out` in one pass. Then load the
-registry and hub, fetch every enabled `docs`- and `skill`-kind source, load each docs
-source's sidecar or each skill source's skills and check it for drift, build the corpus and manifest into a staging area, run the
-guards, and only then move the staged output into place. Runs from the repository
-root; `sources.yaml`, `hub.yaml`, `roadmap/`, and `content/hub/` are all read relative
-to the current directory, matching how the README tells someone to invoke this.
+Loads `roadmap/index.yaml` and every `roadmap/<track>.yaml` first and runs the
+roadmap's own guards, since the roadmap reads local files and fetches nothing: a
+roadmap error stops the run before any source is cloned. Then loads the registry and
+hub, fetches every enabled `docs`- and `skill`-kind source, loads each docs source's
+sidecar or each skill source's skills and checks it for drift, builds the corpus and
+manifest into a staging area, runs the guards, and only then moves the staged output
+into `--out`. With `--site-out`, the site corpus is built from the same pages, the
+roadmap is written into it as `roadmap.json` and `roadmap/<track>.json`
+(docs/contracts/docs-corpus.md, "Roadmap"), and it moves into place once its own
+checks pass. Runs from the repository root; `sources.yaml`, `hub.yaml`, `roadmap/`,
+and `content/hub/` are all read relative to the current directory, matching how the
+README tells someone to invoke this.
 
-Two properties this preserves from the modules it wires together, one scoped per
-artefact rather than to the whole run. Nothing publishes on failure, for either
-artefact on its own: the roadmap is validated in full before a single file of it is
-written, and the corpus and manifest are written to a staging directory and moved into
-`--out` only once every corpus check has passed, regardless of whether the roadmap
-half published this run. Neither half's failure touches what the other already wrote.
-And one run reports every problem in each half it reaches. Nav-drift findings are
-collected across every fetched source, and the guards run once against the whole
-build, rather than either one stopping at the first thing it finds.
+Two properties this preserves from the modules it wires together. Nothing publishes
+on failure: the corpus and manifest are written to a staging directory and moved into
+`--out` only once every corpus check has passed, and the site corpus, roadmap
+included, moves into `--site-out` only once its own checks pass as well. And one run
+reports every problem in each stage it reaches. Nav-drift findings are collected
+across every fetched source, and the guards run once against the whole build, rather
+than either one stopping at the first thing it finds.
 
-See `main` for the exit codes this split produces. The site corpus (`--site-out`)
-publishes only with the corpus, and its own checks hold back only the site corpus.
+See `main` for the exit codes.
 """
 
 from __future__ import annotations
@@ -39,6 +35,7 @@ import sys
 import tempfile
 from collections import Counter
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from importlib import resources
 from pathlib import Path
@@ -59,22 +56,21 @@ from dfo_docs.guards import (
 from dfo_docs.manifest import ManifestError, build_pages, write_manifest
 from dfo_docs.models import (
     FETCHED_KINDS,
-    ROADMAP_INDEX_SCHEMA_VERSION,
-    ROADMAP_TRACK_SCHEMA_VERSION,
     SCHEMA_VERSION,
     Manifest,
     Page,
-    RoadmapCategory,
-    RoadmapEntry,
-    RoadmapIndex,
-    RoadmapTrack,
     RoadmapTrackRef,
     Sidecar,
     SourceKind,
 )
 from dfo_docs.normalise import NormaliseError
 from dfo_docs.registry import RegistryError, enabled_sources, load_hub, load_sources
-from dfo_docs.roadmap import RoadmapError, RoadmapTrackContent, load_roadmap
+from dfo_docs.roadmap import (
+    RoadmapError,
+    RoadmapTrackContent,
+    load_roadmap,
+    roadmap_documents,
+)
 from dfo_docs.sidecar import SidecarError, load_sidecar
 from dfo_docs.site_checks import (
     BASELINE_FILE,
@@ -111,9 +107,14 @@ _SCHEMA_PACKAGE_DIR = "schema"
 _SITE_STAGING_DIR = "site"
 
 _ROADMAP_DIR = "roadmap"
-_ROADMAP_INDEX_FILE = "roadmap.json"
-_ROADMAP_INDEX_SCHEMA_FILE = "roadmap.schema.json"
-_ROADMAP_TRACK_SCHEMA_FILE = "roadmap-track.schema.json"
+
+
+@dataclass(frozen=True)
+class _Roadmap:
+    """The loaded roadmap: the index in tab order, and each track's content by id."""
+
+    index: tuple[RoadmapTrackRef, ...]
+    tracks: Mapping[str, RoadmapTrackContent]
 
 
 class SchemaError(RuntimeError):
@@ -141,18 +142,15 @@ def _load_schema_bytes(filename: str) -> bytes:
 def main(argv: Sequence[str] | None = None) -> int:
     """Run one build. Returns the process exit code.
 
-    The roadmap, the corpus and the site corpus can each fail while the one before
-    it publishes (see the module docstring), so each has its own code.
-
-    0 if the roadmap, the corpus and any site corpus published cleanly. 1 if the
-    roadmap failed to load or its own guards found a `Severity.ERROR`, or if anything before the
-    roadmap is even written failed outright; nothing is published at all. 2 if the
-    roadmap published but the corpus half then failed: any finding is a
-    `Severity.ERROR` (nav drift, a leaked directive, a duplicate id), or fetching or
-    loading the registry failed outright. 3 if the roadmap and the corpus published
-    and the site corpus `--site-out` asks for did not: a site corpus check found an
-    error, or `required-pages.yaml`, `redirects.yaml` or `baseline-urls.yaml` could
-    not be read.
+    0 if the corpus and any site corpus published cleanly. 1 if the roadmap failed to
+    load or its own guards found a `Severity.ERROR`, or if anything else failed
+    before a source was fetched; nothing is published. 2 if the corpus failed: any
+    finding is a `Severity.ERROR` (nav drift, a leaked directive, a duplicate id), or
+    fetching or loading the registry failed outright; nothing is published. 3 if the
+    corpus published and the site corpus `--site-out` asks for did not: a site
+    corpus check found an error, or `required-pages.yaml`, `redirects.yaml` or
+    `baseline-urls.yaml` could not be read. The roadmap reaches the site only inside
+    the site corpus, so it publishes with exit 0 alone.
     """
     args = _parse_args(argv)
     repo_root = args.repo_root or Path.cwd()
@@ -174,22 +172,19 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 def _run(args: argparse.Namespace, *, repo_root: Path) -> int:
-    """Publish the roadmap, then the corpus, each independently.
+    """Check the roadmap, then build the corpus and the site corpus.
 
-    A `RoadmapError` or a `SchemaError` raised while loading or writing the roadmap
-    propagates straight to `main`'s catch-all and returns 1: nothing has been
-    published yet at that point, on either half. Once the roadmap guards have passed
-    and the roadmap itself is written, every exception the corpus half can raise is
-    caught here instead, and returns 2, since the roadmap is already published and a
-    corpus failure gets its own exit code, distinct from a roadmap-stage failure that
-    published nothing.
+    A `RoadmapError` raised while loading the roadmap propagates to `main`'s
+    catch-all and returns 1, as does a roadmap guard error: nothing has been fetched
+    or written yet. Every exception the corpus stage can raise is caught here and
+    returns 2.
     """
-    roadmap_findings = _run_roadmap(repo_root=repo_root, out_dir=args.out)
-    if guard_failed(roadmap_findings):
+    roadmap = _check_roadmap(repo_root=repo_root)
+    if roadmap is None:
         return 1
 
     try:
-        return _run_corpus(args, repo_root=repo_root)
+        return _run_corpus(args, repo_root=repo_root, roadmap=roadmap)
     except (
         RegistryError,
         FetchError,
@@ -205,14 +200,12 @@ def _run(args: argparse.Namespace, *, repo_root: Path) -> int:
         return 2
 
 
-def _run_roadmap(*, repo_root: Path, out_dir: Path) -> list[Finding]:
-    """Load, guard, and publish the roadmap. Returns the guards' own findings.
+def _check_roadmap(*, repo_root: Path) -> _Roadmap | None:
+    """Load and guard the roadmap. Returns it, or `None` when a guard found an error.
 
-    Runs every roadmap guard before writing anything, so a `Severity.ERROR` finding
-    here leaves `out_dir` exactly as it was. `load_roadmap` itself can raise
-    `RoadmapError`, on a missing `roadmap/` directory or malformed YAML, which is not
-    caught here; it propagates to `main`'s catch-all, since that too means nothing
-    below has been written.
+    `load_roadmap` raises `RoadmapError` on a missing `roadmap/` directory or
+    malformed YAML, and `roadmap_documents` on a document that breaks its published
+    schema; either propagates to `main`'s catch-all.
     """
     roadmap_dir = repo_root / _ROADMAP_DIR
     index, tracks = load_roadmap(roadmap_dir)
@@ -225,162 +218,36 @@ def _run_roadmap(*, repo_root: Path, out_dir: Path) -> list[Finding]:
 
     _report_roadmap(findings)
     if guard_failed(findings):
-        return findings
-
-    _write_roadmap(
+        return None
+    # The documents the build will write, checked against the published schemas
+    # before any source is fetched. Build fields take their final values later.
+    roadmap_documents(
         index,
         tracks,
-        out_dir=out_dir,
-        generated_at=_generated_at(),
-        generator_commit=_generator_commit(),
+        generated_at=datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        generator_commit=None,
     )
-    print(f"Roadmap: published {len(index)} track(s) to {out_dir}.")
-    return findings
+    print(f"Roadmap: {len(index)} track(s) checked.")
+    return _Roadmap(index=index, tracks=tracks)
 
 
-def _write_roadmap(
-    index: Sequence[RoadmapTrackRef],
-    tracks: Mapping[str, RoadmapTrackContent],
-    *,
-    out_dir: Path,
-    generated_at: str,
-    generator_commit: str | None,
+def _write_site_roadmap(
+    roadmap: _Roadmap, site_dir: Path, *, manifest: Manifest
 ) -> None:
-    """Write roadmap.json, one roadmap/<track>.json per index entry, and both roadmap
-    schemas to a staging directory, then move all of them into `out_dir` in one pass.
-
-    Mirrors `_publish`'s staging-then-move shape for the corpus half: everything here
-    lands in a temporary directory first, so a `SchemaError` reading either roadmap
-    schema, or any other failure partway through, leaves `out_dir` exactly as it was
-    rather than with an index and some tracks published but not the rest (see the
-    module docstring's "nothing publishes on failure" property).
-
-    `generated_at` and `generator_commit` are computed once by the caller and reused
-    identically across the index and every track document, rather than resolved
-    again per document, so second-precision timestamps do not make one build look
-    like several.
-    """
-    with tempfile.TemporaryDirectory(prefix="dfo_docs-roadmap-") as staging:
-        staging_root = Path(staging)
-
-        roadmap_index = RoadmapIndex(
-            schema_version=ROADMAP_INDEX_SCHEMA_VERSION,
-            generated_at=generated_at,
-            generator_commit=generator_commit,
-            tracks=tuple(index),
-        )
-        _write_json(
-            _roadmap_index_json(roadmap_index), staging_root / _ROADMAP_INDEX_FILE
-        )
-
-        for ref in index:
-            content = tracks[ref.id]
-            track = RoadmapTrack(
-                schema_version=ROADMAP_TRACK_SCHEMA_VERSION,
-                generated_at=generated_at,
-                generator_commit=generator_commit,
-                track=content.track,
-                categories=content.categories,
-                entries=content.entries,
-            )
-            _write_json(_roadmap_track_json(track), staging_root / ref.file)
-
-        (staging_root / _ROADMAP_INDEX_SCHEMA_FILE).write_bytes(
-            _load_schema_bytes(_ROADMAP_INDEX_SCHEMA_FILE)
-        )
-        (staging_root / _ROADMAP_TRACK_SCHEMA_FILE).write_bytes(
-            _load_schema_bytes(_ROADMAP_TRACK_SCHEMA_FILE)
-        )
-
-        _publish_roadmap(staging_root, out_dir=out_dir)
-
-
-def _publish_roadmap(staging_root: Path, *, out_dir: Path) -> None:
-    """Move the staged roadmap index, track documents, and both roadmap schemas into
-    `out_dir`, replacing what was there.
-
-    Nothing above this point in `_write_roadmap` has touched `out_dir`; every write
-    lands in `staging_root`, discarded whole on failure. This is the only place a
-    roadmap-write failure could still do damage, and it only runs once every roadmap
-    file has been written successfully.
-    """
-    out_dir.mkdir(parents=True, exist_ok=True)
-
-    track_dir = staging_root / _ROADMAP_DIR
-    if track_dir.exists():
-        dest_track_dir = out_dir / _ROADMAP_DIR
-        if dest_track_dir.exists():
-            shutil.rmtree(dest_track_dir)
-        shutil.move(str(track_dir), str(dest_track_dir))
-
-    shutil.move(
-        str(staging_root / _ROADMAP_INDEX_FILE), str(out_dir / _ROADMAP_INDEX_FILE)
+    """Write `roadmap.json` and each `roadmap/<track>.json` into the staged site
+    corpus, with the build fields `corpus.json` carries."""
+    documents = roadmap_documents(
+        roadmap.index,
+        roadmap.tracks,
+        generated_at=manifest.generated_at,
+        generator_commit=manifest.generator_commit,
     )
-    shutil.move(
-        str(staging_root / _ROADMAP_INDEX_SCHEMA_FILE),
-        str(out_dir / _ROADMAP_INDEX_SCHEMA_FILE),
-    )
-    shutil.move(
-        str(staging_root / _ROADMAP_TRACK_SCHEMA_FILE),
-        str(out_dir / _ROADMAP_TRACK_SCHEMA_FILE),
-    )
-
-
-def _write_json(payload: dict[str, object], path: Path) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, indent=2) + "\n")
-
-
-def _roadmap_index_json(index: RoadmapIndex) -> dict[str, object]:
-    raw: dict[str, object] = {
-        "schema_version": index.schema_version,
-        "generated_at": index.generated_at,
-        "generator_commit": index.generator_commit,
-        "tracks": [_roadmap_track_ref_json(ref) for ref in index.tracks],
-    }
-    return {key: value for key, value in raw.items() if value is not None}
-
-
-def _roadmap_track_ref_json(ref: RoadmapTrackRef) -> dict[str, object]:
-    raw: dict[str, object] = {
-        "id": ref.id,
-        "label": ref.label,
-        "description": ref.description,
-        "file": ref.file,
-    }
-    return {key: value for key, value in raw.items() if value is not None}
-
-
-def _roadmap_track_json(track: RoadmapTrack) -> dict[str, object]:
-    raw: dict[str, object] = {
-        "schema_version": track.schema_version,
-        "generated_at": track.generated_at,
-        "generator_commit": track.generator_commit,
-        "track": track.track,
-        "categories": [_roadmap_category_json(c) for c in track.categories],
-        "entries": [_roadmap_entry_json(e) for e in track.entries],
-    }
-    return {key: value for key, value in raw.items() if value is not None}
-
-
-def _roadmap_category_json(category: RoadmapCategory) -> dict[str, object]:
-    return {"id": category.id, "label": category.label}
-
-
-def _roadmap_entry_json(entry: RoadmapEntry) -> dict[str, object]:
-    raw: dict[str, object] = {
-        "id": entry.id,
-        "title": entry.title,
-        "description": entry.description,
-        "categories": list(entry.categories) or None,
-        "status": entry.status.value,
-        "expected": entry.expected,
-        "released_on": entry.released_on,
-        "version": entry.version,
-        "provenance": entry.provenance,
-        "url": entry.url,
-    }
-    return {key: value for key, value in raw.items() if value is not None}
+    for relative, payload in documents.items():
+        path = site_dir / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
 
 
 def _report_roadmap(findings: Sequence[Finding]) -> None:
@@ -390,9 +257,9 @@ def _report_roadmap(findings: Sequence[Finding]) -> None:
         print(f"  [{finding.severity.value}] {finding.message}{location}")
 
 
-def _run_corpus(args: argparse.Namespace, *, repo_root: Path) -> int:
-    """Publish the corpus and manifest.json, and the site corpus when `--site-out` is
-    given. Returns 0, 2 or 3; see `main`."""
+def _run_corpus(args: argparse.Namespace, *, repo_root: Path, roadmap: _Roadmap) -> int:
+    """Publish the corpus and manifest.json, and the site corpus with the roadmap in
+    it when `--site-out` is given. Returns 0, 2 or 3; see `main`."""
     if args.site_out is not None:
         check_site_out(args.site_out)
     sources = load_sources(repo_root / _SOURCES_FILE)
@@ -423,9 +290,7 @@ def _run_corpus(args: argparse.Namespace, *, repo_root: Path) -> int:
 
         if guard_failed(findings):
             # A missing file would crash manifest.build_pages; stop here, before it is
-            # ever called, so the report names every drifted source in one pass. The
-            # roadmap has already published by the time this runs (see `_run`), so
-            # this is a corpus-half failure: 2, not 1.
+            # ever called, so the report names every drifted source in one pass.
             _report(disabled=disabled, pages=(), findings=findings)
             return 2
 
@@ -516,6 +381,8 @@ def _run_corpus(args: argparse.Namespace, *, repo_root: Path) -> int:
                     print(f"error: site corpus: {exc}", file=sys.stderr)
                     site_failed = True
                 site_failed = site_failed or guard_failed(site_findings)
+                if not site_failed:
+                    _write_site_roadmap(roadmap, staging_site, manifest=manifest)
 
             corpus_failed = guard_failed(findings)
             if not corpus_failed:
@@ -524,8 +391,6 @@ def _run_corpus(args: argparse.Namespace, *, repo_root: Path) -> int:
                     publish_site_corpus(staging_site, out_dir=args.site_out)
 
     _report(disabled=disabled, pages=pages, findings=[*findings, *site_findings])
-    # The roadmap has already published by the time this line runs (see `_run`), so
-    # a corpus-half failure here is 2, not 1: partial publish, not "nothing written".
     if corpus_failed:
         return 2
     return 3 if site_failed else 0
@@ -580,14 +445,11 @@ def _publish(staging_root: Path, *, out_dir: Path) -> None:
     """Move the staged corpus, manifest, and schema into `out_dir`, replacing
     what was there.
 
-    Nothing above this point in the corpus half has touched `out_dir`'s corpus,
+    Nothing above this point in the corpus stage has touched `out_dir`'s corpus,
     manifest, or manifest schema. Every corpus write up to here lands in a staging
-    directory that is discarded on a corpus-half failure. This is the only place a
+    directory that is discarded on a corpus failure. This is the only place a
     failed corpus build could still do damage, and it only runs once every corpus
-    finding has already been checked and none of them is an error. `out_dir` may
-    already carry a freshly published roadmap by the time this runs (see `_run` and
-    `_run_roadmap`): that publish is unconditional and independent of this one, and
-    this function neither reads nor overwrites any of the roadmap paths.
+    finding has already been checked and none of them is an error.
     """
     out_dir.mkdir(parents=True, exist_ok=True)
     corpus_dest = out_dir / _CORPUS_DIR
@@ -637,9 +499,8 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         type=Path,
         default=Path(),
         help=(
-            "Directory to publish roadmap.json, roadmap/, both roadmap schemas, "
-            "corpus/, manifest.json, and manifest.schema.json into (default: the "
-            "current directory)."
+            "Directory to publish corpus/, manifest.json, and manifest.schema.json "
+            "into (default: the current directory)."
         ),
     )
     parser.add_argument(
@@ -658,8 +519,8 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         default=None,
         help=(
             "Also write the corpus in the layout docs/contracts/docs-corpus.md "
-            "defines, from the same pages, into this directory, replacing it. It must "
-            "be absent, empty, or an earlier site corpus."
+            "defines, from the same pages and with the roadmap, into this directory, "
+            "replacing it. It must be absent, empty, or an earlier site corpus."
         ),
     )
     parser.add_argument(

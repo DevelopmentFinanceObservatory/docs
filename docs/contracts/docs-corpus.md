@@ -1,6 +1,6 @@
 # Docs corpus contract
 
-The docs corpus is the directory of Markdown and nav files that the build writes and the DFO site serves at `developmentfinance.org/docs`. The site reads it at request time with Fumadocs' runtime Markdown source, [`@fumadocs/local-md`](https://fumadocs.dev/docs/next/integrations/content/local-md), and a version reaches the site by being published to a bucket and named in a pointer file. This page defines contract version 1: the layout, the page and folder files, the block syntax, and the published archive. The roadmap files stay outside it.
+The docs corpus is the directory of Markdown and nav files that the build writes and the DFO site serves at `developmentfinance.org/docs`. The site reads it at request time with Fumadocs' runtime Markdown source, [`@fumadocs/local-md`](https://fumadocs.dev/docs/next/integrations/content/local-md), and a version reaches the site by being published to a bucket and named in a pointer file. This page defines contract version 1: the layout, the page and folder files, the block syntax, the roadmap the site's Roadmap page reads, and the published archive.
 
 The website repository holds a corpus that follows this contract, used by its tests, at `src/lib/docs/test/fixtures/corpus/`, and the list of docs URLs the site must keep answering at `src/lib/docs/test/fixtures/urls.json`.
 
@@ -22,14 +22,15 @@ URL paths are fixed. Each path in `baseline-urls.yaml`, the URLs the site must k
 
 A folder whose name is in parentheses, such as `tools/(oda)`, is a nav group with no URL. It holds a `meta.json` and nothing else (see [Folders](#folders)).
 
-The corpus holds four kinds of file:
+The corpus holds five kinds of file:
 
 - `.md` files, one per page.
 - `meta.json` files, one per folder that holds pages or groups them.
 - `corpus.json`, once, at the root.
+- `roadmap.json` at the root and one `roadmap/<track>.json` per roadmap track (see [Roadmap](#roadmap)).
 - Files the site serves as they are, at their path under `/docs`. The skill zips are the only such files.
 
-The build refuses any `.mdx`, `.js`, `.ts` or other `.json` file. `@fumadocs/local-md` compiles `.mdx` with `new Function` and imports `meta.js` and `meta.ts` as code, and the corpus gathers pages from repositories under three GitHub owners. The site passes `include: ['**/*.md', '**/meta.json']` to `localMd()`, so `local-md` reads nothing else, and the site reads `corpus.json` on its own.
+The build refuses any `.mdx`, `.js` or `.ts` file, and any `.json` file other than `meta.json`, `corpus.json` and the roadmap files. `@fumadocs/local-md` compiles `.mdx` with `new Function` and imports `meta.js` and `meta.ts` as code, and the corpus gathers pages from repositories under three GitHub owners. The site passes `include: ['**/*.md', '**/meta.json']` to `localMd()`, so `local-md` reads nothing else, and the site reads `corpus.json` and the roadmap files on its own.
 
 ## Pages
 
@@ -289,6 +290,20 @@ A skill offered for install has a zip beside its folder, at `skills/<name>.zip`,
 
 The site answers `/docs/<from>` with a 308 to `/docs/<to>`, and `/docs/<from>.md` with a 308 to `/docs/<to>.md`. A `to` names a page in the corpus, and a `from` names no page. When a page's path changes, the build adds a redirect from the old path.
 
+## Roadmap
+
+The site's Roadmap page, `/data/roadmap`, reads the roadmap from the corpus version it serves. `roadmap.json` names the tracks in tab order, and each track's categories and entries sit in the document at the `file` its entry gives.
+
+```text
+roadmap.json            the tracks, in tab order, each with its file
+roadmap/data.json       the Data track's categories and entries
+roadmap/platform.json   the Platform track's
+```
+
+`src/dfo_docs/schema/roadmap.schema.json` and `src/dfo_docs/schema/roadmap-track.schema.json` define the two documents, and each carries its own `schema_version`. The build writes them from `roadmap/index.yaml` and each `roadmap/<track>.yaml` once the roadmap guards pass, with the `generated_at` and `generator_commit` that `corpus.json` carries. A roadmap guard error stops the build before any source is fetched.
+
+The files travel in the archive and never under `files/`, so the site serves them only through the Roadmap page and its Markdown twin. The site refuses a version whose roadmap breaks the schemas or names a `schema_version` it does not know, and keeps serving the version before it. A version without `roadmap.json`, such as one published before the roadmap joined the corpus, still serves the docs. The Roadmap page then shows the last roadmap the instance loaded, or answers with an error when it has loaded none, and the site logs `roadmap_missing` at ERROR.
+
 ## corpus.json
 
 The root `corpus.json` describes the corpus as a whole.
@@ -316,7 +331,7 @@ The root `corpus.json` describes the corpus as a whole.
 Each environment has its own bucket. A published version is immutable, and a pointer names the version the site serves.
 
 ```text
-versions/<version>/corpus.tar.gz      every .md, meta.json and corpus.json
+versions/<version>/corpus.tar.gz      every .md, meta.json, corpus.json and roadmap file
 versions/<version>/files/<path>       every other file, at its path under /docs
 versions/<version>/version.json       the archive's SHA-256 and the content digest
 current.json                          the pointer
@@ -356,7 +371,7 @@ paused.json                           present while publishing is paused
 
 The publisher uploads the files, then `version.json`, then the archive, then writes `current.json` as one object. A Cloud Storage object write is atomic, so a reader sees the old pointer or the new one. A restore writes `current.json` naming an earlier version.
 
-The content digest is the SHA-256 of what the site serves from a version: every archived file by name and bytes, with `corpus.json` read without its build fields (`version`, `generated_at`, `generator_commit`), and every file under `files/`. A build whose digest equals the live version's is not published, so builds of unchanged sources at different times leave one version.
+The content digest is the SHA-256 of what the site serves from a version: every archived file by name and bytes, with `corpus.json` and the roadmap files read without their build fields (`version`, `generated_at`, `generator_commit`), and every file under `files/`. A build whose digest equals the live version's is not published, so builds of unchanged sources at different times leave one version.
 
 `good.json` names a version that passed its smoke test and its archive SHA-256. Pruning keeps that version, and prunes nothing while the bucket has no `good.json`. Only the version the dev bucket's `good.json` marks is promoted. `paused.json` holds the restored version, the reason and the time; while it exists, publishes and promotes to that bucket write nothing unless told to ignore it, and each checks it again just before writing `current.json`. The site reads neither file, nor `version.json`.
 
@@ -366,7 +381,7 @@ The site refuses a pointer or a `corpus.json` whose `contract_version` it does n
 
 ## Changing the contract
 
-Adding an optional front matter key or `corpus.json` key keeps the contract version. Any other change bumps it: a new required key, a renamed or removed key, a new value for `kind`, a new block construct, or a new file kind. The site learns to read a new version before the build emits it.
+Adding an optional front matter key or `corpus.json` key keeps the contract version. So does an optional JSON file that the site reads on its own, as the roadmap files are: the site unpacks every regular file in the archive and reads only the files it knows, so a site that predates the file ignores it. Any other change bumps it: a new required key, a renamed or removed key, a new value for `kind`, a new block construct, or a new file kind that `local-md` reads. The site learns to read a new version before the build emits it.
 
 ## From the manifest
 
