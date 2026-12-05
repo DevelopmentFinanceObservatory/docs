@@ -11,6 +11,8 @@ from pathlib import Path
 import pytest
 
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "check_home_text.py"
+# `vale sync` installs the Prose package that .vale.ini names into styles/.
+STYLES = SCRIPT.parent.parent / "styles"
 
 spec = importlib.util.spec_from_file_location("check_home_text", SCRIPT)
 assert spec is not None and spec.loader is not None
@@ -52,6 +54,11 @@ def test_home_strings_skip_pages_and_name_fields(tmp_path: Path) -> None:
 
 
 @pytest.mark.skipif(shutil.which("vale") is None, reason="vale is not on PATH")
+@pytest.mark.skipif(
+    not (STYLES / "DFO").is_dir()
+    or not (STYLES / "config" / "vocabularies" / "ProseDFO").is_dir(),
+    reason="the Prose package is not installed; run `vale sync`",
+)
 @pytest.mark.parametrize(
     ("title", "code", "field"),
     [("Find data", 0, None), ("Find figures", 1, "home.jobs[0].title")],

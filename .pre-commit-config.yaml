@@ -111,6 +111,7 @@ repos:
     rev: abcbb7fc60062afc7aebaa6bdd0571b603043310 # frozen: prose-v0.3.2
     hooks:
       - id: prose
+        files: ^(content/hub/.*\.md|roadmap/(ai-tools|data|platform)\.yaml)$
       # Vale skips front matter values nested in a mapping, so this runs
       # scripts/check_home_text.py on the home block of the hub index, with the
       # pinned Vale on PATH.

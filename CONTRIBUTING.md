@@ -198,8 +198,8 @@ An hourly scheduled run rebuilds from the registry's branches, which covers repo
 uv run ruff check .
 uv run ruff format --check .
 uv run ty check src/dfo_docs
-uv run pytest
 vale sync
+uv run pytest
 vale content/hub
 uv run python scripts/build.py --out /tmp/dfo-docs-build
 lychee --config lychee.toml /tmp/dfo-docs-build/corpus/
