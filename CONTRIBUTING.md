@@ -198,17 +198,18 @@ An hourly scheduled run rebuilds from the registry's branches, which covers repo
 uv run ruff check .
 uv run ruff format --check .
 uv run ty check src/dfo_docs
+vale sync
 uv run pytest
 vale content/hub
 uv run python scripts/build.py --out /tmp/dfo-docs-build
 lychee --config lychee.toml /tmp/dfo-docs-build/corpus/
 ```
 
-The build clones every enabled source over HTTPS without credentials, so none of this needs ONE's cloud access. Run `uv run pre-commit install` once, and pre-commit then runs the formatters and hygiene checks on each commit.
+The build clones every enabled source over HTTPS without credentials, so none of this needs ONE's cloud access. Run `uv run pre-commit install` once, and pre-commit then runs the formatters, the hygiene checks and the prose check on each commit. The prose check fails on a Vale error in a line the commit adds. Claude Code runs the same check after each edit it makes, through the hook in `.claude/settings.json`, which needs [uv](https://docs.astral.sh/uv/).
 
 ## Pull requests
 
-Branch from `dev` and open the pull request into `dev`. A push to `dev` rebuilds the corpus the site reads, and a pull request runs the build without publishing. A draft pull request runs no CI, so mark it ready when you want the checks. CI runs ruff, ty, the tests on Python 3.13 and 3.14, Vale on the hub pages, the build, and the link check. A page change needs a description in its front matter and working links. Code changes need tests and must pass these checks.
+Branch from `dev` and open the pull request into `dev`. A push to `dev` rebuilds the corpus the site reads, and a pull request runs the build without publishing. A draft pull request runs only the Prose workflow, which comments on the prose it adds, so mark it ready when you want the other checks. CI runs ruff, ty, the tests on Python 3.13 and 3.14, Vale on the hub pages, the build, and the link check. A page change needs a description in its front matter and working links. Code changes need tests and must pass these checks.
 
 Commit messages follow Conventional Commits, such as `docs(hub): describe the first run without a cache`.
 

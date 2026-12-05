@@ -63,8 +63,8 @@ Put `share.embed_url` in an `<iframe>` with the same attributes as the example a
 
 Open the frame's `src` URL in a browser tab. The canvas or card should appear alone in the tab. Then load your page and check that the frame shows the same canvas or card at a height that fits.
 
-<!-- vale DFO.EditRelative = NO -->
+<!-- vale Core.EditRelative = NO -->
 
 If the frame shows "This chart is no longer available", check that `src` contains the full 8-character id from the copied code. If it does, the share was taken down, and you need to create a new share.
 
-<!-- vale DFO.EditRelative = YES -->
+<!-- vale Core.EditRelative = YES -->

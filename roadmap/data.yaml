@@ -1,5 +1,5 @@
 # The Data tab's categories and every entry in it, upcoming and released
-# together. Owned by the data team; see CODEOWNERS. `track` must match this file's
+# together. Owned by the data team. See CODEOWNERS. `track` must match this file's
 # entry in roadmap/index.yaml.
 
 track: data
