@@ -205,7 +205,7 @@ uv run python scripts/build.py --out /tmp/dfo-docs-build
 lychee --config lychee.toml /tmp/dfo-docs-build/corpus/
 ```
 
-The build clones every enabled source over HTTPS without credentials, so none of this needs ONE's cloud access. Run `uv run pre-commit install` once, and pre-commit then runs the formatters and hygiene checks on each commit.
+The build clones every enabled source over HTTPS without credentials, so none of this needs ONE's cloud access. Run `uv run pre-commit install` once, and pre-commit then runs the formatters, the hygiene checks and the prose check on each commit. The prose check fails on a Vale error in a line the commit adds. Claude Code runs the same check after each edit it makes, through the hook in `.claude/settings.json`, which needs [uv](https://docs.astral.sh/uv/).
 
 ## Pull requests
 

@@ -59,7 +59,8 @@ jobs:
     if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     env:
-      # Keep in step with the vale hook's rev in .pre-commit-config.yaml.
+      # Keep in step with the Vale version prose-vale pins at the ci-tools commit
+      # in .pre-commit-config.yaml.
       VALE_VERSION: "3.29.0"
       VALE_SHA256: 00356ae1bacd1160aa415664f3ed0d34ce9ef5319c61d31123a97366ea1a2f64
     steps:

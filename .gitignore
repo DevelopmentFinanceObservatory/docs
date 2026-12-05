@@ -33,7 +33,8 @@ htmlcov/
 .idea/
 
 # AI
-.claude/
+.claude/*
+!.claude/settings.json
 CLAUDE.md
 AGENTS.md
 

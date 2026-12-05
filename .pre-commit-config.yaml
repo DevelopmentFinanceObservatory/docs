@@ -102,32 +102,22 @@ repos:
       - id: actionlint
 
   # ---------------------------------------------------------------------------
-  # Prose style on hub pages and roadmap entries (.vale.ini, docs/style-guide.md). Keep the rev in
-  # step with VALE_VERSION in .github/workflows/ci.yml and vale-version in
-  # .github/workflows/prose.yml. The golang hook builds Vale from source at this
-  # tag, so the first run takes a minute. `vale sync` installs the Prose package
-  # that .vale.ini pins before the check runs. A Vale built from source cannot tell
-  # which release to fetch grammars from, so VALE_GRAMMARS_URL names it.
+  # Prose style on hub pages and roadmap entries (.vale.ini, docs/style-guide.md).
+  # prose-vale runs the Vale version CI runs on the lines a commit adds and syncs
+  # the Prose package .vale.ini pins. Keep the rev on the ci-tools commit that
+  # .github/workflows/prose.yml and .claude/settings.json pin.
   # ---------------------------------------------------------------------------
-  - repo: https://github.com/vale-cli/vale
-    rev: v3.29.0
+  - repo: https://github.com/ONEcampaign/ci-tools
+    rev: 33dd0dede1f03b85d8b9b6c815fd71d36c9dc85c # frozen: prose-v0.2.1
     hooks:
-      - id: vale
-        alias: vale-sync
-        name: vale sync
-        entry: env VALE_GRAMMARS_URL=https://github.com/vale-cli/vale/releases/download/v3.29.0 vale sync
-        pass_filenames: false
-        always_run: true
-      - id: vale
-        files: ^(content/hub/.*\.md|roadmap/(ai-tools|data|platform)\.yaml)$
+      - id: prose
       # Vale skips front matter values nested in a mapping, so this runs
-      # scripts/check_home_text.py on the home block of the hub index. The entry
-      # overrides the vale hook's, which keeps the Vale binary on PATH.
-      - id: vale
-        alias: vale-home
-        name: vale (home block)
-        entry: uv run python scripts/check_home_text.py
-        language: golang
+      # scripts/check_home_text.py on the home block of the hub index, with the
+      # pinned Vale on PATH.
+      - id: prose
+        alias: prose-home
+        name: prose (home block)
+        entry: prose-vale run uv run python scripts/check_home_text.py
         files: ^content/hub/index\.md$
         pass_filenames: false
 

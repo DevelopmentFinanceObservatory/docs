@@ -131,7 +131,7 @@ vale sync
 vale content/hub roadmap/ai-tools.yaml roadmap/data.yaml roadmap/platform.yaml
 ```
 
-The pre-commit hook runs Vale on each hub page you commit. To accept a new proper noun in headings, add it to `styles/config/vocabularies/Local/accept.txt`, one term per line.
+The pre-commit hook runs Vale on the lines each commit adds, with the Vale version CI runs. Claude Code runs the same check on the lines it edits, through the hook in `.claude/settings.json`, and corrects what it finds in the same turn. To accept a new proper noun in headings, add it to `styles/config/vocabularies/Local/accept.txt`, one term per line.
 
 Quoted text, such as a UI message, keeps its wording and spelling, and Vale has no setting that skips a quoted span. Put a comment pair around the quoted lines that fire, turning off only the rule that fires: `<!-- vale DFO.EmDash = NO -->` before them and `<!-- vale DFO.EmDash = YES -->` after. In a table or list, put the pair around the whole table or list. The build drops HTML comments from the published corpus.
 
