@@ -1459,6 +1459,10 @@ def _publish_from_args(args: argparse.Namespace) -> Published:
 
 def _mark_good_from_args(args: argparse.Namespace) -> int:
     bucket = open_bucket(args.bucket)
+    if args.outputs is not None and read_pointer(bucket) is None:
+        raise PublishError(
+            f"the bucket has no {POINTER}; --outputs has nothing to record"
+        )
     marker = mark_good(bucket, version=args.version, sha256=args.sha256)
     print(f"Marked {marker['version']} good in {args.bucket}; pruning keeps it")
     _write_outputs(args.outputs, bucket)

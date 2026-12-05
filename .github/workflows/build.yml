@@ -116,9 +116,12 @@ on:
 # cancelled. A `main` run waiting for the production approval holds only the `main`
 # group, so `dev` builds keep publishing to staging meanwhile. A new push to a pull
 # request cancels the run it supersedes, since a pull request build writes nothing. A
-# mark dispatch has a group of its own, so a queued build never replaces it.
+# mark dispatch has a group of its own, so a queued build never replaces it. A mark can
+# then run while a publish is in flight; if that publish records `good.json` just before
+# the mark and uploads its artifact just after, `promote` refuses the stale record, and
+# dispatching the mark again fixes it.
 concurrency:
-  group: dfo-docs-build-${{ github.ref }}${{ inputs.mark_good_version && '-mark-good' || '' }}
+  group: dfo-docs-build-${{ github.ref }}${{ (inputs.mark_good_version || inputs.mark_good_sha256) && '-mark-good' || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -128,7 +131,7 @@ jobs:
   build:
     # `main` promotes what staging published (see `promote-site-corpus`) and builds
     # nothing; a pull request into `main` builds and checks.
-    if: github.event.pull_request.draft != true && github.ref != 'refs/heads/main' && !inputs.mark_good_version
+    if: github.event.pull_request.draft != true && github.ref != 'refs/heads/main' && !(inputs.mark_good_version || inputs.mark_good_sha256)
     runs-on: ubuntu-latest
     env:
       # Every place that needs the publish branch's name reads this variable, so a
@@ -370,19 +373,24 @@ jobs:
   # `staged-version` artifact. That artifact is the newest from a `dev` run, so the next
   # push to `main` promotes the marked version without waiting for another build.
   mark-good:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev' && inputs.mark_good_version
+    if: github.event_name == 'workflow_dispatch' && (inputs.mark_good_version || inputs.mark_good_sha256)
     runs-on: ubuntu-latest
     environment: corpus-staging
     permissions:
       contents: read
       id-token: write
     steps:
-      - name: Check the version and hash
+      - name: Check the ref, version and hash
         env:
+          REF: ${{ github.ref }}
           VERSION: ${{ inputs.mark_good_version }}
           SHA256: ${{ inputs.mark_good_sha256 }}
         run: |
           set -euo pipefail
+          if [ "$REF" != "refs/heads/dev" ]; then
+            echo "::error::Marks staging good only from dev; this run is on $REF."
+            exit 1
+          fi
           if ! [[ "$VERSION" =~ ^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{7}$ && "$SHA256" =~ ^[0-9a-f]{64}$ ]]; then
             echo "::error::mark_good_version must look like 20261205T120422Z-7d59e84 and mark_good_sha256 must be 64 hex characters."
             exit 1
@@ -447,7 +455,7 @@ jobs:
   # Runs before any approval, so the version and hash it finds are fixed when the
   # approver sees them in this job's summary. It needs no Google credentials.
   staged-version:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && !(inputs.mark_good_version || inputs.mark_good_sha256)
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -487,7 +495,7 @@ jobs:
 
   promote-site-corpus:
     needs: staged-version
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && !(inputs.mark_good_version || inputs.mark_good_sha256)
     runs-on: ubuntu-latest
     environment: corpus-production
     permissions:
