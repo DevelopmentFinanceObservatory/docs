@@ -6,7 +6,8 @@
 # not in build.py. build.py talks to git and nothing else. Link rot needs a real
 # network request per external link, which the main build deliberately never makes
 # (see lychee.toml's `offline = true`). This job checks the corpus branch, the tree
-# the site actually reads, without that restriction.
+# the site actually reads, with lychee-external.toml, which checks http and https links
+# over the network.
 #
 # Every registered repository is public, so the default GITHUB_TOKEN reads them all.
 #
@@ -23,19 +24,25 @@ on:
     - cron: "0 6 1 * *" # 06:00 UTC on the first of every month
   workflow_dispatch: {}
 
-permissions:
-  contents: read
-  issues: write
+permissions: {}
 
 jobs:
   registry-health:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
     steps:
       - name: Check out dfo-docs
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.0.0
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.10"
 
       - name: Set up Python 3.13
         run: uv python install '3.13'
@@ -53,11 +60,12 @@ jobs:
           import os
           import urllib.error
           import urllib.request
+          from pathlib import Path
 
           from dfo_docs.registry import load_sources
 
           token = os.environ["GITHUB_TOKEN"]
-          sources = load_sources("sources.yaml")
+          sources = load_sources(Path("sources.yaml"))
 
           findings = []
           for source in sources.values():
@@ -98,13 +106,14 @@ jobs:
           PY
 
       - name: Check out the published corpus
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: corpus
           path: published-corpus
 
       - name: Install lychee
-        uses: taiki-e/install-action@v2
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: lychee@0.24.2
 
@@ -112,23 +121,26 @@ jobs:
         id: linkrot
         run: |
           set +e
-          lychee --no-progress published-corpus/corpus/ > lychee-output.txt 2>&1
+          lychee --config lychee-external.toml published-corpus/corpus/ > lychee-output.txt 2>&1
           echo "status=$?" >> "$GITHUB_OUTPUT"
           cat lychee-output.txt
 
       - name: Open an issue for anything found
         if: steps.registry.outputs.has_findings == 'true' || steps.linkrot.outputs.status != '0'
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          HAS_FINDINGS: ${{ steps.registry.outputs.has_findings }}
+          LINKROT_STATUS: ${{ steps.linkrot.outputs.status }}
         with:
           script: |
             const fs = require("fs");
 
             let body = "";
-            if ("${{ steps.registry.outputs.has_findings }}" === "true") {
+            if (process.env.HAS_FINDINGS === "true") {
               body += "## Registry\n\n";
               body += fs.readFileSync("registry-findings.md", "utf8") + "\n\n";
             }
-            if ("${{ steps.linkrot.outputs.status }}" !== "0") {
+            if (process.env.LINKROT_STATUS !== "0") {
               const linkrot = fs.readFileSync("lychee-output.txt", "utf8");
               body += "## External link rot\n\n```\n" + linkrot + "\n```\n";
             }
