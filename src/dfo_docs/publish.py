@@ -1458,10 +1458,14 @@ def _publish_from_args(args: argparse.Namespace) -> Published:
 
 
 def _mark_good_from_args(args: argparse.Namespace) -> int:
-    marker = mark_good(
-        open_bucket(args.bucket), version=args.version, sha256=args.sha256
-    )
+    bucket = open_bucket(args.bucket)
+    if args.outputs is not None and read_pointer(bucket) is None:
+        raise PublishError(
+            f"the bucket has no {POINTER}; --outputs has nothing to record"
+        )
+    marker = mark_good(bucket, version=args.version, sha256=args.sha256)
     print(f"Marked {marker['version']} good in {args.bucket}; pruning keeps it")
+    _write_outputs(args.outputs, bucket)
     return 0
 
 
@@ -1595,6 +1599,15 @@ def _parse_mark_good_args(argv: Sequence[str]) -> argparse.Namespace:
         "--sha256",
         default=None,
         help="The SHA-256 the version's archive must have.",
+    )
+    parser.add_argument(
+        "--outputs",
+        type=Path,
+        default=None,
+        help=(
+            "After marking, append the live version, the marked version and their "
+            "archive SHA-256s to this file as key=value lines ($GITHUB_OUTPUT)."
+        ),
     )
     return parser.parse_args(argv)
 

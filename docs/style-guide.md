@@ -34,7 +34,7 @@ Use plain verbs (use, build, check, open) and the literal phrase. Use only the a
 
 Cut marketing adjectives and empty intensifiers. Vale fails a page on any of these words: powerful, robust, actually, seamless, seamlessly, cutting-edge, state-of-the-art, world-class, best-in-class, game-changing, revolutionary, effortless, effortlessly, really, truly, genuinely, and incredibly. The statistical phrases "robust standard error(s)", "robust to", and "powerful test(s)" pass.
 
-Cut hedges and fillers. Vale fails a page on words such as basically, clearly, essentially, just, quite, simply, very, "of course", "note that", "in order to", and "currently". State the fact that would make the hedge true, or leave it out. `styles/DFO/Filler.yml` has the full list, chosen from the lists retext-intensify uses; words that state a fact in technical prose, such as may, can, often, usually, and approximately, stay off it. "Statistically significant" and "significantly different" pass.
+Cut hedges and fillers. Vale fails a page on words such as basically, clearly, essentially, just, quite, simply, very, "of course", "note that", "in order to", and "currently". State the fact that would make the hedge true, or leave it out. `Core.Filler` has the full list, chosen from the lists retext-intensify uses; words that state a fact in technical prose, such as may, can, often, usually, and approximately, stay off it. "Statistically significant" and "significantly different" pass.
 
 Leave out "own": "the provider's currency" says the same as "the provider's own currency", and "your agent" the same as "your own agent". Vale fails a page on it.
 
@@ -72,7 +72,7 @@ Quoted text keeps its spelling and punctuation. A UI label such as **Customize**
 
 ## Headings
 
-Write headings in sentence case: capitalise the first word and proper nouns only. "Analyse in Studio" and "Load it in R" are right; "Load The Data" is wrong. Vale warns on a heading that is not in sentence case, and the vocabulary in `styles/config/vocabularies/DFO/accept.txt` lists the proper nouns it accepts.
+Write headings in sentence case: capitalise the first word and proper nouns only. "Analyse in Studio" and "Load it in R" are right; "Load The Data" is wrong. Vale warns on a heading that is not in sentence case, and the `ProseDFO` vocabulary in the Prose package, with `styles/config/vocabularies/Local/accept.txt`, lists the proper nouns it accepts.
 
 ## Terms
 
@@ -101,32 +101,40 @@ Use one word for each concept, and the same word on every page. A synonym that i
 
 ## Checking a page with Vale
 
-Vale checks hub pages against the `DFO` style in `styles/DFO/`; `.vale.ini` names the version CI runs. `.vale.ini` applies the style to `content/hub/**/*.md`, so pages fetched from source repositories stay outside it. It also checks the title and description of each entry in `roadmap/ai-tools.yaml`, `roadmap/data.yaml`, and `roadmap/platform.yaml`, through the view in `styles/config/views/Roadmap.yml`. Vale skips code spans and code blocks, and checks front matter. Vale skips front matter values nested in a mapping, so `scripts/check_home_text.py` runs it on the `home` block of `content/hub/index.md` and names the field of each alert.
+Vale checks hub pages against the `Core` and `DFO` styles of the Prose package, which `ONEcampaign/ci-tools` releases. `.vale.ini` pins a release by its SHA-256 digest in `Packages`, and `vale sync` installs it into `styles/`. `.vale.ini` applies the styles to `content/hub/**/*.md`, so pages fetched from source repositories stay outside it. It also checks the title and description of each entry in `roadmap/ai-tools.yaml`, `roadmap/data.yaml`, and `roadmap/platform.yaml`, through the view in `styles/config/views/Roadmap.yml`. Vale skips code spans and code blocks, and checks front matter. Vale skips front matter values nested in a mapping, so `scripts/check_home_text.py` runs it on the `home` block of `content/hub/index.md` and names the field of each alert.
 
-| Rule                 | Level   | Checks                                                                                                     |
-| -------------------- | ------- | ---------------------------------------------------------------------------------------------------------- |
-| `DFO.EmDash`         | error   | Any em dash.                                                                                               |
-| `DFO.EditRelative`   | error   | "no longer", "previously", "formerly", "anymore", "as of", "is now", "now returns" and similar,            |
-| `DFO.Marketing`      | error   | The word list under [Plain words](#plain-words).                                                           |
-| `DFO.Spelling`       | error   | About 1,000 US spellings, with the British form to use. See [Spelling](#spelling).                         |
-| `DFO.Terms`          | error   | figures, series, donor, quota, allowance, edition, and StatVar, with the term to use. See [Terms](#terms). |
-| `DFO.Holds`          | error   | hold, held, carry, and "lives in". See [Say what a thing does](#say-what-a-thing-does).                    |
-| `DFO.Personify`      | error   | A thing followed by a verb of thought or speech. See [Say what a thing does](#say-what-a-thing-does).      |
-| `DFO.VerbNo`         | error   | A verb followed by "no", such as "needs no". See [Sentences](#sentences).                                  |
-| `DFO.Own`            | error   | "own". See [Plain words](#plain-words).                                                                    |
-| `DFO.Each`           | warning | "each". See [Plain words](#plain-words).                                                                   |
-| `DFO.Filler`         | error   | Hedges and fillers. See [Plain words](#plain-words).                                                       |
-| `DFO.Headings`       | warning | Headings not in sentence case.                                                                             |
-| `DFO.SentenceLength` | warning | Sentences over 35 words.                                                                                   |
+| Rule                  | Level   | Checks                                                                                                     |
+| --------------------- | ------- | ---------------------------------------------------------------------------------------------------------- |
+| `DFO.EmDash`          | error   | Any em dash.                                                                                               |
+| `Core.EditRelative`   | error   | "no longer", "previously", "formerly", "anymore", "as of", "is now", "now returns" and similar,            |
+| `Core.Marketing`      | error   | The word list under [Plain words](#plain-words).                                                           |
+| `Core.Spelling`       | error   | About 1,000 US spellings, with the British form to use. See [Spelling](#spelling).                         |
+| `DFO.Terms`           | error   | figures, series, donor, quota, allowance, edition, and StatVar, with the term to use. See [Terms](#terms). |
+| `DFO.Holds`           | error   | hold, held, carry, and "lives in". See [Say what a thing does](#say-what-a-thing-does).                    |
+| `DFO.Personify`       | error   | A thing followed by a verb of thought or speech. See [Say what a thing does](#say-what-a-thing-does).      |
+| `DFO.VerbNo`          | error   | A verb followed by "no", such as "needs no". See [Sentences](#sentences).                                  |
+| `DFO.Own`             | error   | "own". See [Plain words](#plain-words).                                                                    |
+| `DFO.Each`            | warning | "each". See [Plain words](#plain-words).                                                                   |
+| `Core.Filler`         | error   | Hedges and fillers. See [Plain words](#plain-words).                                                       |
+| `Core.Headings`       | warning | Headings not in sentence case.                                                                             |
+| `Core.SentenceLength` | warning | Sentences over 35 words.                                                                                   |
+| `Core.Semicolon`      | warning | A semicolon in a sentence with no comma.                                                                   |
+| `Core.Emoji`          | warning | Emoji and pictographs.                                                                                     |
 
-An error fails CI and the pre-commit hook. A warning prints and passes. Run Vale before you open a pull request:
+An error fails CI and the pre-commit hook. A warning prints and passes. The package also has suggestions, such as `Core.Negation` and `Core.Still`, which show with `vale --minAlertLevel=suggestion`. Run Vale before you open a pull request:
+
+```bash
+vale sync
+```
 
 ```bash
 vale content/hub roadmap/ai-tools.yaml roadmap/data.yaml roadmap/platform.yaml
 ```
 
-The pre-commit hook runs Vale on each hub page you commit. To accept a new proper noun in headings, add it to `accept.txt`, one term per line.
+The pre-commit hook runs Vale on the lines each commit adds, with the Vale version CI runs. Claude Code runs the same check on the lines it edits, through the hook in `.claude/settings.json`, and corrects what it finds in the same turn. To accept a new proper noun in headings, add it to `styles/config/vocabularies/Local/accept.txt`, one term per line.
 
 Quoted text, such as a UI message, keeps its wording and spelling, and Vale has no setting that skips a quoted span. Put a comment pair around the quoted lines that fire, turning off only the rule that fires: `<!-- vale DFO.EmDash = NO -->` before them and `<!-- vale DFO.EmDash = YES -->` after. In a table or list, put the pair around the whole table or list. The build drops HTML comments from the published corpus.
 
-Each rule has a folder `tests/fixtures/vale/<Rule>/` with `pass.md`, `fail.md`, and `expected.txt`. `fail.md` has one line per token or pattern of the rule, and `expected.txt` lists the strings Vale should match there. CI runs `python3 scripts/check_vale_fixtures.py`, which fails when the matches differ from `expected.txt` (so a token removed from a rule fails), when `pass.md` raises an alert from its rule, or when a rule lacks a file. Add all three files with a new rule, and add a line to `pass.md` for each false alarm you fix.
+The rules, with a passing and a failing sample for each, live in `ONEcampaign/ci-tools`, whose CI checks every rule against its samples. Propose a new rule, or a fix for a false alarm, there. A new release changes the URL and digest in `Packages`.
+
+The Prose workflow (`.github/workflows/prose.yml`) runs the same rules on a pull request and comments on the lines it adds. It also checks the pull request title against Conventional Commits and runs Vale on the body.

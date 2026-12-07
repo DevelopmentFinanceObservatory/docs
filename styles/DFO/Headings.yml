@@ -1,8 +1,0 @@
-extends: capitalization
-message: "Write the heading '%s' in sentence case."
-link: https://github.com/DevelopmentFinanceObservatory/docs/blob/dev/docs/style-guide.md#headings
-level: warning
-scope: heading
-match: $sentence
-indicators:
-  - ":"

@@ -34,11 +34,11 @@ A citation reads "via the Development Finance Observatory" when the DFO serves t
 
 ## Cite a snapshot
 
-<!-- vale DFO.EditRelative = NO -->
+<!-- vale Core.EditRelative = NO -->
 
 A snapshot link keeps the numbers fixed. A live link shows the latest numbers, which can differ from the ones you fetched. On /data or in Studio, open **Share**, select the **Snapshot** tab to create a snapshot link, and cite that link. On /data, a snapshot link opens with "Snapshot · data as of" and the date of its data. [Updates and revisions](updates-and-revisions.md) explains how long the DFO keeps the different kinds of link.
 
-<!-- vale DFO.EditRelative = YES -->
+<!-- vale Core.EditRelative = YES -->
 
 ## Cite data from the API, an assistant, or the SDK
 
