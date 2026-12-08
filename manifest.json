@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "generated_at": "2026-12-07T22:19:37Z",
+  "generated_at": "2026-12-08T11:19:32Z",
   "generator_commit": "eb756cf372111559c9f3da01b3a840c7da6e5e48",
   "nav": [
     {
@@ -1238,7 +1238,7 @@
       "description": "Understand how questions, specs, versions, indicators, observation groups, rows, and facets fit together.",
       "source_repo": "DevelopmentFinanceObservatory/apis",
       "source_path": "docs/guide/concepts.md",
-      "source_commit": "7693b3e8e676393f35176fc2ce89c3a799a63eb0",
+      "source_commit": "fd3a61141a298a80d47c190281c9f05c452ace86",
       "last_modified": "2026-12-05T18:05:50Z",
       "corpus_path": "corpus/dfo-apis/concepts.md"
     },
@@ -1250,7 +1250,7 @@
       "description": "Resolve a plain-English question into an interpretable DFO spec.",
       "source_repo": "DevelopmentFinanceObservatory/apis",
       "source_path": "docs/guide/resolve-a-question.md",
-      "source_commit": "7693b3e8e676393f35176fc2ce89c3a799a63eb0",
+      "source_commit": "fd3a61141a298a80d47c190281c9f05c452ace86",
       "last_modified": "2026-12-06T13:22:51Z",
       "corpus_path": "corpus/dfo-apis/resolve-a-question.md"
     },
@@ -1262,7 +1262,7 @@
       "description": "Create, retrieve, and download a versioned DFO dataset.",
       "source_repo": "DevelopmentFinanceObservatory/apis",
       "source_path": "docs/guide/get-a-dataset.md",
-      "source_commit": "7693b3e8e676393f35176fc2ce89c3a799a63eb0",
+      "source_commit": "fd3a61141a298a80d47c190281c9f05c452ace86",
       "last_modified": "2026-12-05T18:47:50Z",
       "corpus_path": "corpus/dfo-apis/get-a-dataset.md"
     },
@@ -1274,7 +1274,7 @@
       "description": "Resolve names, inspect graph nodes, list what belongs to them, read source documentation, and read and check the graph's model.",
       "source_repo": "DevelopmentFinanceObservatory/apis",
       "source_path": "docs/guide/look-things-up.md",
-      "source_commit": "7693b3e8e676393f35176fc2ce89c3a799a63eb0",
+      "source_commit": "fd3a61141a298a80d47c190281c9f05c452ace86",
       "last_modified": "2026-12-05T18:05:50Z",
       "corpus_path": "corpus/dfo-apis/look-things-up.md"
     },
@@ -1286,7 +1286,7 @@
       "description": "Reference for DFO API URLs, versioning, response tracing, and errors.",
       "source_repo": "DevelopmentFinanceObservatory/apis",
       "source_path": "docs/guide/conventions.md",
-      "source_commit": "7693b3e8e676393f35176fc2ce89c3a799a63eb0",
+      "source_commit": "fd3a61141a298a80d47c190281c9f05c452ace86",
       "last_modified": "2026-12-05T18:05:50Z",
       "corpus_path": "corpus/dfo-apis/conventions.md"
     },
