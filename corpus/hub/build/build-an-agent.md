@@ -116,7 +116,6 @@ async def main():
                 "parts": [
                     {"variable": "health spending per person", "entities": [{"text": "Kenya"}]}
                 ],
-                "raw_query": "health spending per person in Kenya",
             },
             timeout=60,
             raise_on_error=False,
@@ -146,7 +145,6 @@ const result = await client.callTool({
   name: "search",
   arguments: {
     parts: [{ variable: "health spending per person", entities: [{ text: "Kenya" }] }],
-    raw_query: "health spending per person in Kenya",
   },
 });
 for (const block of result.content) {
