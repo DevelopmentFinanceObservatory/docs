@@ -154,6 +154,18 @@ stepped: true
 ```
 """
 
+# A note, whose footnote is one paragraph as the site requires, and a plain footnote,
+# which may hold more.
+_NOTES = """\
+Tools that work [across publishers][^across] are rare.[^plain]
+
+[^across]: [SDMX](https://sdmx.org) shows it can be done.
+
+[^plain]: A plain footnote.
+
+    Its second paragraph.
+"""
+
 _ESSAY = f"""\
 ---
 description: Why.
@@ -166,8 +178,10 @@ status: draft
 # First
 
 {_FIGURE}
-1. One.
+1. *One* **and** `one` ~~one~~.
 2. Two.
+
+{_NOTES}
 """
 
 _SVG = '<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>\n'
@@ -511,6 +525,8 @@ def test_links_point_at_site_files(built):
     assert 'print("[x](next.md)")' in start
     _, home = _page(site, "index.md")
     assert "[the guide](guide/start.md)" in home
+    _, essay = _page(site, "tech-blog/first.md")
+    assert _NOTES in essay
     _, a = _page(site, "tools/pkg/how-to/a.md")
     assert "[usage](../usage.md)" in a
     _, alpha = _page(site, "skills/alpha/index.md")
@@ -589,12 +605,29 @@ def _refused(tmp_path: Path, capsys, override: dict[str, str]) -> str:
     return captured.out + captured.err
 
 
-def test_an_unresolved_link_refuses_the_build(tmp_path, capsys):
-    report = _refused(
-        tmp_path, capsys, {"content/hub/guide/next.md": "# Next\n\n[x](gone.md)\n"}
-    )
+@pytest.mark.parametrize(
+    "override",
+    [
+        {"content/hub/guide/next.md": "# Next\n\n[x](gone.md)\n"},
+        {
+            "content/hub/guide/next.md": (
+                "# Next\n\nA [note][^a].\n\n[^a]: See [x](gone.md).\n"
+            )
+        },
+    ],
+    ids=["in-text", "in-footnote"],
+)
+def test_an_unresolved_link_refuses_the_build(tmp_path, capsys, override):
+    report = _refused(tmp_path, capsys, override)
     assert "[error]" in report
-    assert "gone.md" in report
+    assert "links to 'gone.md'" in report
+
+
+def test_an_archive_past_a_site_limit_refuses_the_build(tmp_path, capsys, monkeypatch):
+    # The publish step refuses the same archive, so the build finds it first.
+    monkeypatch.setattr("dfo_docs.publish.MAX_ENTRIES", 2)
+    report = _refused(tmp_path, capsys, {})
+    assert "tar entries" in report
 
 
 def test_a_page_in_no_tab_refuses_the_build(tmp_path, capsys):
@@ -630,7 +663,67 @@ def _essay_figure(old: str, new: str) -> dict[str, str]:
         (_essay_figure("stepped: true", "size: big"), "unknown key 'size'"),
         (_essay_figure("stepped: true", "alt: Again"), "repeats the key 'alt'"),
         (_essay_figure("stepped: true", "stepped: maybe"), "is true or false"),
-        (_essay_figure("1. One.\n2. Two.\n", ""), "needs a numbered list after it"),
+        (_essay_figure("1. *One*", "- *One*"), "needs a numbered list after it"),
+        (
+            _essay_figure("1. *One*", "1. [One](https://sdmx.org)"),
+            "step 1 of a stepped figure must be one paragraph of text",
+        ),
+        (
+            _essay_figure("1. *One*", "1. ![One](figures/fig1.svg)"),
+            "step 1 of a stepped figure must be one paragraph of text",
+        ),
+        (
+            _essay_figure("2. Two.", "2. Two https://sdmx.org."),
+            "step 2 of a stepped figure must be one paragraph of text",
+        ),
+        (
+            _essay_figure("2. Two.", "2. Two www.sdmx.org."),
+            "step 2 of a stepped figure must be one paragraph of text",
+        ),
+        (
+            _essay_figure("2. Two.", "2. Two a@sdmx.org."),
+            "step 2 of a stepped figure must be one paragraph of text",
+        ),
+        (
+            _essay_figure("2. Two.", "2. [Two][^across]"),
+            "step 2 of a stepped figure must be one paragraph of text",
+        ),
+        (
+            _essay_figure("2. Two.", "2. Two <kbd>2</kbd>."),
+            "step 2 of a stepped figure must be one paragraph of text",
+        ),
+        (
+            _essay_figure("2. Two.", "2. Two\\\n   lines."),
+            "step 2 of a stepped figure must be one paragraph of text",
+        ),
+        (
+            _essay_figure("2. Two.", "2. Two.\n\n   More."),
+            "step 2 of a stepped figure must be one paragraph of text",
+        ),
+        (
+            _essay_figure("2. Two.", "2. Two.\n   - Nested."),
+            "step 2 of a stepped figure must be one paragraph of text",
+        ),
+        (
+            _essay_figure("2. Two.", "2."),
+            "step 2 of a stepped figure must be one paragraph of text",
+        ),
+        (
+            _essay_figure("shows it can be done.", "shows it.\n\n    More."),
+            "the note [^across] must be one paragraph",
+        ),
+        (
+            {
+                "content/hub/tech-blog/first.md": _ESSAY.replace(
+                    "[across publishers][^across]", "[across publishers][^ACROSS]"
+                ).replace("shows it can be done.", "shows it.\n\n    More.")
+            },
+            "the note [^ACROSS] must be one paragraph",
+        ),
+        (
+            _essay_figure("2. Two.", "2. [Two][^ACROSS]"),
+            "step 2 of a stepped figure must be one paragraph of text",
+        ),
         (
             _essay_figure("wide: figures/", "wide: /figures/"),
             "'wide' path '/figures/fig1.svg' is absolute",
@@ -663,27 +756,7 @@ def _essay_figure(old: str, new: str) -> dict[str, str]:
             {
                 "content/hub/tech-blog/figures/fig1.svg": "<svg><script>alert(1)</script></svg>"
             },
-            "a <script> element",
-        ),
-        (
-            {"content/hub/tech-blog/figures/fig1.svg": "<svg><foreignObject/></svg>"},
-            "a <foreignObject> element",
-        ),
-        (
-            {"content/hub/tech-blog/figures/fig1.svg": '<svg onload="alert(1)"/>'},
-            "an on* attribute",
-        ),
-        (
-            {
-                "content/hub/tech-blog/figures/fig1.svg": '<svg><a href="javascript:x"/></svg>'
-            },
-            "a javascript: URL",
-        ),
-        (
-            {
-                "content/hub/tech-blog/figures/fig1.svg": '<svg><a href="&#106;avascript:x"/></svg>'
-            },
-            "a javascript: URL",
+            "holds the element <script>",
         ),
     ],
     ids=[
@@ -692,6 +765,20 @@ def _essay_figure(old: str, new: str) -> dict[str, str]:
         "repeated-key",
         "stepped-not-boolean",
         "stepped-without-list",
+        "step-with-link",
+        "step-with-image",
+        "step-with-bare-url",
+        "step-with-www-address",
+        "step-with-email-address",
+        "step-with-note",
+        "step-with-html",
+        "step-with-hard-break",
+        "step-of-two-paragraphs",
+        "step-with-nested-list",
+        "empty-step",
+        "note-of-two-paragraphs",
+        "note-label-in-other-case",
+        "step-with-note-label-in-other-case",
         "absolute",
         "leaves-site-corpus",
         "leaves-both-corpora",
@@ -699,10 +786,6 @@ def _essay_figure(old: str, new: str) -> dict[str, str]:
         "missing-file",
         "over-size",
         "script",
-        "foreign-object",
-        "on-attribute",
-        "javascript-url",
-        "encoded-javascript-url",
     ],
 )
 def test_a_figure_the_site_refuses_refuses_the_build(tmp_path, capsys, override, error):

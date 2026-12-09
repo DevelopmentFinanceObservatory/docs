@@ -2,9 +2,10 @@
 defines under "Published versions".
 
 `publish_site_corpus` reads a `--site-out` directory, refuses it when a corpus check
-fails, when a page or file that `baseline-urls.yaml` lists or the live version serves
-is gone without a redirect, or when the version is older than the live one, and then
-writes the version in an order that keeps a half-published version invisible: every
+fails, when its archive passes a size or entry limit of the site's (`MAX_ARCHIVE_BYTES`
+and the rest), when a page or file that `baseline-urls.yaml` lists or the live version
+serves is gone without a redirect, or when the version is older than the live one, and
+then writes the version in an order that keeps a half-published version invisible: every
 file under `versions/<version>/files/`, then `versions/<version>/version.json`, then
 `versions/<version>/corpus.tar.gz`, then `current.json` at the bucket root. A failure
 before the pointer write leaves the site on the old version. After the pointer moves,
@@ -56,6 +57,7 @@ import sys
 import tarfile
 import tempfile
 import time
+import zlib
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -102,8 +104,24 @@ _BUILD_FIELDS = frozenset({"version", "generated_at", "generator_commit"})
 # site's own origin, so a stray `.html` or `.svg` here would run with its sessions.
 _SERVED_SUFFIXES = frozenset({".zip"})
 # Figure files go into the archive beside the pages that name them, and the site
-# inlines them after its own checks; the build refuses one the site would refuse.
+# inlines them after its own checks. The build refuses one the site would refuse.
 _ARCHIVED_SUFFIXES = frozenset({".md", ".svg"})
+
+# The site's limits on a version's archive, named as in the website's
+# `src/lib/docs/source/archive.ts`. The site refuses an archive past any of them and
+# keeps serving the version before it, so `publish_site_corpus` refuses it first.
+
+# The compressed archive.
+MAX_ARCHIVE_BYTES = 5 * 1024 * 1024
+# The tar after gunzip, headers and padding included. The site's `MAX_UNPACKED_BYTES`,
+# 20 MiB across the files alone, never binds first, since a tar holds its files' bytes
+# and more.
+MAX_TAR_BYTES = 20 * 1024 * 1024
+# One file.
+MAX_FILE_BYTES = 1024 * 1024
+# Tar headers, extended and long-name records included.
+MAX_ENTRIES = 3000
+_TAR_BLOCK = 512
 
 _GCS_API = "https://storage.googleapis.com/storage/v1/b"
 _GCS_UPLOAD = "https://storage.googleapis.com/upload/storage/v1/b"
@@ -433,6 +451,54 @@ def build_archive(corpus: Corpus) -> bytes:
     return buffer.getvalue()
 
 
+def check_site_archive(root: Path) -> None:
+    """Refuse the site corpus at `root` when its archive passes a site limit, as
+    `publish_site_corpus` would.
+
+    Raises:
+        PublishError: the corpus is unreadable or its archive passes a limit.
+    """
+    _refuse_oversized(build_archive(read_corpus(root)))
+
+
+def _refuse_oversized(archive: bytes) -> None:
+    """Refuse a gzip tar that passes one of the site's limits (`MAX_ARCHIVE_BYTES` and
+    the rest), counting as the site's `unpackCorpusArchive` counts.
+
+    Raises:
+        PublishError: the archive passes a limit.
+    """
+    if len(archive) > MAX_ARCHIVE_BYTES:
+        raise PublishError(
+            f"the archive is {len(archive):,} bytes, over the site's limit of "
+            f"{MAX_ARCHIVE_BYTES:,}"
+        )
+    tar = zlib.decompressobj(wbits=31).decompress(archive, MAX_TAR_BYTES + 1)
+    if len(tar) > MAX_TAR_BYTES:
+        raise PublishError(
+            f"the archive unpacks to a tar of more than {MAX_TAR_BYTES:,} bytes, the "
+            "site's limit"
+        )
+    entries = 0
+    offset = 0
+    while offset + _TAR_BLOCK <= len(tar) and any(tar[offset : offset + _TAR_BLOCK]):
+        entries += 1
+        size = int(tar[offset + 124 : offset + 136].strip(b"\0 ") or b"0", 8)
+        offset += _TAR_BLOCK + -(-size // _TAR_BLOCK) * _TAR_BLOCK
+    if entries > MAX_ENTRIES:
+        raise PublishError(
+            f"the archive holds {entries:,} tar entries, over the site's limit of "
+            f"{MAX_ENTRIES:,}"
+        )
+    with tarfile.open(fileobj=io.BytesIO(tar)) as members:
+        for member in members.getmembers():
+            if member.isfile() and member.size > MAX_FILE_BYTES:
+                raise PublishError(
+                    f"{member.name} is {member.size:,} bytes, over the site's limit "
+                    f"of {MAX_FILE_BYTES:,} for one file"
+                )
+
+
 def archive_page_paths(archive: bytes) -> set[str]:
     """The URL path under `/docs` of every page in a published archive."""
     with tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as tar:
@@ -584,9 +650,9 @@ def content_digest(
 
     It covers every archived page, figure SVG and `meta.json` by name and bytes,
     `corpus.json` and the roadmap files without their build fields (`version`,
-    `generated_at`, `generator_commit`), and every file under `files/`. Two builds of the same sources
-    at different times, or from different dfo-docs commits that write the same files,
-    share it.
+    `generated_at`, `generator_commit`), and every file under `files/`. Two builds of
+    the same sources at different times, or from different dfo-docs commits that write
+    the same files, share it.
 
     Args:
         archived: The archive's files by name: pages, figure SVGs, `meta.json`
@@ -665,15 +731,17 @@ def publish_site_corpus(
     Raises:
         PublishingPausedError: the bucket holds `paused.json` and `ignore_pause` is
             off. Nothing is written.
-        PublishError: a check failed, the bucket holds the version with a different
-            archive, it is older than the live one without `rollback`, or the live
-            version cannot be read while `check_live` is on. Nothing is written.
+        PublishError: a check failed, the archive passes one of the site's limits,
+            the bucket holds the version with a different archive, it is older than
+            the live one without `rollback`, or the live version cannot be read while
+            `check_live` is on. Nothing is written.
     """
     if keep < 1:
         raise PublishError(f"keep must be at least 1, got {keep}")
     if not ignore_pause:
         _refuse_paused(bucket)
     archive = build_archive(corpus)
+    _refuse_oversized(archive)
     digest = corpus_digest(corpus)
     pointer = _live_pointer(bucket, check_live=check_live)
     state = _target_state(bucket, corpus.version, archive=archive, pointer=pointer)
@@ -794,6 +862,7 @@ def promote_site_corpus(
         raise PublishError(
             f"source {prefix}{ARCHIVE_NAME} has SHA-256 {actual}, not {sha256}"
         )
+    _refuse_oversized(archive)
     archived = _archive_files(archive, version=version)
     pages, redirects = _archive_contents(archived, version=version)
     served = _bucket_files(source, version)

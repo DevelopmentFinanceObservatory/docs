@@ -19,6 +19,7 @@ file.
 from __future__ import annotations
 
 import datetime
+import itertools
 import json
 import posixpath
 import re
@@ -29,6 +30,8 @@ from pathlib import Path
 
 import yaml
 from markdown_it import MarkdownIt
+from markdown_it.token import Token
+from mdit_py_plugins.footnote import footnote_plugin
 
 from dfo_docs.guards import Finding, Severity
 from dfo_docs.manifest import is_hub_page
@@ -42,6 +45,7 @@ from dfo_docs.site_checks import (
     Tab,
     check_site_files,
 )
+from dfo_docs.svg import svg_problem
 
 CONTRACT_VERSION = 1
 CORPUS_FILE = "corpus.json"
@@ -77,29 +81,53 @@ _TITLED_ALERT_RE = re.compile(
 _MATERIAL_TAB_RE = re.compile(r'^(?P<pad>\s*)===\s+"(?P<label>[^"]*)"\s*$')
 _INLINE_LINK_RE = re.compile(r"\]\((?P<target>[^)\s]+)(?P<title>\s+\"[^\"]*\")?\)")
 _CODE_SPAN_RE = re.compile(r"(`+).+?\1")
-_REFERENCE_LINK_RE = re.compile(r"^(?P<head>\s*\[[^\]]+\]:\s+)(?P<target>\S+)")
+# A link reference definition only. The links in a footnote definition's text
+# (`[^name]: text`) are inline links.
+_REFERENCE_LINK_RE = re.compile(r"^(?P<head>\s*\[(?!\^)[^\]]+\]:\s+)(?P<target>\S+)")
 _SCHEME_RE = re.compile(r"^[a-z][a-z0-9+.-]*:", re.IGNORECASE)
 _SLUG_RE = re.compile(r"[^a-z0-9]+")
 
-_MARKDOWN = MarkdownIt("commonmark").enable("table")
+_WWW_ADDRESS_RE = re.compile(r"([\w-]+(?:\.[\w-]+)*)[^\s<]*")
+
+
+def _www_address(_linkify: object, text: str, position: int) -> int:
+    """The length of the address after `www.` at `position` in `text`, or 0. As in GFM,
+    an underscore in the last two labels of the domain voids the match."""
+    match = _WWW_ADDRESS_RE.match(text, position)
+    if match is None or any("_" in label for label in match[1].split(".")[-2:]):
+        return 0
+    return match.end() - position
+
+
+def _markdown() -> MarkdownIt:
+    """The parser for GFM as the site reads it. GFM has only reference footnotes, so
+    the plugin's inline `^[...]` form is off. With `footnote_tail` off, each definition
+    stays where it is written, referenced or not. GFM matches a reference to its
+    definition case-insensitively and the plugin matches exact labels, so every
+    `[^label]` is a reference here and `_footnote_id` matches them as GFM does.
+    Autolink literals are `http(s)://` URLs, `www.` addresses and email addresses. A
+    bare domain (`example.org`) and an `ftp:` address are text.
+    """
+    markdown = (
+        MarkdownIt("commonmark", {"linkify": True})
+        .enable(["table", "linkify"])
+        .use(footnote_plugin, inline=False, always_match_refs=True)
+        .disable("footnote_tail")
+    )
+    linkify = markdown.linkify
+    assert linkify is not None  # linkify-it-py is installed
+    linkify.set({"fuzzy_link": False, "fuzzy_email": True})
+    linkify.add("ftp:", None)
+    linkify.add("www.", {"validate": _www_address})
+    return markdown
+
+
+_MARKDOWN = _markdown()
 
 # A `figure` fence's keys, and the two that name SVG files. The site reads the fence
 # with the same rules and inlines both files in the page.
 _FIGURE_KEYS = frozenset({"wide", "narrow", "alt", "stepped"})
 _FIGURE_FILE_KEYS = ("wide", "narrow")
-# The site's limit on one figure file, and the content it refuses to inline, since an
-# inlined SVG runs in the site's own origin. The patterns match the site's
-# `refuseUnsafeSvg` and run on the text after numeric character references decode.
-FIGURE_SVG_MAX_BYTES = 1024 * 1024
-_UNSAFE_SVG = (
-    (re.compile(r"<\s*script\b", re.IGNORECASE), "a <script> element"),
-    (re.compile(r"<\s*foreignObject\b", re.IGNORECASE), "a <foreignObject> element"),
-    (re.compile(r"[\s\"'/]on[a-z]+\s*=", re.IGNORECASE), "an on* attribute"),
-    (re.compile(r"javascript\s*:", re.IGNORECASE), "a javascript: URL"),
-)
-_HEX_REFERENCE_RE = re.compile(r"&#x([0-9a-f]+);?", re.IGNORECASE)
-_DECIMAL_REFERENCE_RE = re.compile(r"&#(\d+);?")
-_MAX_CODE_POINT = 0x10FFFF
 
 
 class SiteCorpusError(RuntimeError):
@@ -155,8 +183,9 @@ def build_site_corpus(
     relative or `/docs` link that names no page or file, and for each contract rule the
     pages break: two pages at one file, a level-1 heading below the leading one, a
     group with a landing page and no pages below it, a folder of pages with no
-    `meta.json`, a `figure` fence the site would refuse (see `_copy_figures`), and a
-    build with no `dfo-docs` commit to version.
+    `meta.json`, a `figure` fence the site would refuse (see `_copy_figures`), a note
+    whose footnote is not one paragraph (`_bad_notes`), and a build with no
+    `dfo-docs` commit to version.
     `site_checks.check_site_files` adds the errors for raw HTML, pages no `meta.json`
     lists, a break in the tab rules, a page of `required_pages` missing, a redirect whose target is not a
     page or whose source is a page, and a `baseline` page or file the corpus
@@ -180,6 +209,14 @@ def build_site_corpus(
                 out_dir=out_dir,
                 written=figures,
             )
+        )
+        findings.extend(
+            Finding(
+                Severity.ERROR,
+                f"{page.id!r}: the note [^{label}] must be one paragraph",
+                path=file,
+            )
+            for label in _bad_notes(body)
         )
         if page.bundle_path is not None:
             shutil.copyfile(
@@ -609,13 +646,13 @@ def _copy_figures(
     each fence or file the site refuses.
 
     A `figure` fence holds `key: value` lines: `wide`, `narrow` and `alt`, each
-    required, and `stepped`, `true` or `false`; a stepped figure needs a numbered list
-    straight after it. `wide` and `narrow` are paths relative
-    to the page. Each is read from the page's manifest file and written at the same
-    path relative to `file`, its site file. A path must be relative, end in `.svg`,
-    stay inside the corpus on both sides, and name a file of at most
-    `FIGURE_SVG_MAX_BYTES` that holds no script (`_UNSAFE_SVG`), since the site
-    inlines it in the page. `written` maps each target already copied to its bytes and
+    required, and `stepped`, `true` or `false`. A stepped figure needs a numbered list
+    straight after it, each item one paragraph of text, emphasis, strong,
+    strikethrough and inline code (`_bad_steps`). `wide` and `narrow` are paths
+    relative to the page. Each is read from the page's manifest file and written at
+    the same path relative to `file`, its site file. A path must be relative, end in
+    `.svg`, stay inside the corpus on both sides, and name a file the site inlines
+    (`svg.svg_problem`). `written` maps each target already copied to its bytes and
     page id: two pages may write the same bytes at one target, and other bytes there
     are an error.
     """
@@ -626,12 +663,25 @@ def _copy_figures(
     def refuse(message: str) -> None:
         findings.append(Finding(Severity.ERROR, f"{page.id!r}: {message}", path=file))
 
-    for fence, list_follows in _figure_fences(body):
+    # Every definition, nested ones too, makes its references footnote references.
+    defined = {
+        _footnote_id(token.meta["label"])
+        for token in _MARKDOWN.parse(body)
+        if token.type == "footnote_reference_open"
+    }
+    for fence, steps in _figure_fences(body):
         fields, problems = _figure_fields(fence)
         for problem in problems:
             refuse(problem)
-        if fields.get("stepped") == "true" and not list_follows:
-            refuse("a stepped figure needs a numbered list after it")
+        if fields.get("stepped") == "true":
+            if steps is None:
+                refuse("a stepped figure needs a numbered list after it")
+            else:
+                for number in _bad_steps(steps, defined=defined):
+                    refuse(
+                        f"step {number} of a stepped figure must be one paragraph of "
+                        "text, without links, images, notes or HTML"
+                    )
         for key in _FIGURE_FILE_KEYS:
             if key not in fields:
                 continue
@@ -644,7 +694,7 @@ def _copy_figures(
                 refuse(f"the figure's {key!r} path {fields[key]!r} {problem}")
                 continue
             data = (manifest_root / source).read_bytes()
-            problem = _svg_problem(data)
+            problem = svg_problem(data)
             if problem is not None:
                 refuse(f"the figure file {fields[key]!r} {problem}")
                 continue
@@ -662,18 +712,138 @@ def _copy_figures(
     return findings
 
 
-def _figure_fences(body: str) -> list[tuple[str, bool]]:
+def _figure_fences(body: str) -> list[tuple[str, list[Token] | None]]:
     """The content of each fenced code block in `body` whose language is `figure`, and
-    whether a numbered list follows it straight after, as a stepped figure needs."""
+    the tokens of the numbered list straight after it, as a stepped figure needs, or
+    `None` when no numbered list follows."""
     tokens = _MARKDOWN.parse(body)
     return [
-        (
-            token.content,
-            index + 1 < len(tokens) and tokens[index + 1].type == "ordered_list_open",
-        )
+        (token.content, _block_at(tokens, index + 1, "ordered_list_open"))
         for index, token in enumerate(tokens)
         if token.type == "fence" and token.info.split()[:1] == ["figure"]
     ]
+
+
+def _block_at(tokens: list[Token], start: int, opener: str) -> list[Token] | None:
+    """The tokens of the block that opens at `tokens[start]`, through its closing
+    token, or `None` when no `opener` token is there."""
+    if start >= len(tokens) or tokens[start].type != opener:
+        return None
+    depth = 0
+    for end in range(start, len(tokens)):
+        depth += tokens[end].nesting
+        if depth == 0:
+            return tokens[start : end + 1]
+    return tokens[start:]
+
+
+def _children(block: list[Token]) -> list[list[Token]]:
+    """The blocks directly inside `block`, each as its tokens."""
+    children: list[list[Token]] = []
+    depth = 0
+    for token in block[1:-1]:
+        if depth == 0:
+            children.append([])
+        children[-1].append(token)
+        depth += token.nesting
+    return children
+
+
+def _is_paragraph(block: list[Token]) -> bool:
+    return [token.type for token in block] == [
+        "paragraph_open",
+        "inline",
+        "paragraph_close",
+    ]
+
+
+# The inline tokens a step of a stepped figure may hold: text, emphasis, strong,
+# strikethrough and inline code, as the site's `STEP_PHRASING` (`readSteps`, in its
+# `src/lib/docs/source/remark.ts`) has them. A soft line break is text there.
+_STEP_INLINE = frozenset(
+    {
+        "text",
+        "text_special",
+        "softbreak",
+        "em_open",
+        "em_close",
+        "strong_open",
+        "strong_close",
+        "s_open",
+        "s_close",
+        "code_inline",
+    }
+)
+
+
+def _bad_steps(steps: list[Token], *, defined: set[str]) -> list[int]:
+    """The 1-based number of each item of a stepped figure's list that is not one
+    paragraph of `_STEP_INLINE` tokens, as the site's `readSteps` refuses. A `[^label]`
+    whose `_footnote_id` is not in `defined`, the page's footnote ids, is text."""
+    bad: list[int] = []
+    for number, item in enumerate(_children(steps), start=1):
+        blocks = _children(item)
+        if not (
+            len(blocks) == 1
+            and _is_paragraph(blocks[0])
+            and all(
+                child.type in _STEP_INLINE
+                or (
+                    child.type == "footnote_ref"
+                    and _footnote_id(child.meta["label"]) not in defined
+                )
+                for child in blocks[0][1].children or []
+            )
+        ):
+            bad.append(number)
+    return bad
+
+
+def _footnote_id(label: str) -> str:
+    """A footnote label as GFM compares it, following mdast's `normalizeIdentifier`.
+    Runs of whitespace become one space, the ends are trimmed, and case is folded."""
+    return re.sub(r"[\t\n\r ]+", " ", label).strip(" ").lower().upper()
+
+
+def _footnotes(tokens: list[Token]) -> dict[str, bool]:
+    """Each top-level footnote definition in `tokens` by `_footnote_id`, and whether it
+    is one paragraph. When two definitions share an id the last wins, as in the site's
+    `remarkNotes`."""
+    found: dict[str, bool] = {}
+    for index, token in enumerate(tokens):
+        footnote = _block_at(tokens, index, "footnote_reference_open")
+        if footnote is not None and token.level == 0:
+            blocks = _children(footnote)
+            one_paragraph = len(blocks) == 1 and _is_paragraph(blocks[0])
+            found[_footnote_id(token.meta["label"])] = one_paragraph
+    return found
+
+
+# A bracketed phrase at the end of a text run, straight before a footnote reference,
+# which makes the reference a note: `[across publishers][^note]`. The pattern is the
+# site's `NOTE_PHRASE` (`remarkNotes`, in its `src/lib/docs/source/remark.ts`).
+_NOTE_PHRASE_RE = re.compile(r"\[[^\[\]]+\]$")
+
+
+def _bad_notes(body: str) -> list[str]:
+    """The label of each note in `body` whose footnote is not one paragraph, as the
+    site's `remarkNotes` refuses. A footnote no note uses may hold any blocks."""
+    tokens = _MARKDOWN.parse(body)
+    one_paragraph = _footnotes(tokens)
+    bad: list[str] = []
+    for token in tokens:
+        children = token.children or []
+        for before, ref in itertools.pairwise(children):
+            label = ref.meta["label"] if ref.type == "footnote_ref" else None
+            if (
+                label is not None
+                and before.type == "text"
+                and _NOTE_PHRASE_RE.search(before.content)
+                and not one_paragraph.get(_footnote_id(label), True)
+                and label not in bad
+            ):
+                bad.append(label)
+    return bad
 
 
 def _figure_fields(fence: str) -> tuple[dict[str, str], list[str]]:
@@ -721,28 +891,6 @@ def _figure_paths(
     if not path.endswith(".svg"):
         return source, target, "does not end in .svg"
     return source, target, None
-
-
-def _svg_problem(data: bytes) -> str | None:
-    """Why the site refuses to inline an SVG file, or `None`."""
-    if len(data) > FIGURE_SVG_MAX_BYTES:
-        return f"is {len(data):,} bytes, over {FIGURE_SVG_MAX_BYTES:,}"
-    text = _decode_references(data.decode("utf-8", errors="replace"))
-    for pattern, what in _UNSAFE_SVG:
-        if pattern.search(text):
-            return f"holds {what}, which the site does not inline"
-    return None
-
-
-def _decode_references(text: str) -> str:
-    """`text` with numeric character references decoded, as a browser decodes them
-    in an attribute value before it reads the value."""
-    text = _HEX_REFERENCE_RE.sub(
-        lambda m: chr(min(int(m.group(1), 16), _MAX_CODE_POINT)), text
-    )
-    return _DECIMAL_REFERENCE_RE.sub(
-        lambda m: chr(min(int(m.group(1)), _MAX_CODE_POINT)), text
-    )
 
 
 # --- meta.json -------------------------------------------------------------------

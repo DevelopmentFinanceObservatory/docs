@@ -3,9 +3,11 @@ in-memory bucket and a local directory standing in for one."""
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import io
 import json
+import random
 import tarfile
 from pathlib import Path
 
@@ -13,12 +15,17 @@ import pytest
 import requests
 
 from dfo_docs.publish import (
+    MAX_ARCHIVE_BYTES,
+    MAX_ENTRIES,
+    MAX_FILE_BYTES,
     POINTER,
     CorpusRefusedError,
     GcsBucket,
     LocalBucket,
     PublishError,
     PublishingPausedError,
+    _refuse_oversized,
+    build_archive,
     main,
     mark_good,
     promote_site_corpus,
@@ -555,6 +562,111 @@ def test_refuses_a_file_the_contract_does_not_serve(tmp_path, name):
     root = _corpus(tmp_path / V1, V1, extra={name: "{}"})
     with pytest.raises(PublishError, match="contract refuses"):
         read_corpus(root)
+
+
+def _megabyte_files(count: int, *, random_bytes: bool = False) -> dict[str, bytes]:
+    """`count` figure files of 1 MiB each, the most the site takes in one file."""
+    source = random.Random(0)
+    return {
+        f"skills/big-{index}.svg": (
+            source.randbytes(1024 * 1024) if random_bytes else b"x" * 1024 * 1024
+        )
+        for index in range(count)
+    }
+
+
+@pytest.mark.parametrize(
+    ("files", "error"),
+    [
+        ({"skills/big.svg": b"x" * (1024 * 1024 + 1)}, "for one file"),
+        (_megabyte_files(6, random_bytes=True), "the archive is"),
+        (_megabyte_files(21), "unpacks to a tar"),
+        ({f"skills/p{index}.svg": b"" for index in range(3000)}, "tar entries"),
+        # A name over 100 bytes takes a PAX header of its own, which the site counts.
+        (
+            {f"skills/{'n' * 100}{index}.svg": b"" for index in range(1500)},
+            "tar entries",
+        ),
+    ],
+    ids=["one-file", "compressed", "unpacked", "entries", "pax-entries"],
+)
+@pytest.mark.parametrize("route", ["publish", "promote"])
+def test_refuses_an_archive_past_a_site_limit(tmp_path, files, error, route):
+    root = _corpus(tmp_path / V1, V1)
+    for name, data in files.items():
+        (root / name).write_bytes(data)
+    corpus = read_corpus(root)
+    target = FakeBucket()
+    with pytest.raises(PublishError, match=error):
+        if route == "publish":
+            publish_site_corpus(
+                corpus, target, required_pages=[], baseline=_NO_BASELINE
+            )
+        else:
+            # A staging version built by a publisher without the check.
+            archive = build_archive(corpus)
+            staging = FakeBucket()
+            staging.objects[f"versions/{V1}/corpus.tar.gz"] = archive
+            promote_site_corpus(
+                staging,
+                target,
+                version=V1,
+                sha256=hashlib.sha256(archive).hexdigest(),
+                baseline=_NO_BASELINE,
+                allow_unmarked=True,
+            )
+    assert target.writes == []
+
+
+def _gzip_tar(sizes: list[int]) -> bytes:
+    """A gzip tar of one file per size, each filled with one byte."""
+    buffer = io.BytesIO()
+    with (
+        gzip.GzipFile(fileobj=buffer, mode="wb", mtime=0) as compressed,
+        tarfile.open(fileobj=compressed, mode="w") as tar,
+    ):
+        for index, size in enumerate(sizes):
+            info = tarfile.TarInfo(f"f{index}")
+            info.size = size
+            tar.addfile(info, io.BytesIO(b"x" * size))
+    return buffer.getvalue()
+
+
+# 19 files of 1 MiB and a filler of 2,026 blocks of 512 bytes fill a tar of 20 MiB to
+# the byte. Each file takes a header block and its data, and the end marker two blocks.
+_FULL_TAR_SIZES = [1024 * 1024] * 19 + [2026 * 512]
+
+
+@pytest.mark.parametrize(
+    ("archive", "error"),
+    [
+        (_gzip_tar([MAX_FILE_BYTES]), None),
+        (_gzip_tar([MAX_FILE_BYTES + 1]), "for one file"),
+        (_gzip_tar(_FULL_TAR_SIZES), None),
+        (_gzip_tar([*_FULL_TAR_SIZES[:-1], 2027 * 512]), "unpacks to a tar"),
+        (_gzip_tar([0] * MAX_ENTRIES), None),
+        (_gzip_tar([0] * (MAX_ENTRIES + 1)), "tar entries"),
+        # Bytes after the end of the gzip stream add to the archive's length alone.
+        (_gzip_tar([0]).ljust(MAX_ARCHIVE_BYTES, b"\0"), None),
+        (_gzip_tar([0]).ljust(MAX_ARCHIVE_BYTES + 1, b"\0"), "the archive is"),
+    ],
+    ids=[
+        "file-at-limit",
+        "file-over",
+        "tar-at-limit",
+        "tar-over",
+        "entries-at-limit",
+        "entries-over",
+        "archive-at-limit",
+        "archive-over",
+    ],
+)
+def test_an_archive_on_a_site_limit_passes_and_one_byte_past_is_refused(archive, error):
+    if error is None:
+        _refuse_oversized(archive)
+    else:
+        with pytest.raises(PublishError, match=error):
+            _refuse_oversized(archive)
 
 
 def test_cli_publishes_to_a_local_directory(tmp_path):
