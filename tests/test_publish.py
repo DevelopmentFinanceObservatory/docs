@@ -36,12 +36,14 @@ _HOME = (
     '"jobs": [{"name": "N", "title": "T", "lede": "L", "pages": ["guide"]}], '
     '"connect": {"title": "T", "text": "X", "pages": []}}\n---\n\nText.\n'
 )
+_FIGURE = "tech-blog/figures/fig1.svg"
 V1 = "20261201T060000Z-1111111"
 V2 = "20261202T060000Z-2222222"
 V3 = "20261203T060000Z-3333333"
 V4 = "20261204T060000Z-4444444"
 V0 = "20261130T060000Z-0000000"
 V5 = "20261205T060000Z-5555555"
+V6 = "20261206T060000Z-6666666"
 _NO_BASELINE = Baseline(pages=(), files=())
 
 
@@ -173,7 +175,7 @@ def _publish(
 
 def test_writes_the_files_then_the_archive_then_the_pointer(tmp_path):
     bucket = FakeBucket()
-    pointer = _publish(tmp_path, bucket, V1)
+    pointer = _publish(tmp_path, bucket, V1, extra={_FIGURE: "<svg/>"})
 
     assert bucket.writes == [
         f"versions/{V1}/files/skills/alpha.zip",
@@ -198,6 +200,7 @@ def test_writes_the_files_then_the_archive_then_the_pointer(tmp_path):
             "roadmap/data.json",
             "skills/alpha.md",
             "skills/meta.json",
+            _FIGURE,
         ]
 
 
@@ -488,6 +491,16 @@ def test_hourly_builds_of_the_same_content_leave_one_version(tmp_path):
     assert _publish(tmp_path, bucket, V4, content="changed")["version"] == V4
     changed = _publish(tmp_path, bucket, V5, content="changed", roadmap_title="Other")
     assert changed["version"] == V5
+    # A figure SVG counts in the digest like a page.
+    figure = _publish(
+        tmp_path,
+        bucket,
+        V6,
+        content="changed",
+        roadmap_title="Other",
+        extra={_FIGURE: "<svg/>"},
+    )
+    assert figure["version"] == V6
 
 
 def test_unchanged_content_still_meets_a_new_baseline(tmp_path):

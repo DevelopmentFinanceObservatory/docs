@@ -102,6 +102,8 @@ tags: [data model, provenance]
 
 The site lists essays newest first at `/docs/tech-blog`, with a draft labelled as one. A draft stays out of the RSS feed and carries a "Draft:" mark in `llms.txt`.
 
+An essay can draw SVG figures and show notes on hover. Keep a figure's two SVG files in a `figures/` folder beside the essay and name them in a `figure` fence, and write a note as a bracketed phrase before a footnote reference, `[across publishers][^across]`. The docs corpus contract (`docs/contracts/docs-corpus.md`, "Figures" and "Notes") gives the rules the build checks.
+
 ## Writing a pattern
 
 A pattern for the Build with the DFO tab is a hub page in `content/hub/build/patterns/`, listed under the Patterns heading in `hub.yaml`. Its front matter adds `template: pattern`, `blocks` (the paths of the pages it combines, which the build checks), and `status: draft` while it is unfinished. The body holds the sections The problem, How it fits together (a `mermaid` diagram), A working example, When not to use it, and Reference.

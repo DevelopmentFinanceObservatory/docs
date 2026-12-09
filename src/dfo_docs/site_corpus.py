@@ -4,7 +4,8 @@
 wrote under `corpus/`, so this layout and the manifest layout come from the same pages
 in the same run. It writes each page at its URL path with the contract's front matter,
 one `meta.json` per folder from the manifest's nav tree, each shipping skill's zip at
-`<skill path>.zip`, and `corpus.json` at the root.
+`<skill path>.zip`, the SVG files each page's `figure` fences name at the same path
+relative to the page's new file, and `corpus.json` at the root.
 
 A page body goes through four steps on top of `normalise.normalise_markdown`: admonition
 types and collapsible blocks the manifest corpus leaves as written become GitHub alerts,
@@ -82,6 +83,24 @@ _SLUG_RE = re.compile(r"[^a-z0-9]+")
 
 _MARKDOWN = MarkdownIt("commonmark").enable("table")
 
+# A `figure` fence's keys, and the two that name SVG files. The site reads the fence
+# with the same rules and inlines both files in the page.
+_FIGURE_KEYS = frozenset({"wide", "narrow", "alt", "stepped"})
+_FIGURE_FILE_KEYS = ("wide", "narrow")
+# The site's limit on one figure file, and the content it refuses to inline, since an
+# inlined SVG runs in the site's own origin. The patterns match the site's
+# `refuseUnsafeSvg` and run on the text after numeric character references decode.
+FIGURE_SVG_MAX_BYTES = 1024 * 1024
+_UNSAFE_SVG = (
+    (re.compile(r"<\s*script\b", re.IGNORECASE), "a <script> element"),
+    (re.compile(r"<\s*foreignObject\b", re.IGNORECASE), "a <foreignObject> element"),
+    (re.compile(r"[\s\"'/]on[a-z]+\s*=", re.IGNORECASE), "an on* attribute"),
+    (re.compile(r"javascript\s*:", re.IGNORECASE), "a javascript: URL"),
+)
+_HEX_REFERENCE_RE = re.compile(r"&#x([0-9a-f]+);?", re.IGNORECASE)
+_DECIMAL_REFERENCE_RE = re.compile(r"&#(\d+);?")
+_MAX_CODE_POINT = 0x10FFFF
+
 
 class SiteCorpusError(RuntimeError):
     """The output directory for the site corpus holds files that are not a corpus."""
@@ -136,7 +155,8 @@ def build_site_corpus(
     relative or `/docs` link that names no page or file, and for each contract rule the
     pages break: two pages at one file, a level-1 heading below the leading one, a
     group with a landing page and no pages below it, a folder of pages with no
-    `meta.json`, and a build with no `dfo-docs` commit to version.
+    `meta.json`, a `figure` fence the site would refuse (see `_copy_figures`), and a
+    build with no `dfo-docs` commit to version.
     `site_checks.check_site_files` adds the errors for raw HTML, pages no `meta.json`
     lists, a break in the tab rules, a page of `required_pages` missing, a redirect whose target is not a
     page or whose source is a page, and a `baseline` page or file the corpus
@@ -144,15 +164,23 @@ def build_site_corpus(
     """
     layout = _Layout(manifest.pages)
     findings: list[Finding] = list(layout.findings)
+    figures: dict[str, tuple[bytes, str]] = {}
 
     for page in manifest.pages:
         file = layout.file_of(page)
-        text = (
-            _front_matter(page, _template_fields(page, manifest_root))
-            + "\n"
-            + _body(page, layout, manifest_root, findings)
-        )
+        body = _body(page, layout, manifest_root, findings)
+        text = _front_matter(page, _template_fields(page, manifest_root)) + "\n" + body
         _write(out_dir / file, text)
+        findings.extend(
+            _copy_figures(
+                body,
+                page=page,
+                file=file,
+                manifest_root=manifest_root,
+                out_dir=out_dir,
+                written=figures,
+            )
+        )
         if page.bundle_path is not None:
             shutil.copyfile(
                 manifest_root / page.bundle_path, out_dir / f"{page.path}.zip"
@@ -563,6 +591,158 @@ def _lines_outside_fences(text: str) -> list[tuple[str, bool]]:
             continue
         result.append((line, fenced))
     return result
+
+
+# --- Figures ---------------------------------------------------------------------
+
+
+def _copy_figures(
+    body: str,
+    *,
+    page: Page,
+    file: str,
+    manifest_root: Path,
+    out_dir: Path,
+    written: dict[str, tuple[bytes, str]],
+) -> list[Finding]:
+    """Copy the SVG files each `figure` fence in `body` names, and return an error for
+    each fence or file the site refuses.
+
+    A `figure` fence holds `key: value` lines: `wide`, `narrow` and `alt`, each
+    required, and `stepped`, `true` or `false`; a stepped figure needs a numbered list
+    straight after it. `wide` and `narrow` are paths relative
+    to the page. Each is read from the page's manifest file and written at the same
+    path relative to `file`, its site file. A path must be relative, end in `.svg`,
+    stay inside the corpus on both sides, and name a file of at most
+    `FIGURE_SVG_MAX_BYTES` that holds no script (`_UNSAFE_SVG`), since the site
+    inlines it in the page. `written` maps each target already copied to its bytes and
+    page id: two pages may write the same bytes at one target, and other bytes there
+    are an error.
+    """
+    if page.corpus_path is None:
+        return []
+    findings: list[Finding] = []
+
+    def refuse(message: str) -> None:
+        findings.append(Finding(Severity.ERROR, f"{page.id!r}: {message}", path=file))
+
+    for fence, list_follows in _figure_fences(body):
+        fields, problems = _figure_fields(fence)
+        for problem in problems:
+            refuse(problem)
+        if fields.get("stepped") == "true" and not list_follows:
+            refuse("a stepped figure needs a numbered list after it")
+        for key in _FIGURE_FILE_KEYS:
+            if key not in fields:
+                continue
+            source, target, problem = _figure_paths(
+                fields[key], corpus_path=page.corpus_path, file=file
+            )
+            if problem is None and not (manifest_root / source).is_file():
+                problem = "names no file"
+            if problem is not None:
+                refuse(f"the figure's {key!r} path {fields[key]!r} {problem}")
+                continue
+            data = (manifest_root / source).read_bytes()
+            problem = _svg_problem(data)
+            if problem is not None:
+                refuse(f"the figure file {fields[key]!r} {problem}")
+                continue
+            earlier = written.get(target)
+            if earlier is not None and earlier[0] != data:
+                refuse(
+                    f"the figure file {fields[key]!r} writes {target}, which "
+                    f"{earlier[1]!r} writes with other bytes"
+                )
+                continue
+            written[target] = (data, page.id)
+            path = out_dir / target
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+    return findings
+
+
+def _figure_fences(body: str) -> list[tuple[str, bool]]:
+    """The content of each fenced code block in `body` whose language is `figure`, and
+    whether a numbered list follows it straight after, as a stepped figure needs."""
+    tokens = _MARKDOWN.parse(body)
+    return [
+        (
+            token.content,
+            index + 1 < len(tokens) and tokens[index + 1].type == "ordered_list_open",
+        )
+        for index, token in enumerate(tokens)
+        if token.type == "fence" and token.info.split()[:1] == ["figure"]
+    ]
+
+
+def _figure_fields(fence: str) -> tuple[dict[str, str], list[str]]:
+    """A `figure` fence's fields by key, and a problem for each line or field the site
+    refuses. A line without a colon is a key with an empty value."""
+    fields: dict[str, str] = {}
+    problems: list[str] = []
+    for line in fence.split("\n"):
+        if not line.strip():
+            continue
+        key, _, value = line.partition(":")
+        key, value = key.strip(), value.strip()
+        if key not in _FIGURE_KEYS:
+            problems.append(f"a figure fence has the unknown key {key!r}")
+        elif key in fields:
+            problems.append(f"a figure fence repeats the key {key!r}")
+        else:
+            fields[key] = value
+    problems.extend(
+        f"a figure fence needs {key!r}"
+        for key in ("wide", "narrow", "alt")
+        if not fields.get(key)
+    )
+    if fields.get("stepped", "true") not in {"true", "false"}:
+        problems.append("a figure fence's 'stepped' is true or false")
+    return {key: value for key, value in fields.items() if value}, problems
+
+
+def _figure_paths(
+    path: str, *, corpus_path: str, file: str
+) -> tuple[str, str, str | None]:
+    """The manifest file and the site file a figure path names, relative to their
+    corpus roots, and why the site refuses the path, or `None`.
+
+    The manifest corpus is the top directory of `corpus_path` (`corpus/`), and the
+    site corpus is `out_dir` itself.
+    """
+    source = posixpath.normpath(posixpath.join(posixpath.dirname(corpus_path), path))
+    target = posixpath.normpath(posixpath.join(posixpath.dirname(file), path))
+    corpus_dir = corpus_path.split("/", 1)[0]
+    if posixpath.isabs(path):
+        return source, target, "is absolute"
+    if not source.startswith(f"{corpus_dir}/") or target.split("/", 1)[0] == "..":
+        return source, target, "leaves the corpus"
+    if not path.endswith(".svg"):
+        return source, target, "does not end in .svg"
+    return source, target, None
+
+
+def _svg_problem(data: bytes) -> str | None:
+    """Why the site refuses to inline an SVG file, or `None`."""
+    if len(data) > FIGURE_SVG_MAX_BYTES:
+        return f"is {len(data):,} bytes, over {FIGURE_SVG_MAX_BYTES:,}"
+    text = _decode_references(data.decode("utf-8", errors="replace"))
+    for pattern, what in _UNSAFE_SVG:
+        if pattern.search(text):
+            return f"holds {what}, which the site does not inline"
+    return None
+
+
+def _decode_references(text: str) -> str:
+    """`text` with numeric character references decoded, as a browser decodes them
+    in an attribute value before it reads the value."""
+    text = _HEX_REFERENCE_RE.sub(
+        lambda m: chr(min(int(m.group(1), 16), _MAX_CODE_POINT)), text
+    )
+    return _DECIMAL_REFERENCE_RE.sub(
+        lambda m: chr(min(int(m.group(1)), _MAX_CODE_POINT)), text
+    )
 
 
 # --- meta.json -------------------------------------------------------------------

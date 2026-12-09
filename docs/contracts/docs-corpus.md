@@ -22,13 +22,14 @@ URL paths are fixed. Each path in `baseline-urls.yaml`, the URLs the site must k
 
 A folder whose name is in parentheses, such as `tools/(oda)`, is a nav group with no URL. It holds a `meta.json` and nothing else (see [Folders](#folders)).
 
-The corpus holds five kinds of file:
+The corpus holds six kinds of file:
 
 - `.md` files, one per page.
 - `meta.json` files, one per folder that holds pages or groups them.
 - `corpus.json`, once, at the root.
 - `roadmap.json` at the root and one `roadmap/<track>.json` per roadmap track (see [Roadmap](#roadmap)).
 - Files the site serves as they are, at their path under `/docs`. The skill zips are the only such files.
+- `.svg` files that a `figure` fence names, at their path relative to the page (see [Figures](#figures)). The site inlines them in the page and serves none of them on its own.
 
 The build refuses any `.mdx`, `.js` or `.ts` file, and any `.json` file other than `meta.json`, `corpus.json` and the roadmap files. `@fumadocs/local-md` compiles `.mdx` with `new Function` and imports `meta.js` and `meta.ts` as code, and the corpus gathers pages from repositories under three GitHub owners. The site passes `include: ['**/*.md', '**/meta.json']` to `localMd()`, so `local-md` reads nothing else, and the site reads `corpus.json` and the roadmap files on its own.
 
@@ -79,7 +80,7 @@ A browser resolves a relative link against the page's URL instead, and an index 
 
 ## Block syntax
 
-Pages are CommonMark with the GitHub extensions `@fumadocs/local-md` turns on for `.md` files: tables, task lists, strikethrough, and autolinks. Three more constructs are part of the contract.
+Pages are CommonMark with the GitHub extensions `@fumadocs/local-md` turns on for `.md` files: tables, task lists, strikethrough, and autolinks. Five more constructs are part of the contract.
 
 ### Admonitions
 
@@ -125,6 +126,40 @@ The site finds tab sets by these whole lines after parsing, as its `Markdown.tsx
 ### Code blocks
 
 A code block is a backtick fence with a lower-case language name. The only other text after the language is an optional `title="file name"`, which the site shows above the block. The build renames `py` to `python`. A fence with no language stays plain. A `mermaid` fence holds a diagram, which the site draws.
+
+### Figures
+
+A `figure` fence draws a figure from two SVG files, a wide one for the text column and a narrow one for phones. The site inlines both, so the drawing takes the page's fonts.
+
+````md
+```figure
+wide: figures/building-blocks.svg
+narrow: figures/building-blocks-narrow.svg
+alt: Six building blocks inside a frame labelled the DFO.
+stepped: true
+```
+
+1. We extract the data and translate it into one schema.
+2. The data goes into a knowledge graph.
+````
+
+Each line is a `key: value` pair. `wide`, `narrow` and `alt` are required, and `stepped` is `true` or `false`. The two paths are relative to the page, and each names an SVG file that the build copies into the corpus at that path from the page's file. The site shows the wide file from 481 px and the narrow one below.
+
+With `stepped: true`, the numbered list straight after the fence holds the figure's steps, one per item. The site shows the whole figure and the plain list without JavaScript, and with it shows one step at a time, setting `data-at` on each `svg` element to the step's number, so the file's own style rules choose what each step shows. A paragraph wholly in italics straight after the fence, or after its steps, is the figure's caption.
+
+The build refuses a fence without one of the required keys, a path that leaves the corpus or does not end in `.svg`, a file that is missing, and a file over 1 MiB or holding a `<script>` or `<foreignObject>` element, an `on*` attribute or a `javascript:` URL, since an inlined SVG runs in the site's own origin. The site refuses a version that breaks the same rules and keeps serving the version before it. GitHub shows the fence as a code block.
+
+### Notes
+
+A note is a phrase that shows a short text on hover, focus or tap. The phrase sits in square brackets straight before a footnote reference, and the footnote holds the note.
+
+```md
+Tools that work [across publishers][^across] are rare.
+
+[^across]: SDMX shows that it can be done.
+```
+
+The site draws the phrase with a dotted underline and shows the footnote's text in a card. A footnote that only notes use leaves the page's footnote list, and a reference with no bracketed phrase before it stays an ordinary footnote. GitHub and the Markdown twin show the phrase in brackets with a numbered footnote.
 
 ## Folders
 
@@ -331,7 +366,7 @@ The root `corpus.json` describes the corpus as a whole.
 Each environment has its own bucket. A published version is immutable, and a pointer names the version the site serves.
 
 ```text
-versions/<version>/corpus.tar.gz      every .md, meta.json, corpus.json and roadmap file
+versions/<version>/corpus.tar.gz      every .md, meta.json, corpus.json, roadmap file and figure .svg
 versions/<version>/files/<path>       every other file, at its path under /docs
 versions/<version>/version.json       the archive's SHA-256 and the content digest
 current.json                          the pointer

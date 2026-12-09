@@ -101,6 +101,9 @@ _BUILD_FIELDS = frozenset({"version", "generated_at", "generator_commit"})
 # The contract serves the skill zips and nothing else from `files/`. The prefix is the
 # site's own origin, so a stray `.html` or `.svg` here would run with its sessions.
 _SERVED_SUFFIXES = frozenset({".zip"})
+# Figure files go into the archive beside the pages that name them, and the site
+# inlines them after its own checks; the build refuses one the site would refuse.
+_ARCHIVED_SUFFIXES = frozenset({".md", ".svg"})
 
 _GCS_API = "https://storage.googleapis.com/storage/v1/b"
 _GCS_UPLOAD = "https://storage.googleapis.com/upload/storage/v1/b"
@@ -373,7 +376,7 @@ def read_corpus(root: Path) -> Corpus:
         elif not path.is_file():
             continue
         elif (
-            path.suffix == ".md"
+            path.suffix in _ARCHIVED_SUFFIXES
             or path.name == META_FILE
             or relative == CORPUS_FILE
             or is_roadmap_file(relative)
@@ -383,7 +386,8 @@ def read_corpus(root: Path) -> Corpus:
             served.append(relative)
         else:
             problems.append(
-                f"{relative} is not a page, a meta.json, a roadmap file, or a skill zip"
+                f"{relative} is not a page, a meta.json, a roadmap file, a figure "
+                "SVG, or a skill zip"
             )
     if problems:
         raise PublishError(
@@ -409,8 +413,8 @@ def _redirects(meta: dict[str, object]) -> tuple[Redirect, ...]:
 
 
 def build_archive(corpus: Corpus) -> bytes:
-    """A gzip tar of the corpus's pages, `meta.json` files, `corpus.json` and roadmap
-    files.
+    """A gzip tar of the corpus's pages, figure SVGs, `meta.json` files, `corpus.json`
+    and roadmap files.
 
     Entries are sorted and carry no time or owner, so the same corpus gives the same
     bytes and the same SHA-256.
@@ -578,15 +582,15 @@ def content_digest(
 ) -> str:
     """The SHA-256 of what the site serves from a version.
 
-    It covers every archived page and `meta.json` by name and bytes, `corpus.json`
-    and the roadmap files without their build fields (`version`, `generated_at`,
-    `generator_commit`), and every file under `files/`. Two builds of the same sources
+    It covers every archived page, figure SVG and `meta.json` by name and bytes,
+    `corpus.json` and the roadmap files without their build fields (`version`,
+    `generated_at`, `generator_commit`), and every file under `files/`. Two builds of the same sources
     at different times, or from different dfo-docs commits that write the same files,
     share it.
 
     Args:
-        archived: The archive's files by name: pages, `meta.json` files,
-            `corpus.json` and the roadmap files.
+        archived: The archive's files by name: pages, figure SVGs, `meta.json`
+            files, `corpus.json` and the roadmap files.
         served: The version's `files/` objects by name below `files/`.
 
     Raises:
