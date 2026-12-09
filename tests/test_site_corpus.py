@@ -145,7 +145,28 @@ _USAGE = """\
 """
 
 
-_ESSAY = """\
+_FIGURE = """\
+```figure
+wide: figures/fig1.svg
+narrow: figures/fig1-narrow.svg
+alt: A frame labelled six blocks.
+stepped: true
+```
+"""
+
+# A note, whose footnote is one paragraph as the site requires, and a plain footnote,
+# which may hold more.
+_NOTES = """\
+Tools that work [across publishers][^across] are rare.[^plain]
+
+[^across]: [SDMX](https://sdmx.org) shows it can be done.
+
+[^plain]: A plain footnote.
+
+    Its second paragraph.
+"""
+
+_ESSAY = f"""\
 ---
 description: Why.
 template: essay
@@ -155,7 +176,15 @@ status: draft
 ---
 
 # First
+
+{_FIGURE}
+1. *One* **and** `one` ~~one~~.
+2. Two.
+
+{_NOTES}
 """
+
+_SVG = '<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>\n'
 
 _PATTERN = """\
 ---
@@ -166,7 +195,7 @@ blocks: [guide/start]
 # Next
 """
 
-_HOME = """\
+_HOME = f"""\
 ---
 template: home
 home:
@@ -185,6 +214,8 @@ home:
 # Home
 
 Start with [the guide](guide/start.md).
+
+{_FIGURE.replace("wide: ", "wide: tech-blog/").replace("stepped: true", "stepped: false")}
 """
 
 _REQUIRED_PAGES = "pages:\n  - path: ''\n  - path: guide/start\n"
@@ -268,6 +299,10 @@ def _registry(root: Path, *, override: dict[str, str] | None = None) -> Path:
         "content/hub/start/add-skills.md": "# Use in your agent\n",
         "content/hub/tech-blog/index.md": "---\ntemplate: essay-index\n---\n\n# Blog\n",
         "content/hub/tech-blog/first.md": _ESSAY,
+        "content/hub/tech-blog/figures/fig1.svg": _SVG,
+        "content/hub/tech-blog/figures/fig1-narrow.svg": _SVG.replace("1", "2"),
+        # The home page names the essay's wide figure, which both pages write.
+        "content/hub/figures/fig1-narrow.svg": _SVG.replace("1", "3"),
         "roadmap/index.yaml": "- id: data\n  label: Data\n",
         "roadmap/data.yaml": "track: data\ncategories: []\nentries: []\n",
         "required-pages.yaml": _REQUIRED_PAGES,
@@ -339,6 +374,9 @@ def test_files_sit_at_their_url_paths(built):
         "tech-blog/meta.json",
         "tech-blog/index.md",
         "tech-blog/first.md",
+        "tech-blog/figures/fig1.svg",
+        "tech-blog/figures/fig1-narrow.svg",
+        "figures/fig1-narrow.svg",
     }
 
 
@@ -487,6 +525,8 @@ def test_links_point_at_site_files(built):
     assert 'print("[x](next.md)")' in start
     _, home = _page(site, "index.md")
     assert "[the guide](guide/start.md)" in home
+    _, essay = _page(site, "tech-blog/first.md")
+    assert _NOTES in essay
     _, a = _page(site, "tools/pkg/how-to/a.md")
     assert "[usage](../usage.md)" in a
     _, alpha = _page(site, "skills/alpha/index.md")
@@ -502,6 +542,14 @@ def test_skill_zip_holds_the_skill_files(built):
             "alpha/references/flow-types.md",
             "alpha/references/price-basis.md",
         ]
+
+
+def test_figure_files_sit_at_their_paths_from_the_page(built):
+    _, site = built
+    assert (site / "tech-blog/figures/fig1.svg").read_text() == _SVG
+    narrow = (site / "tech-blog/figures/fig1-narrow.svg").read_text()
+    assert narrow == _SVG.replace("1", "2")
+    assert (site / "figures/fig1-narrow.svg").read_text() == _SVG.replace("1", "3")
 
 
 def test_corpus_json_names_the_version_and_redirects(built):
@@ -557,12 +605,29 @@ def _refused(tmp_path: Path, capsys, override: dict[str, str]) -> str:
     return captured.out + captured.err
 
 
-def test_an_unresolved_link_refuses_the_build(tmp_path, capsys):
-    report = _refused(
-        tmp_path, capsys, {"content/hub/guide/next.md": "# Next\n\n[x](gone.md)\n"}
-    )
+@pytest.mark.parametrize(
+    "override",
+    [
+        {"content/hub/guide/next.md": "# Next\n\n[x](gone.md)\n"},
+        {
+            "content/hub/guide/next.md": (
+                "# Next\n\nA [note][^a].\n\n[^a]: See [x](gone.md).\n"
+            )
+        },
+    ],
+    ids=["in-text", "in-footnote"],
+)
+def test_an_unresolved_link_refuses_the_build(tmp_path, capsys, override):
+    report = _refused(tmp_path, capsys, override)
     assert "[error]" in report
-    assert "gone.md" in report
+    assert "links to 'gone.md'" in report
+
+
+def test_an_archive_past_a_site_limit_refuses_the_build(tmp_path, capsys, monkeypatch):
+    # The publish step refuses the same archive, so the build finds it first.
+    monkeypatch.setattr("dfo_docs.publish.MAX_ENTRIES", 2)
+    report = _refused(tmp_path, capsys, {})
+    assert "tar entries" in report
 
 
 def test_a_page_in_no_tab_refuses_the_build(tmp_path, capsys):
@@ -585,6 +650,170 @@ def test_a_page_in_no_tab_refuses_the_build(tmp_path, capsys):
 def test_bad_template_front_matter_refuses_the_build(tmp_path, capsys, text, error):
     report = _refused(tmp_path, capsys, {"content/hub/tech-blog/first.md": text})
     assert f"tech-blog/first.md: {error}" in report
+
+
+def _essay_figure(old: str, new: str) -> dict[str, str]:
+    return {"content/hub/tech-blog/first.md": _ESSAY.replace(old, new)}
+
+
+@pytest.mark.parametrize(
+    ("override", "error"),
+    [
+        (_essay_figure("alt: A frame labelled six blocks.\n", ""), "needs 'alt'"),
+        (_essay_figure("stepped: true", "size: big"), "unknown key 'size'"),
+        (_essay_figure("stepped: true", "alt: Again"), "repeats the key 'alt'"),
+        (_essay_figure("stepped: true", "stepped: maybe"), "is true or false"),
+        (_essay_figure("1. *One*", "- *One*"), "needs a numbered list after it"),
+        (
+            _essay_figure("1. *One*", "1. [One](https://sdmx.org)"),
+            "step 1 of a stepped figure must be one paragraph of text",
+        ),
+        (
+            _essay_figure("1. *One*", "1. ![One](figures/fig1.svg)"),
+            "step 1 of a stepped figure must be one paragraph of text",
+        ),
+        (
+            _essay_figure("2. Two.", "2. Two https://sdmx.org."),
+            "step 2 of a stepped figure must be one paragraph of text",
+        ),
+        (
+            _essay_figure("2. Two.", "2. Two www.sdmx.org."),
+            "step 2 of a stepped figure must be one paragraph of text",
+        ),
+        (
+            _essay_figure("2. Two.", "2. Two a@sdmx.org."),
+            "step 2 of a stepped figure must be one paragraph of text",
+        ),
+        (
+            _essay_figure("2. Two.", "2. [Two][^across]"),
+            "step 2 of a stepped figure must be one paragraph of text",
+        ),
+        (
+            _essay_figure("2. Two.", "2. Two <kbd>2</kbd>."),
+            "step 2 of a stepped figure must be one paragraph of text",
+        ),
+        (
+            _essay_figure("2. Two.", "2. Two\\\n   lines."),
+            "step 2 of a stepped figure must be one paragraph of text",
+        ),
+        (
+            _essay_figure("2. Two.", "2. Two.\n\n   More."),
+            "step 2 of a stepped figure must be one paragraph of text",
+        ),
+        (
+            _essay_figure("2. Two.", "2. Two.\n   - Nested."),
+            "step 2 of a stepped figure must be one paragraph of text",
+        ),
+        (
+            _essay_figure("2. Two.", "2."),
+            "step 2 of a stepped figure must be one paragraph of text",
+        ),
+        (
+            _essay_figure("shows it can be done.", "shows it.\n\n    More."),
+            "the note [^across] must be one paragraph",
+        ),
+        (
+            {
+                "content/hub/tech-blog/first.md": _ESSAY.replace(
+                    "[across publishers][^across]", "[across publishers][^ACROSS]"
+                ).replace("shows it can be done.", "shows it.\n\n    More.")
+            },
+            "the note [^ACROSS] must be one paragraph",
+        ),
+        (
+            _essay_figure("2. Two.", "2. [Two][^ACROSS]"),
+            "step 2 of a stepped figure must be one paragraph of text",
+        ),
+        (
+            _essay_figure("wide: figures/", "wide: /figures/"),
+            "'wide' path '/figures/fig1.svg' is absolute",
+        ),
+        (
+            _essay_figure("wide: figures/", "wide: ../../"),
+            "'wide' path '../../fig1.svg' leaves the corpus",
+        ),
+        (
+            _essay_figure("wide: figures/", "wide: ../../../../"),
+            "'wide' path '../../../../fig1.svg' leaves the corpus",
+        ),
+        (
+            _essay_figure("narrow: figures/fig1-narrow.svg", "narrow: index.md"),
+            "'narrow' path 'index.md' does not end in .svg",
+        ),
+        (
+            _essay_figure("figures/fig1-narrow.svg", "figures/gone.svg"),
+            "'narrow' path 'figures/gone.svg' names no file",
+        ),
+        (
+            {
+                "content/hub/tech-blog/figures/fig1.svg": "<svg>"
+                + " " * 1024 * 1024
+                + "</svg>"
+            },
+            "over 1,048,576",
+        ),
+        (
+            {
+                "content/hub/tech-blog/figures/fig1.svg": "<svg><script>alert(1)</script></svg>"
+            },
+            "holds the element <script>",
+        ),
+    ],
+    ids=[
+        "no-alt",
+        "unknown-key",
+        "repeated-key",
+        "stepped-not-boolean",
+        "stepped-without-list",
+        "step-with-link",
+        "step-with-image",
+        "step-with-bare-url",
+        "step-with-www-address",
+        "step-with-email-address",
+        "step-with-note",
+        "step-with-html",
+        "step-with-hard-break",
+        "step-of-two-paragraphs",
+        "step-with-nested-list",
+        "empty-step",
+        "note-of-two-paragraphs",
+        "note-label-in-other-case",
+        "step-with-note-label-in-other-case",
+        "absolute",
+        "leaves-site-corpus",
+        "leaves-both-corpora",
+        "not-svg",
+        "missing-file",
+        "over-size",
+        "script",
+    ],
+)
+def test_a_figure_the_site_refuses_refuses_the_build(tmp_path, capsys, override, error):
+    report = _refused(tmp_path, capsys, override)
+    assert error in report
+    assert "tech-blog/first.md" in report
+
+
+def test_two_figure_files_at_one_site_file_refuse_the_build(tmp_path, capsys):
+    # `guide.md` has pages below it, so its site file is `guide/index.md`, and its
+    # `figures/` resolves beside `guide.md` in the manifest corpus and inside
+    # `guide/` in the site corpus, where `guide/start.md` writes other bytes.
+    hub = (_registry(tmp_path / "probe") / "hub.yaml").read_text()
+    figure = "```figure\nwide: figures/a.svg\nnarrow: figures/a.svg\nalt: A\n```\n"
+    report = _refused(
+        tmp_path,
+        capsys,
+        {
+            "hub.yaml": hub.replace(
+                "  - title: Guide\n    children:", "  - page: guide.md\n    children:"
+            ),
+            "content/hub/guide.md": f"# Guide\n\n{figure}",
+            "content/hub/figures/a.svg": _SVG,
+            "content/hub/guide/start.md": f"{_START}\n{figure}",
+            "content/hub/guide/figures/a.svg": _SVG.replace("1", "2"),
+        },
+    )
+    assert "writes guide/figures/a.svg" in report
 
 
 def test_a_pattern_block_naming_no_page_refuses_the_build(tmp_path, capsys):

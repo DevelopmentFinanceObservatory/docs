@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 304" width="640" height="304" role="img" aria-labelledby="on-title on-desc">
+  <title id="on-title">The ontology maps publishers’ codes to shared concepts</title>
+  <desc id="on-desc">On the left are codes as two publishers write them. The World Bank’s Country Code TGO and the OECD CRS recipient_code 283 both map to one concept, Togo, whose identifier is country/TGO. The CRS finance_t code 110 maps to the concept standard grant, identifier CRSTypeOfFinance110, and a standard grant is a kind of grant, identifier CRSTypeOfFinance100. The CRS column usd_disbursement maps to the concept financial flow, as a gross disbursement, and a financial flow is a kind of financing event. Solid arrows map a code to a concept. Dashed arrows relate one concept to another.</desc>
+  <style>
+    .on-sans { font-family: Outfit, system-ui, sans-serif; }
+    .on-mono { font-family: "DM Mono", ui-monospace, monospace; }
+    .on-zone { font-size: 10.5px; letter-spacing: 0.6px; fill: var(--fig-ink, #484842); }
+    .on-name { font-size: 14px; font-weight: 500; }
+    .on-sub { font-size: 12px; fill: var(--fig-muted, #5c5c5c); }
+    .on-flow { font-size: 12px; fill: var(--fig-muted, #5c5c5c); }
+    .on-src { font-size: 13px; fill: var(--fig-ink, #484842); }
+    .on-tag { font-size: 10.5px; }
+    .on-ctx { font-size: 12px; fill: var(--fig-muted, #5c5c5c); }
+    .on-code { font-size: 13px; font-weight: 500; fill: var(--fig-ink, #484842); }
+    .on-id { font-size: 10.5px; font-weight: 500; fill: var(--fig-ink, #484842); }
+    .on-on-page { fill: var(--fig-ink, #484842); }
+    .on-on-block { fill: var(--fig-bg, #f6f6e8); }
+    .on-soft { fill-opacity: 0.82; }
+    .on-frame { fill: var(--fig-frame, #e0e0c7); }
+    .on-block { fill: var(--fig-ink, #484842); }
+    .on-way { fill: none; stroke: var(--fig-ink, #484842); stroke-width: 1.25; }
+    .on-line { fill: none; stroke: var(--fig-ink, #484842); stroke-width: 1.25; }
+    .on-rel { stroke-dasharray: 4 3; }
+    .on-head, .on-joint { fill: var(--fig-ink, #484842); }
+    .on-open { stroke: var(--fig-ink, #484842); stroke-width: 1.25; stroke-linejoin: round; }
+    .on-open-frame { fill: var(--fig-frame, #e0e0c7); }
+    .on-open-page { fill: var(--fig-bg, #f6f6e8); }
+    .on-pill { fill: var(--fig-accent, #afb9a4); }
+  </style>
+  <rect class="on-frame" x="226" y="22" width="414" height="281" rx="6"/>
+  <g><path class="on-line" d="M176 64 L202 64 L202 100"/></g>
+  <g><path class="on-line" d="M176 136 L202 136 L202 100"/></g>
+  <g><path class="on-line" d="M202 100 L233 100"/><polygon class="on-head" points="240,100 232,96.5 232,103.5"/></g>
+  <g><path class="on-line" d="M176 198 L233 198"/><polygon class="on-head" points="240,198 232,194.5 232,201.5"/></g>
+  <g><path class="on-line" d="M176 264 L233 264"/><polygon class="on-head" points="240,264 232,260.5 232,267.5"/></g>
+  <g><path class="on-line on-rel" d="M392 198 L480 198"/><polygon class="on-open on-open-frame" points="487.1,198 480,194.5 480,201.5"/></g>
+  <g><path class="on-line on-rel" d="M392 264 L480 264"/><polygon class="on-open on-open-frame" points="487.1,264 480,260.5 480,267.5"/></g>
+  <g><path class="on-line" d="M488 91 L507 91"/><polygon class="on-head" points="514,91 506,87.5 506,94.5"/></g>
+  <g><path class="on-line on-rel" d="M488 111 L506 111"/><polygon class="on-open on-open-frame" points="513.1,111 506,107.5 506,114.5"/></g>
+  <circle class="on-joint" cx="202" cy="100" r="2.75"/>
+  <g><rect class="on-way" x="10.63" y="46.63" width="164.75" height="34.75" rx="4"/><text class="on-mono on-ctx" x="22" y="68.08">Country Code</text><text class="on-mono on-code" x="164" y="68.42" text-anchor="end">TGO</text></g>
+  <g><rect class="on-way" x="10.63" y="118.63" width="164.75" height="34.75" rx="4"/><text class="on-mono on-ctx" x="22" y="140.08">recipient_code</text><text class="on-mono on-code" x="164" y="140.42" text-anchor="end">283</text></g>
+  <g><rect class="on-way" x="10.63" y="180.63" width="164.75" height="34.75" rx="4"/><text class="on-mono on-ctx" x="22" y="202.08">finance_t</text><text class="on-mono on-code" x="164" y="202.42" text-anchor="end">110</text></g>
+  <g><rect class="on-way" x="10.63" y="246.63" width="164.75" height="34.75" rx="4"/><text class="on-mono on-code" x="22" y="268.42">usd_disbursement</text></g>
+  <g><rect class="on-block" x="240" y="75" width="152" height="50" rx="4"/><text class="on-sans on-name on-on-block" x="316" y="96.29" text-anchor="middle">Togo</text><text class="on-mono on-tag on-on-block on-soft" x="316" y="112.53" text-anchor="middle">country/TGO</text></g>
+  <g><rect class="on-block" x="240" y="173" width="152" height="50" rx="4"/><text class="on-sans on-name on-on-block" x="316" y="194.29" text-anchor="middle">Standard grant</text><text class="on-mono on-tag on-on-block on-soft" x="316" y="210.53" text-anchor="middle">CRSTypeOfFinance110</text></g>
+  <g><rect class="on-block" x="240" y="239" width="152" height="50" rx="4"/><text class="on-sans on-name on-on-block" x="316" y="260.29" text-anchor="middle">Financial flow</text><text class="on-sans on-sub on-on-block on-soft" x="316" y="277.07" text-anchor="middle">disbursement, gross</text></g>
+  <g><rect class="on-block" x="488" y="173" width="140" height="50" rx="4"/><text class="on-sans on-name on-on-block" x="558" y="194.29" text-anchor="middle">Grant</text><text class="on-mono on-tag on-on-block on-soft" x="558" y="210.53" text-anchor="middle">CRSTypeOfFinance100</text></g>
+  <g><rect class="on-block" x="488" y="239" width="140" height="50" rx="4"/><text class="on-sans on-name on-on-block" x="558" y="269.04" text-anchor="middle">Financing event</text></g>
+  <text class="on-mono on-zone" x="0" y="11">PUBLISHERS’ CODES</text>
+  <text class="on-sans on-sub" x="10" y="38">World Bank</text>
+  <text class="on-sans on-sub" x="10" y="110">OECD CRS</text>
+  <text class="on-mono on-zone" x="240" y="41">THE ONTOLOGY</text>
+  <text class="on-sans on-flow" x="438" y="190" text-anchor="middle">is a kind of</text>
+  <text class="on-sans on-flow" x="438" y="256" text-anchor="middle">is a kind of</text>
+  <text class="on-sans on-flow" x="522" y="95.32">code to concept</text>
+  <text class="on-sans on-flow" x="522" y="115.32">concept to concept</text>
+</svg>

@@ -18,6 +18,7 @@ from typing import NamedTuple
 
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
+from mdit_py_plugins.footnote import footnote_plugin
 
 _INDENT = "    "
 
@@ -45,9 +46,15 @@ _FENCE_RE = re.compile(r"^(?P<indent>\s*)```(?P<info>.*)$")
 _TRANSCLUDE_RE = re.compile(r'^\s*--8<--\s+"(?P<target>[^"]+)"\s*$')
 
 # The parser `strip_html_comments` asks what counts as an HTML comment. Tables are on
-# so a comment in a GFM table cell is an inline token. `text_join` is off so a
+# so a comment in a GFM table cell is an inline token, and footnotes are on so a
+# footnote's indented second paragraph parses as a paragraph. `text_join` is off so a
 # backslash-escaped or entity `<` stays its own token and never reads as an opener.
-_MARKDOWN = MarkdownIt("commonmark").enable("table").disable("text_join")
+_MARKDOWN = (
+    MarkdownIt("commonmark")
+    .enable("table")
+    .use(footnote_plugin, inline=False)
+    .disable(["text_join", "footnote_tail"])
+)
 # Every comment in an HTML block's raw text, including the short forms `<!-->` and
 # `<!--->`.
 _COMMENT_RE = re.compile(r"<!---?>|<!--[\s\S]*?-->")

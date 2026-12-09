@@ -22,13 +22,14 @@ URL paths are fixed. Each path in `baseline-urls.yaml`, the URLs the site must k
 
 A folder whose name is in parentheses, such as `tools/(oda)`, is a nav group with no URL. It holds a `meta.json` and nothing else (see [Folders](#folders)).
 
-The corpus holds five kinds of file:
+The corpus holds six kinds of file:
 
 - `.md` files, one per page.
 - `meta.json` files, one per folder that holds pages or groups them.
 - `corpus.json`, once, at the root.
 - `roadmap.json` at the root and one `roadmap/<track>.json` per roadmap track (see [Roadmap](#roadmap)).
 - Files the site serves as they are, at their path under `/docs`. The skill zips are the only such files.
+- `.svg` files that a `figure` fence names, at their path relative to the page (see [Figures](#figures)). The site inlines them in the page and serves none of them on its own.
 
 The build refuses any `.mdx`, `.js` or `.ts` file, and any `.json` file other than `meta.json`, `corpus.json` and the roadmap files. `@fumadocs/local-md` compiles `.mdx` with `new Function` and imports `meta.js` and `meta.ts` as code, and the corpus gathers pages from repositories under three GitHub owners. The site passes `include: ['**/*.md', '**/meta.json']` to `localMd()`, so `local-md` reads nothing else, and the site reads `corpus.json` and the roadmap files on its own.
 
@@ -79,7 +80,7 @@ A browser resolves a relative link against the page's URL instead, and an index 
 
 ## Block syntax
 
-Pages are CommonMark with the GitHub extensions `@fumadocs/local-md` turns on for `.md` files: tables, task lists, strikethrough, and autolinks. Three more constructs are part of the contract.
+Pages are CommonMark with the GitHub extensions `@fumadocs/local-md` turns on for `.md` files: tables, task lists, strikethrough, and autolinks. Five more constructs are part of the contract.
 
 ### Admonitions
 
@@ -126,6 +127,42 @@ The site finds tab sets by these whole lines after parsing, as its `Markdown.tsx
 
 A code block is a backtick fence with a lower-case language name. The only other text after the language is an optional `title="file name"`, which the site shows above the block. The build renames `py` to `python`. A fence with no language stays plain. A `mermaid` fence holds a diagram, which the site draws.
 
+### Figures
+
+A `figure` fence draws a figure from two SVG files, a wide one for the text column and a narrow one for phones. The site inlines both, so the drawing takes the page's fonts.
+
+````md
+```figure
+wide: figures/building-blocks.svg
+narrow: figures/building-blocks-narrow.svg
+alt: Six building blocks inside a frame labelled the DFO.
+stepped: true
+```
+
+1. We extract the data and translate it into one schema.
+2. The data goes into a knowledge graph.
+````
+
+Each line is a `key: value` pair. `wide`, `narrow` and `alt` are required, and `stepped` is `true` or `false`. The two paths are relative to the page, and each names an SVG file that the build copies into the corpus at that path from the page's file. The site shows the narrow drawing when the figure itself is under 610 px wide and the wide one otherwise. A stepped figure beside its steps on a wide screen always shows the wide drawing.
+
+With `stepped: true`, the numbered list straight after the fence holds the figure's steps, one per item. The site shows the whole figure and the plain list without JavaScript, and with it shows one step at a time, setting `data-at` on each `svg` element to the step's number, so the file's own style rules choose what each step shows. Each step is one paragraph of text, emphasis, strong, strikethrough and inline code, so it holds nothing a reader could focus or follow. The build and the site refuse a step with a link, a bare URL or email address, an image, a note, HTML, a hard line break or a second block. A paragraph wholly in italics straight after the fence, or after its steps, is the figure's caption.
+
+The build refuses a fence without one of the required keys, a path that leaves the corpus or does not end in `.svg`, a file that is missing, and a file over 1 MiB. An inlined SVG runs in the site's own origin, so the build and the site run the same accept and refuse cases for its content: well-formed XML with one `svg` root, only the SVG drawing elements and presentation attributes on their allowlist, references only to ids in the same file, and style text that loads and runs nothing. The build may also refuse a file that is not well-formed XML where the site's parser is lenient, such as a duplicate attribute, a control character or a stray `<` in an attribute value. The site refuses a version that breaks the same rules and keeps serving the version before it. GitHub shows the fence as a code block.
+
+### Notes
+
+A note is a phrase that shows a short text on hover, focus or tap. The phrase sits in square brackets straight before a footnote reference, and the footnote holds the note.
+
+```md
+Tools that work [across publishers][^across] are rare.
+
+[^across]: SDMX shows that it can be done.
+```
+
+The site draws the phrase with a dotted underline and shows the footnote's text in a card. A footnote that only notes use leaves the page's footnote list, and a reference with no bracketed phrase before it stays an ordinary footnote. GitHub and the Markdown twin show the phrase in brackets with a numbered footnote.
+
+A reference matches its footnote whatever the case of the label, as in GFM. A note's footnote is one paragraph, since the site shows it inside the sentence. The build and the site refuse a note whose footnote holds more. A footnote that no note uses may hold any blocks.
+
 ## Folders
 
 A `meta.json` sets a folder's nav entry in Fumadocs' own [meta format](https://fumadocs.dev/docs/next/page-conventions#meta). The corpus uses two of its keys.
@@ -133,7 +170,13 @@ A `meta.json` sets a folder's nav entry in Fumadocs' own [meta format](https://f
 ```json
 {
   "title": "Build with the DFO",
-  "pages": ["quickstart", "embed", "use-a-download-in-code", "keys-and-limits", "../api"]
+  "pages": [
+    "quickstart",
+    "embed",
+    "use-a-download-in-code",
+    "keys-and-limits",
+    "../api"
+  ]
 }
 ```
 
@@ -163,7 +206,11 @@ The root `meta.json` holds a `tabs` list that splits the corpus into the site's 
   "title": "DFO Docs",
   "pages": ["index", "start", "build"],
   "tabs": [
-    { "title": "Get started", "icon": "note", "paths": ["start", "build/embed"] },
+    {
+      "title": "Get started",
+      "icon": "note",
+      "paths": ["start", "build/embed"]
+    },
     { "title": "Build", "icon": "embed", "paths": ["build"] },
     { "title": "Technical blog", "icon": "edit", "paths": [] }
   ]
@@ -252,19 +299,19 @@ The docs home is the hub's root `index.md`. It sets `template: home` and a `home
 description: What the Development Finance Observatory is and which tool fits your task.
 template: home
 home:
-    heading: What do you want to do?
-    jobs:
-        - name: Build and embed
-          title: Put DFO data in your page or code
-          lede: Embed live charts, call the API from the SDKs or over HTTP, or connect an agent.
-          pages:
-              - build/quickstart
-              - build/embed
-    connect:
-        title: Connect your assistant
-        text: Add the DFO to your assistant with one address.
-        pages:
-            - start/connect-an-assistant
+  heading: What do you want to do?
+  jobs:
+    - name: Build and embed
+      title: Put DFO data in your page or code
+      lede: Embed live charts, call the API from the SDKs or over HTTP, or connect an agent.
+      pages:
+        - build/quickstart
+        - build/embed
+  connect:
+    title: Connect your assistant
+    text: Add the DFO to your assistant with one address.
+    pages:
+      - start/connect-an-assistant
 ---
 ```
 
@@ -331,7 +378,7 @@ The root `corpus.json` describes the corpus as a whole.
 Each environment has its own bucket. A published version is immutable, and a pointer names the version the site serves.
 
 ```text
-versions/<version>/corpus.tar.gz      every .md, meta.json, corpus.json and roadmap file
+versions/<version>/corpus.tar.gz      every .md, meta.json, corpus.json, roadmap file and figure .svg
 versions/<version>/files/<path>       every other file, at its path under /docs
 versions/<version>/version.json       the archive's SHA-256 and the content digest
 current.json                          the pointer
@@ -339,7 +386,7 @@ good.json                             the version that passed its smoke test
 paused.json                           present while publishing is paused
 ```
 
-`corpus.tar.gz` is a gzip tar of the corpus with paths relative to its root. The site downloads it, and streams the files under `files/` from the bucket on request, so a skill zip never reaches an instance's disk. A version is never overwritten.
+`corpus.tar.gz` is a gzip tar of the corpus with paths relative to its root. The site refuses an archive over 5 MiB, a tar over 20 MiB once unpacked, a file over 1 MiB, or more than 3,000 tar headers, and the publisher refuses such an archive before it writes anything. The site downloads it, and streams the files under `files/` from the bucket on request, so a skill zip never reaches an instance's disk. A version is never overwritten.
 
 `current.json` names the version the site serves:
 
@@ -381,7 +428,7 @@ The site refuses a pointer or a `corpus.json` whose `contract_version` it does n
 
 ## Changing the contract
 
-Adding an optional front matter key or `corpus.json` key keeps the contract version. So does an optional JSON file that the site reads on its own, as the roadmap files are: the site unpacks every regular file in the archive and reads only the files it knows, so a site that predates the file ignores it. Any other change bumps it: a new required key, a renamed or removed key, a new value for `kind`, a new block construct, or a new file kind that `local-md` reads. The site learns to read a new version before the build emits it.
+Adding an optional front matter key or `corpus.json` key keeps the contract version. So does an optional JSON file that the site reads on its own, as the roadmap files are: the site unpacks every regular file in the archive and reads only the files it knows, so a site that predates the file ignores it. Any other change bumps it: a new required key, a renamed or removed key, a new value for `kind`, a new block construct, or a new file kind that `local-md` reads. A block construct that a site predating it shows as readable Markdown keeps the version. Such a site shows a `figure` fence as a code block, and a note as a bracketed phrase with a numbered footnote. A file kind that no site reads on its own, as the figure SVGs are, keeps it too, since `local-md` reads only pages and `meta.json` files. The site learns to read a new version before the build emits it.
 
 ## From the manifest
 

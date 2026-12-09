@@ -1,0 +1,287 @@
+[
+    {
+        "name": "minimal-svg",
+        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"/>",
+        "expect": "ok"
+    },
+    {
+        "name": "byte-order-mark",
+        "svg": "\ufeff<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"1\" height=\"1\"/></svg>",
+        "expect": "ok"
+    },
+    {
+        "name": "essay-figure",
+        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 640 304\" width=\"640\" height=\"304\" role=\"img\" aria-labelledby=\"on-title on-desc\">\n  <title id=\"on-title\">The ontology maps codes to concepts</title>\n  <desc id=\"on-desc\">Codes on the left, concepts on the right.</desc>\n  <style>\n    .on-sans { font-family: Outfit, system-ui, sans-serif; }\n    .on-mono { font-family: \"DM Mono\", ui-monospace, monospace; }\n    .on-zone { font-size: 10.5px; letter-spacing: 0.6px; fill: var(--fig-ink, #484842); }\n    .on-head, .on-joint { fill: var(--fig-ink, #484842); }\n    /* With a step chosen, the parts of every other step are muted. */\n    svg[data-at] [data-step] { opacity: 0.28; }\n    svg[data-at=\"1\"] [data-step=\"1\"], svg[data-at=\"2\"] [data-step=\"2\"] { opacity: 1; }\n    @media (prefers-reduced-motion: no-preference) {\n      svg[data-live] [data-step] { transition: opacity 0.3s cubic-bezier(0.165, 0.84, 0.44, 1); }\n    }\n  </style>\n  <g data-step=\"1\"><rect class=\"on-joint\" x=\"10\" y=\"10\" width=\"40\" height=\"20\"/><text class=\"on-sans on-zone\" x=\"12\" y=\"24\">WB</text></g>\n  <g data-step=\"2\"><path class=\"on-head\" d=\"M60 20 L80 20\"/><text class=\"on-mono\" x=\"90\" y=\"24\">SP.POP.TOTL</text></g>\n</svg>",
+        "expect": "ok"
+    },
+    {
+        "name": "prolog-doctype-and-comment",
+        "svg": "<?xml version=\"1.0\"?>\n<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd\">\n<!-- drawn by hand -->\n<svg/>",
+        "expect": "ok"
+    },
+    {
+        "name": "root-aria-hidden",
+        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\"/>",
+        "expect": "ok"
+    },
+    {
+        "name": "references-within-the-file",
+        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"><clipPath id=\"c\"><rect width=\"4\" height=\"4\"/></clipPath><g clip-path=\"url(#c)\" style=\"fill: url('#c')\"><use xlink:href=\"#c\"/><use href=\"#c\"/></g></svg>",
+        "expect": "ok"
+    },
+    {
+        "name": "hash-inside-selector-string",
+        "svg": "<svg><style>[data-x=\"#a\"] { fill: red; }</style></svg>",
+        "expect": "ok"
+    },
+    {
+        "name": "keyframes-and-animation",
+        "svg": "<svg><style>@keyframes spin { to { opacity: 0; } } rect { animation: spin 1s; }</style><rect/></svg>",
+        "expect": "ok"
+    },
+    {
+        "name": "page-selectors-are-scoped",
+        "svg": "<svg><style>body, p::after { display: none; }</style></svg>",
+        "expect": "ok"
+    },
+    {
+        "name": "script-element",
+        "svg": "<svg><script>alert(1)</script></svg>",
+        "expect": "refused"
+    },
+    {
+        "name": "script-element-upper-case",
+        "svg": "<svg><SCRIPT src=\"x.js\"/></svg>",
+        "expect": "refused"
+    },
+    {
+        "name": "foreign-object",
+        "svg": "<svg><foreignObject><p>hi</p></foreignObject></svg>",
+        "expect": "refused"
+    },
+    {
+        "name": "image-element",
+        "svg": "<svg><image href=\"https://example.org/a.png\"/></svg>",
+        "expect": "refused"
+    },
+    {
+        "name": "link-element",
+        "svg": "<svg><a href=\"https://example.org/\"><text>x</text></a></svg>",
+        "expect": "refused"
+    },
+    {
+        "name": "animation-element",
+        "svg": "<svg><set attributeName=\"fill\" to=\"red\"/></svg>",
+        "expect": "refused"
+    },
+    {
+        "name": "event-attribute-on-root",
+        "svg": "<svg onload=\"alert(1)\"/>",
+        "expect": "refused"
+    },
+    {
+        "name": "event-attribute-across-a-line",
+        "svg": "<svg><rect\nonclick = \"x()\"/></svg>",
+        "expect": "refused"
+    },
+    {
+        "name": "tabindex-attribute",
+        "svg": "<svg><rect tabindex=\"0\"/></svg>",
+        "expect": "refused"
+    },
+    {
+        "name": "javascript-href",
+        "svg": "<svg><use href=\"javascript:alert(1)\"/></svg>",
+        "expect": "refused"
+    },
+    {
+        "name": "javascript-href-by-entity",
+        "svg": "<svg><use xlink:href=\"&#106;avascript:alert(1)\"/></svg>",
+        "expect": "refused"
+    },
+    {
+        "name": "external-href",
+        "svg": "<svg><use href=\"https://example.org/a.svg#x\"/></svg>",
+        "expect": "refused"
+    },
+    {
+        "name": "href-to-missing-id",
+        "svg": "<svg><use href=\"#missing\"/></svg>",
+        "expect": "refused"
+    },
+    {
+        "name": "external-url-in-attribute",
+        "svg": "<svg><rect fill=\"url(https://example.org/a.svg#x)\"/></svg>",
+        "expect": "refused"
+    },
+    {
+        "name": "url-to-missing-id",
+        "svg": "<svg><rect fill=\"url(#missing)\"/></svg>",
+        "expect": "refused"
+    },
+    {
+        "name": "image-set-in-style-attribute",
+        "svg": "<svg><rect style=\"background: image-set('a.png' 1x)\"/></svg>",
+        "expect": "refused"
+    },
+    {
+        "name": "duplicate-id",
+        "svg": "<svg><rect id=\"a\"/><rect id=\"a\"/></svg>",
+        "expect": "refused"
+    },
+    {
+        "name": "id-with-a-dot",
+        "svg": "<svg><rect id=\"a.b\"/></svg>",
+        "expect": "refused"
+    },
+    {
+        "name": "foreign-namespace",
+        "svg": "<svg xmlns:ev=\"http://www.w3.org/2001/xml-events\"/>",
+        "expect": "refused"
+    },
+    {
+        "name": "css-import",
+        "svg": "<svg><style>@import \"x.css\";</style></svg>",
+        "expect": "refused"
+    },
+    {
+        "name": "css-font-face",
+        "svg": "<svg><style>@font-face { font-family: x; }</style></svg>",
+        "expect": "refused"
+    },
+    {
+        "name": "css-external-url",
+        "svg": "<svg><style>rect { fill: url(https://example.org/x); }</style></svg>",
+        "expect": "refused"
+    },
+    {
+        "name": "css-escape",
+        "svg": "<svg><style>rect { fill: u\\72l(https://example.org/x); }</style></svg>",
+        "expect": "refused"
+    },
+    {
+        "name": "css-expression",
+        "svg": "<svg><style>rect { width: expression(alert(1)); }</style></svg>",
+        "expect": "refused"
+    },
+    {
+        "name": "css-behavior",
+        "svg": "<svg><style>rect { behavior: x; }</style></svg>",
+        "expect": "refused"
+    },
+    {
+        "name": "css-moz-binding",
+        "svg": "<svg><style>rect { -moz-binding: x; }</style></svg>",
+        "expect": "refused"
+    },
+    {
+        "name": "css-unclosed-block",
+        "svg": "<svg><style>rect { fill: red; </style></svg>",
+        "expect": "refused"
+    },
+    {
+        "name": "css-nested-rule",
+        "svg": "<svg><style>rect { &amp; g { fill: red; } }</style></svg>",
+        "expect": "refused"
+    },
+    {
+        "name": "css-empty-selector",
+        "svg": "<svg><style>rect, { fill: red; }</style></svg>",
+        "expect": "refused"
+    },
+    {
+        "name": "css-string-with-line-feed",
+        "svg": "<svg><style>a[x=\"\n]{}@font-face{font-family:x}@layer q{b{}}c[y=\"]{}</style></svg>",
+        "expect": "refused"
+    },
+    {
+        "name": "css-string-with-carriage-return",
+        "svg": "<svg><style>a[x=\"&#13;\"] { fill: red; }</style></svg>",
+        "expect": "refused"
+    },
+    {
+        "name": "element-inside-style",
+        "svg": "<svg><style><rect/></style></svg>",
+        "expect": "refused"
+    },
+    {
+        "name": "element-inside-title",
+        "svg": "<svg><title><style>a { fill: red; }</style></title></svg>",
+        "expect": "refused"
+    },
+    {
+        "name": "element-inside-desc",
+        "svg": "<svg><desc><tspan>x</tspan></desc></svg>",
+        "expect": "refused"
+    },
+    {
+        "name": "two-root-elements",
+        "svg": "<svg/><svg/>",
+        "expect": "refused"
+    },
+    {
+        "name": "root-not-svg",
+        "svg": "<p>no</p>",
+        "expect": "refused"
+    },
+    {
+        "name": "text-before-root",
+        "svg": "text<svg/>",
+        "expect": "refused"
+    },
+    {
+        "name": "unclosed-root",
+        "svg": "<svg>",
+        "expect": "refused"
+    },
+    {
+        "name": "html-entity",
+        "svg": "<svg>&nbsp;</svg>",
+        "expect": "refused"
+    },
+    {
+        "name": "doctype-with-entity",
+        "svg": "<!DOCTYPE svg [<!ENTITY a \"x\">]><svg>&a;</svg>",
+        "expect": "refused"
+    },
+    {
+        "name": "stylesheet-processing-instruction",
+        "svg": "<?xml-stylesheet href=\"x.css\"?><svg/>",
+        "expect": "refused"
+    },
+    {
+        "name": "href-with-nel",
+        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><g id=\"a\"/><use href=\"&#133;#a\"/></svg>",
+        "expect": "refused"
+    },
+    {
+        "name": "selector-after-bom",
+        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><style>&#xFEFF;{a:b}</style></svg>",
+        "expect": "refused"
+    },
+    {
+        "name": "url-with-no-break-space",
+        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><linearGradient id=\"a\"/><rect fill=\"url(&#160;#a)\"/></svg>",
+        "expect": "ok"
+    },
+    {
+        "name": "at-rule-after-no-break-space",
+        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><style>&#160;@media screen{a{b:c}}</style></svg>",
+        "expect": "ok"
+    },
+    {
+        "name": "javascript-with-long-s",
+        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect fill=\"java&#383;cript:x\"/></svg>",
+        "expect": "ok"
+    },
+    {
+        "name": "doctype-system-id-with-bracket",
+        "svg": "<!DOCTYPE svg SYSTEM \"a[b.dtd\"><svg xmlns=\"http://www.w3.org/2000/svg\"/>",
+        "expect": "refused"
+    },
+    {
+        "name": "whitespace-before-xml-declaration",
+        "svg": "\n <?xml version=\"1.0\"?><svg xmlns=\"http://www.w3.org/2000/svg\"/>",
+        "expect": "ok"
+    }
+]
