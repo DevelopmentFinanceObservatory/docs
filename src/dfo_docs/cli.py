@@ -64,6 +64,7 @@ from dfo_docs.models import (
     SourceKind,
 )
 from dfo_docs.normalise import NormaliseError
+from dfo_docs.publish import PublishError, check_site_archive
 from dfo_docs.registry import RegistryError, enabled_sources, load_hub, load_sources
 from dfo_docs.roadmap import (
     RoadmapError,
@@ -148,9 +149,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     finding is a `Severity.ERROR` (nav drift, a leaked directive, a duplicate id), or
     fetching or loading the registry failed outright; nothing is published. 3 if the
     corpus published and the site corpus `--site-out` asks for did not: a site
-    corpus check found an error, or `required-pages.yaml`, `redirects.yaml` or
-    `baseline-urls.yaml` could not be read. The roadmap reaches the site only inside
-    the site corpus, so it publishes with exit 0 alone.
+    corpus check found an error, its archive passes a site limit, or
+    `required-pages.yaml`, `redirects.yaml` or `baseline-urls.yaml` could not be read.
+    The roadmap reaches the site only inside the site corpus, so it publishes with
+    exit 0 alone.
     """
     args = _parse_args(argv)
     repo_root = args.repo_root or Path.cwd()
@@ -383,6 +385,13 @@ def _run_corpus(args: argparse.Namespace, *, repo_root: Path, roadmap: _Roadmap)
                 site_failed = site_failed or guard_failed(site_findings)
                 if not site_failed:
                     _write_site_roadmap(roadmap, staging_site, manifest=manifest)
+                    # The publish step refuses an archive past a site limit, so the
+                    # build catches it too.
+                    try:
+                        check_site_archive(staging_site)
+                    except PublishError as exc:
+                        print(f"error: site corpus: {exc}", file=sys.stderr)
+                        site_failed = True
 
             corpus_failed = guard_failed(findings)
             if not corpus_failed:

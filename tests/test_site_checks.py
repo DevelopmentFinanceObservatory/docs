@@ -190,12 +190,17 @@ def test_raw_html_outside_code_is_an_error(tmp_path):
     (root / "extra.md").write_text(
         _PAGE
         + "Fine.\nPress <kbd>Ctrl</kbd>.\n\n<div>block</div>\n\n"
-        + "```html\n<b>code</b>\n```\n"
+        + "```html\n<b>code</b>\n```\n\n"
+        + "A [note][^a].\n\n[^a]: One.\n\n    Two <b>x</b>.\n"
     )
     findings = check_site_files(
         root, required_pages=(), redirects=(), baseline=_NO_BASELINE
     )
-    assert [(f.path, f.line) for f in findings] == [("extra.md", 7), ("extra.md", 9)]
+    assert [(f.path, f.line) for f in findings] == [
+        ("extra.md", 7),
+        ("extra.md", 9),
+        ("extra.md", 19),
+    ]
 
 
 def test_a_page_no_meta_lists_is_an_error(tmp_path):

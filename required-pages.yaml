@@ -47,3 +47,5 @@ pages:
     used_by: Docs menu (Reference); docs home
   - path: build/patterns
     used_by: docs navigation (Build, Patterns)
+  - path: tech-blog
+    used_by: Docs menu (Technical blog)

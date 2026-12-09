@@ -80,3 +80,5 @@ redirects:
     to: tools/tossd-reader
   - from: tools/tossd-reader/how-to/compare-years
     to: tools/tossd-reader/about/comparability
+  - from: tech-blog/two-ids-for-every-number
+    to: tech-blog
