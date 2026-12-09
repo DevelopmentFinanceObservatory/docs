@@ -10,8 +10,8 @@
     .re-flow { font-size: 12px; fill: var(--fig-muted, #5c5c5c); }
     .re-src { font-size: 13px; fill: var(--fig-ink, #484842); }
     .re-tag { font-size: 10.5px; }
-    .re-ctx { font-size: undefinedpx; fill: var(--fig-muted, #5c5c5c); }
-    .re-code { font-size: undefinedpx; font-weight: 500; fill: var(--fig-ink, #484842); }
+
+
     .re-id { font-size: 10.5px; font-weight: 500; fill: var(--fig-ink, #484842); }
     .re-on-page { fill: var(--fig-ink, #484842); }
     .re-on-block { fill: var(--fig-bg, #f6f6e8); }

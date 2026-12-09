@@ -10,8 +10,8 @@
     .ren-flow { font-size: 11.5px; fill: var(--fig-muted, #5c5c5c); }
     .ren-src { font-size: 12px; fill: var(--fig-ink, #484842); }
     .ren-tag { font-size: 11px; }
-    .ren-ctx { font-size: undefinedpx; fill: var(--fig-muted, #5c5c5c); }
-    .ren-code { font-size: undefinedpx; font-weight: 500; fill: var(--fig-ink, #484842); }
+
+
     .ren-id { font-size: 11px; font-weight: 500; fill: var(--fig-ink, #484842); }
     .ren-on-page { fill: var(--fig-ink, #484842); }
     .ren-on-block { fill: var(--fig-bg, #f6f6e8); }
