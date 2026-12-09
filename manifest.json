@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "generated_at": "2026-12-09T09:26:05Z",
-  "generator_commit": "6821d716b1ac49c04e6a1d0f5f43e0f148ed3eb0",
+  "generated_at": "2026-12-09T10:58:23Z",
+  "generator_commit": "6a68d0c6b889ad042fc6c39e81f4f62b9e09515f",
   "nav": [
     {
       "id": "hub",
@@ -614,8 +614,8 @@
       "page_id": "hub/tech-blog",
       "children": [
         {
-          "id": "hub/tech-blog/two-ids-for-every-number",
-          "title": "Two ids for every number",
+          "id": "hub/tech-blog/the-dfo-is-not-a-website",
+          "title": "The DFO is not a website",
           "kind": "page"
         }
       ]
@@ -933,14 +933,14 @@
       "corpus_path": "corpus/hub/tech-blog/index.md"
     },
     {
-      "id": "hub/tech-blog/two-ids-for-every-number",
-      "path": "tech-blog/two-ids-for-every-number",
-      "title": "Two ids for every number",
+      "id": "hub/tech-blog/the-dfo-is-not-a-website",
+      "path": "tech-blog/the-dfo-is-not-a-website",
+      "title": "The DFO is not a website",
       "kind": "page",
-      "description": "Why a DFO dataset has a spec_id for the spec and a content_version for the rows, and how that helps a reader who wants to check a number a year later.",
+      "description": "You are probably reading this on the DFO website. But as I like to remind everyone, the DFO is not a website (nor an AI chatbot).",
       "source_repo": "DevelopmentFinanceObservatory/docs",
-      "source_path": "content/hub/tech-blog/two-ids-for-every-number.md",
-      "corpus_path": "corpus/hub/tech-blog/two-ids-for-every-number.md"
+      "source_path": "content/hub/tech-blog/the-dfo-is-not-a-website.md",
+      "corpus_path": "corpus/hub/tech-blog/the-dfo-is-not-a-website.md"
     },
     {
       "id": "oda_reader",
