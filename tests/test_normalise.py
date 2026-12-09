@@ -602,6 +602,13 @@ def test_comment_in_a_table_cell_leaves_the_cell_valid():
     assert result.splitlines()[2] == "| `429` | Too many requests. |"
 
 
+def test_comment_in_a_footnote_second_paragraph_is_dropped():
+    # GFM reads the indented line as the footnote's second paragraph, not as code.
+    text = "A [note][^a].\n\n[^a]: One.\n\n    Two. <!-- TODO -->\n"
+
+    assert strip_html_comments(text) == "A [note][^a].\n\n[^a]: One.\n\n    Two.\n"
+
+
 def test_two_comments_on_one_line_are_both_dropped():
     text = "One <!-- a --> two <!-- b --> three.\n"
 

@@ -4,7 +4,8 @@
 wrote under `corpus/`, so this layout and the manifest layout come from the same pages
 in the same run. It writes each page at its URL path with the contract's front matter,
 one `meta.json` per folder from the manifest's nav tree, each shipping skill's zip at
-`<skill path>.zip`, and `corpus.json` at the root.
+`<skill path>.zip`, the SVG files each page's `figure` fences name at the same path
+relative to the page's new file, and `corpus.json` at the root.
 
 A page body goes through four steps on top of `normalise.normalise_markdown`: admonition
 types and collapsible blocks the manifest corpus leaves as written become GitHub alerts,
@@ -18,6 +19,7 @@ file.
 from __future__ import annotations
 
 import datetime
+import itertools
 import json
 import posixpath
 import re
@@ -28,6 +30,8 @@ from pathlib import Path
 
 import yaml
 from markdown_it import MarkdownIt
+from markdown_it.token import Token
+from mdit_py_plugins.footnote import footnote_plugin
 
 from dfo_docs.guards import Finding, Severity
 from dfo_docs.manifest import is_hub_page
@@ -41,6 +45,7 @@ from dfo_docs.site_checks import (
     Tab,
     check_site_files,
 )
+from dfo_docs.svg import svg_problem
 
 CONTRACT_VERSION = 1
 CORPUS_FILE = "corpus.json"
@@ -76,11 +81,53 @@ _TITLED_ALERT_RE = re.compile(
 _MATERIAL_TAB_RE = re.compile(r'^(?P<pad>\s*)===\s+"(?P<label>[^"]*)"\s*$')
 _INLINE_LINK_RE = re.compile(r"\]\((?P<target>[^)\s]+)(?P<title>\s+\"[^\"]*\")?\)")
 _CODE_SPAN_RE = re.compile(r"(`+).+?\1")
-_REFERENCE_LINK_RE = re.compile(r"^(?P<head>\s*\[[^\]]+\]:\s+)(?P<target>\S+)")
+# A link reference definition only. The links in a footnote definition's text
+# (`[^name]: text`) are inline links.
+_REFERENCE_LINK_RE = re.compile(r"^(?P<head>\s*\[(?!\^)[^\]]+\]:\s+)(?P<target>\S+)")
 _SCHEME_RE = re.compile(r"^[a-z][a-z0-9+.-]*:", re.IGNORECASE)
 _SLUG_RE = re.compile(r"[^a-z0-9]+")
 
-_MARKDOWN = MarkdownIt("commonmark").enable("table")
+_WWW_ADDRESS_RE = re.compile(r"([\w-]+(?:\.[\w-]+)*)[^\s<]*")
+
+
+def _www_address(_linkify: object, text: str, position: int) -> int:
+    """The length of the address after `www.` at `position` in `text`, or 0. As in GFM,
+    an underscore in the last two labels of the domain voids the match."""
+    match = _WWW_ADDRESS_RE.match(text, position)
+    if match is None or any("_" in label for label in match[1].split(".")[-2:]):
+        return 0
+    return match.end() - position
+
+
+def _markdown() -> MarkdownIt:
+    """The parser for GFM as the site reads it. GFM has only reference footnotes, so
+    the plugin's inline `^[...]` form is off. With `footnote_tail` off, each definition
+    stays where it is written, referenced or not. GFM matches a reference to its
+    definition case-insensitively and the plugin matches exact labels, so every
+    `[^label]` is a reference here and `_footnote_id` matches them as GFM does.
+    Autolink literals are `http(s)://` URLs, `www.` addresses and email addresses. A
+    bare domain (`example.org`) and an `ftp:` address are text.
+    """
+    markdown = (
+        MarkdownIt("commonmark", {"linkify": True})
+        .enable(["table", "linkify"])
+        .use(footnote_plugin, inline=False, always_match_refs=True)
+        .disable("footnote_tail")
+    )
+    linkify = markdown.linkify
+    assert linkify is not None  # linkify-it-py is installed
+    linkify.set({"fuzzy_link": False, "fuzzy_email": True})
+    linkify.add("ftp:", None)
+    linkify.add("www.", {"validate": _www_address})
+    return markdown
+
+
+_MARKDOWN = _markdown()
+
+# A `figure` fence's keys, and the two that name SVG files. The site reads the fence
+# with the same rules and inlines both files in the page.
+_FIGURE_KEYS = frozenset({"wide", "narrow", "alt", "stepped"})
+_FIGURE_FILE_KEYS = ("wide", "narrow")
 
 
 class SiteCorpusError(RuntimeError):
@@ -136,7 +183,9 @@ def build_site_corpus(
     relative or `/docs` link that names no page or file, and for each contract rule the
     pages break: two pages at one file, a level-1 heading below the leading one, a
     group with a landing page and no pages below it, a folder of pages with no
-    `meta.json`, and a build with no `dfo-docs` commit to version.
+    `meta.json`, a `figure` fence the site would refuse (see `_copy_figures`), a note
+    whose footnote is not one paragraph (`_bad_notes`), and a build with no
+    `dfo-docs` commit to version.
     `site_checks.check_site_files` adds the errors for raw HTML, pages no `meta.json`
     lists, a break in the tab rules, a page of `required_pages` missing, a redirect whose target is not a
     page or whose source is a page, and a `baseline` page or file the corpus
@@ -144,15 +193,31 @@ def build_site_corpus(
     """
     layout = _Layout(manifest.pages)
     findings: list[Finding] = list(layout.findings)
+    figures: dict[str, tuple[bytes, str]] = {}
 
     for page in manifest.pages:
         file = layout.file_of(page)
-        text = (
-            _front_matter(page, _template_fields(page, manifest_root))
-            + "\n"
-            + _body(page, layout, manifest_root, findings)
-        )
+        body = _body(page, layout, manifest_root, findings)
+        text = _front_matter(page, _template_fields(page, manifest_root)) + "\n" + body
         _write(out_dir / file, text)
+        findings.extend(
+            _copy_figures(
+                body,
+                page=page,
+                file=file,
+                manifest_root=manifest_root,
+                out_dir=out_dir,
+                written=figures,
+            )
+        )
+        findings.extend(
+            Finding(
+                Severity.ERROR,
+                f"{page.id!r}: the note [^{label}] must be one paragraph",
+                path=file,
+            )
+            for label in _bad_notes(body)
+        )
         if page.bundle_path is not None:
             shutil.copyfile(
                 manifest_root / page.bundle_path, out_dir / f"{page.path}.zip"
@@ -563,6 +628,269 @@ def _lines_outside_fences(text: str) -> list[tuple[str, bool]]:
             continue
         result.append((line, fenced))
     return result
+
+
+# --- Figures ---------------------------------------------------------------------
+
+
+def _copy_figures(
+    body: str,
+    *,
+    page: Page,
+    file: str,
+    manifest_root: Path,
+    out_dir: Path,
+    written: dict[str, tuple[bytes, str]],
+) -> list[Finding]:
+    """Copy the SVG files each `figure` fence in `body` names, and return an error for
+    each fence or file the site refuses.
+
+    A `figure` fence holds `key: value` lines: `wide`, `narrow` and `alt`, each
+    required, and `stepped`, `true` or `false`. A stepped figure needs a numbered list
+    straight after it, each item one paragraph of text, emphasis, strong,
+    strikethrough and inline code (`_bad_steps`). `wide` and `narrow` are paths
+    relative to the page. Each is read from the page's manifest file and written at
+    the same path relative to `file`, its site file. A path must be relative, end in
+    `.svg`, stay inside the corpus on both sides, and name a file the site inlines
+    (`svg.svg_problem`). `written` maps each target already copied to its bytes and
+    page id: two pages may write the same bytes at one target, and other bytes there
+    are an error.
+    """
+    if page.corpus_path is None:
+        return []
+    findings: list[Finding] = []
+
+    def refuse(message: str) -> None:
+        findings.append(Finding(Severity.ERROR, f"{page.id!r}: {message}", path=file))
+
+    # Every definition, nested ones too, makes its references footnote references.
+    defined = {
+        _footnote_id(token.meta["label"])
+        for token in _MARKDOWN.parse(body)
+        if token.type == "footnote_reference_open"
+    }
+    for fence, steps in _figure_fences(body):
+        fields, problems = _figure_fields(fence)
+        for problem in problems:
+            refuse(problem)
+        if fields.get("stepped") == "true":
+            if steps is None:
+                refuse("a stepped figure needs a numbered list after it")
+            else:
+                for number in _bad_steps(steps, defined=defined):
+                    refuse(
+                        f"step {number} of a stepped figure must be one paragraph of "
+                        "text, without links, images, notes or HTML"
+                    )
+        for key in _FIGURE_FILE_KEYS:
+            if key not in fields:
+                continue
+            source, target, problem = _figure_paths(
+                fields[key], corpus_path=page.corpus_path, file=file
+            )
+            if problem is None and not (manifest_root / source).is_file():
+                problem = "names no file"
+            if problem is not None:
+                refuse(f"the figure's {key!r} path {fields[key]!r} {problem}")
+                continue
+            data = (manifest_root / source).read_bytes()
+            problem = svg_problem(data)
+            if problem is not None:
+                refuse(f"the figure file {fields[key]!r} {problem}")
+                continue
+            earlier = written.get(target)
+            if earlier is not None and earlier[0] != data:
+                refuse(
+                    f"the figure file {fields[key]!r} writes {target}, which "
+                    f"{earlier[1]!r} writes with other bytes"
+                )
+                continue
+            written[target] = (data, page.id)
+            path = out_dir / target
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+    return findings
+
+
+def _figure_fences(body: str) -> list[tuple[str, list[Token] | None]]:
+    """The content of each fenced code block in `body` whose language is `figure`, and
+    the tokens of the numbered list straight after it, as a stepped figure needs, or
+    `None` when no numbered list follows."""
+    tokens = _MARKDOWN.parse(body)
+    return [
+        (token.content, _block_at(tokens, index + 1, "ordered_list_open"))
+        for index, token in enumerate(tokens)
+        if token.type == "fence" and token.info.split()[:1] == ["figure"]
+    ]
+
+
+def _block_at(tokens: list[Token], start: int, opener: str) -> list[Token] | None:
+    """The tokens of the block that opens at `tokens[start]`, through its closing
+    token, or `None` when no `opener` token is there."""
+    if start >= len(tokens) or tokens[start].type != opener:
+        return None
+    depth = 0
+    for end in range(start, len(tokens)):
+        depth += tokens[end].nesting
+        if depth == 0:
+            return tokens[start : end + 1]
+    return tokens[start:]
+
+
+def _children(block: list[Token]) -> list[list[Token]]:
+    """The blocks directly inside `block`, each as its tokens."""
+    children: list[list[Token]] = []
+    depth = 0
+    for token in block[1:-1]:
+        if depth == 0:
+            children.append([])
+        children[-1].append(token)
+        depth += token.nesting
+    return children
+
+
+def _is_paragraph(block: list[Token]) -> bool:
+    return [token.type for token in block] == [
+        "paragraph_open",
+        "inline",
+        "paragraph_close",
+    ]
+
+
+# The inline tokens a step of a stepped figure may hold: text, emphasis, strong,
+# strikethrough and inline code, as the site's `STEP_PHRASING` (`readSteps`, in its
+# `src/lib/docs/source/remark.ts`) has them. A soft line break is text there.
+_STEP_INLINE = frozenset(
+    {
+        "text",
+        "text_special",
+        "softbreak",
+        "em_open",
+        "em_close",
+        "strong_open",
+        "strong_close",
+        "s_open",
+        "s_close",
+        "code_inline",
+    }
+)
+
+
+def _bad_steps(steps: list[Token], *, defined: set[str]) -> list[int]:
+    """The 1-based number of each item of a stepped figure's list that is not one
+    paragraph of `_STEP_INLINE` tokens, as the site's `readSteps` refuses. A `[^label]`
+    whose `_footnote_id` is not in `defined`, the page's footnote ids, is text."""
+    bad: list[int] = []
+    for number, item in enumerate(_children(steps), start=1):
+        blocks = _children(item)
+        if not (
+            len(blocks) == 1
+            and _is_paragraph(blocks[0])
+            and all(
+                child.type in _STEP_INLINE
+                or (
+                    child.type == "footnote_ref"
+                    and _footnote_id(child.meta["label"]) not in defined
+                )
+                for child in blocks[0][1].children or []
+            )
+        ):
+            bad.append(number)
+    return bad
+
+
+def _footnote_id(label: str) -> str:
+    """A footnote label as GFM compares it, following mdast's `normalizeIdentifier`.
+    Runs of whitespace become one space, the ends are trimmed, and case is folded."""
+    return re.sub(r"[\t\n\r ]+", " ", label).strip(" ").lower().upper()
+
+
+def _footnotes(tokens: list[Token]) -> dict[str, bool]:
+    """Each top-level footnote definition in `tokens` by `_footnote_id`, and whether it
+    is one paragraph. When two definitions share an id the last wins, as in the site's
+    `remarkNotes`."""
+    found: dict[str, bool] = {}
+    for index, token in enumerate(tokens):
+        footnote = _block_at(tokens, index, "footnote_reference_open")
+        if footnote is not None and token.level == 0:
+            blocks = _children(footnote)
+            one_paragraph = len(blocks) == 1 and _is_paragraph(blocks[0])
+            found[_footnote_id(token.meta["label"])] = one_paragraph
+    return found
+
+
+# A bracketed phrase at the end of a text run, straight before a footnote reference,
+# which makes the reference a note: `[across publishers][^note]`. The pattern is the
+# site's `NOTE_PHRASE` (`remarkNotes`, in its `src/lib/docs/source/remark.ts`).
+_NOTE_PHRASE_RE = re.compile(r"\[[^\[\]]+\]$")
+
+
+def _bad_notes(body: str) -> list[str]:
+    """The label of each note in `body` whose footnote is not one paragraph, as the
+    site's `remarkNotes` refuses. A footnote no note uses may hold any blocks."""
+    tokens = _MARKDOWN.parse(body)
+    one_paragraph = _footnotes(tokens)
+    bad: list[str] = []
+    for token in tokens:
+        children = token.children or []
+        for before, ref in itertools.pairwise(children):
+            label = ref.meta["label"] if ref.type == "footnote_ref" else None
+            if (
+                label is not None
+                and before.type == "text"
+                and _NOTE_PHRASE_RE.search(before.content)
+                and not one_paragraph.get(_footnote_id(label), True)
+                and label not in bad
+            ):
+                bad.append(label)
+    return bad
+
+
+def _figure_fields(fence: str) -> tuple[dict[str, str], list[str]]:
+    """A `figure` fence's fields by key, and a problem for each line or field the site
+    refuses. A line without a colon is a key with an empty value."""
+    fields: dict[str, str] = {}
+    problems: list[str] = []
+    for line in fence.split("\n"):
+        if not line.strip():
+            continue
+        key, _, value = line.partition(":")
+        key, value = key.strip(), value.strip()
+        if key not in _FIGURE_KEYS:
+            problems.append(f"a figure fence has the unknown key {key!r}")
+        elif key in fields:
+            problems.append(f"a figure fence repeats the key {key!r}")
+        else:
+            fields[key] = value
+    problems.extend(
+        f"a figure fence needs {key!r}"
+        for key in ("wide", "narrow", "alt")
+        if not fields.get(key)
+    )
+    if fields.get("stepped", "true") not in {"true", "false"}:
+        problems.append("a figure fence's 'stepped' is true or false")
+    return {key: value for key, value in fields.items() if value}, problems
+
+
+def _figure_paths(
+    path: str, *, corpus_path: str, file: str
+) -> tuple[str, str, str | None]:
+    """The manifest file and the site file a figure path names, relative to their
+    corpus roots, and why the site refuses the path, or `None`.
+
+    The manifest corpus is the top directory of `corpus_path` (`corpus/`), and the
+    site corpus is `out_dir` itself.
+    """
+    source = posixpath.normpath(posixpath.join(posixpath.dirname(corpus_path), path))
+    target = posixpath.normpath(posixpath.join(posixpath.dirname(file), path))
+    corpus_dir = corpus_path.split("/", 1)[0]
+    if posixpath.isabs(path):
+        return source, target, "is absolute"
+    if not source.startswith(f"{corpus_dir}/") or target.split("/", 1)[0] == "..":
+        return source, target, "leaves the corpus"
+    if not path.endswith(".svg"):
+        return source, target, "does not end in .svg"
+    return source, target, None
 
 
 # --- meta.json -------------------------------------------------------------------

@@ -28,6 +28,7 @@ from typing import Any
 
 import yaml
 from markdown_it import MarkdownIt
+from mdit_py_plugins.footnote import footnote_plugin
 
 from dfo_docs.guards import Finding, Severity
 from dfo_docs.normalise import FRONTMATTER_RE
@@ -94,7 +95,12 @@ _TEMPLATES_OF = {
 
 _ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
-_MARKDOWN = MarkdownIt("commonmark")
+# GFM footnotes, as the site reads them, so HTML in a footnote's indented second
+# paragraph is HTML. With `footnote_tail` off, each definition stays where it is
+# written, with its line numbers, referenced or not.
+_MARKDOWN = (
+    MarkdownIt("commonmark").use(footnote_plugin, inline=False).disable("footnote_tail")
+)
 _HTML_TOKENS = {"html_block", "html_inline"}
 
 
