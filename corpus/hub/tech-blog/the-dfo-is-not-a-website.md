@@ -70,7 +70,7 @@ As [R. V. Guha](https://arxiv.org/abs/2309.13054) and others wrote about Data Co
 
 In an ideal world, all data providers would publish using the same formats, codes, and schema. But history, institutional dynamics, and preferences make that unlikely.
 
-That's why we've built the DFO on Data Commons.
+That's why we've built the DFO on [Data Commons](https://datacommons.org).
 
 It provides us with a shared vocabulary to describe and link the data, and an infrastructure to query and serve it at scale.
 
