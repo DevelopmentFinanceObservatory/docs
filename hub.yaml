@@ -123,5 +123,7 @@ nav:
   - title: Technical blog
     page: tech-blog/index.md
     children:
+      - title: The DFO is not a website
+        page: tech-blog/the-dfo-is-not-a-website.md
       - title: Two ids for every number
         page: tech-blog/two-ids-for-every-number.md

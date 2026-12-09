@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 609" width="640" height="609" role="img" aria-labelledby="bb-title bb-desc">
+  <title id="bb-title">The DFO: six building blocks, and four products and tools</title>
+  <desc id="bb-desc">Six building blocks sit inside a frame labelled the DFO. Outside it, at the top, are four products and tools: the website’s /data search, the SDKs and the API, the DFO Studio chat workspace, and AI connectors over MCP. Every arrow points the way data and meaning flow, from publishers at the bottom to the products and tools at the top. Publishers, the OECD, the World Bank, the IMF and others, supply data through open-source tools. Open tools carry it into the knowledge graph, with full traceability. Data Commons by Google and the UN System Data Commons are federated into the knowledge graph. The ontology supplies concepts and relationships to the knowledge graph. The knowledge graph supplies linked data in a shared vocabulary to the retrieval engine. The retrieval engine supplies the right dataset to all four products and tools, and data to the analytical capabilities. The analytical capabilities supply results to the SDKs, DFO Studio and AI connectors. Domain knowledge supplies guidance to DFO Studio and AI connectors. The website draws on the retrieval engine alone.</desc>
+  <style>
+    .bb-sans { font-family: Outfit, system-ui, sans-serif; }
+    .bb-mono { font-family: "DM Mono", ui-monospace, monospace; }
+    .bb-zone { font-size: 10.5px; letter-spacing: 0.6px; fill: var(--fig-ink, #484842); }
+    .bb-name { font-size: 14px; font-weight: 500; }
+    .bb-sub { font-size: 12px; fill: var(--fig-muted, #5c5c5c); }
+    .bb-flow { font-size: 12px; fill: var(--fig-muted, #5c5c5c); }
+    .bb-src { font-size: 13px; fill: var(--fig-ink, #484842); }
+    .bb-on-page { fill: var(--fig-ink, #484842); }
+    .bb-on-block { fill: var(--fig-bg, #f6f6e8); }
+    .bb-frame { fill: var(--fig-frame, #e0e0c7); }
+    .bb-block { fill: var(--fig-ink, #484842); }
+    .bb-way { fill: none; stroke: var(--fig-ink, #484842); stroke-width: 1.25; }
+    .bb-line { fill: none; stroke: var(--fig-ink, #484842); stroke-width: 1.25; }
+    .bb-head, .bb-joint { fill: var(--fig-ink, #484842); }
+    /* With a step chosen, the parts of every other step are muted. */
+    svg[data-at] [data-step] { opacity: 0.28; }
+    svg[data-at="1"] [data-step="1"], svg[data-at="2"] [data-step="2"], svg[data-at="3"] [data-step="3"], svg[data-at="4"] [data-step="4"], svg[data-at="5"] [data-step="5"], svg[data-at="6"] [data-step="6"], svg[data-at="7"] [data-step="7"] { opacity: 1; }
+    /* A change of step eases; data-live is set one frame after the first state, so the first state does not animate. */
+    @media (prefers-reduced-motion: no-preference) {
+      svg[data-live] [data-step] { transition: opacity 0.3s cubic-bezier(0.165, 0.84, 0.44, 1); }
+    }
+  </style>
+  <g data-step="1" class="bb-fade"><rect class="bb-frame" x="0" y="176" width="640" height="326" rx="6"/></g>
+  <g data-step="7" class="bb-wire"><path class="bb-line" d="M75.5 206 L75.5 79"/><polygon class="bb-head" points="75.5,72 72,80 79,80"/></g>
+  <g data-step="7" class="bb-wire"><path class="bb-line" d="M75.5 100 L564.5 100"/></g>
+  <g data-step="7" class="bb-wire"><path class="bb-line" d="M238.5 124 L238.5 79"/><polygon class="bb-head" points="238.5,72 235,80 242,80"/></g>
+  <g data-step="7" class="bb-wire"><path class="bb-line" d="M320 206 L320 124"/></g>
+  <g data-step="7" class="bb-wire"><path class="bb-line" d="M238.5 124 L564.5 124"/></g>
+  <g data-step="7" class="bb-wire"><path class="bb-line" d="M401.5 148 L401.5 79"/><polygon class="bb-head" points="401.5,72 398,80 405,80"/></g>
+  <g data-step="7" class="bb-wire"><path class="bb-line" d="M564.5 148 L401.5 148"/></g>
+  <g data-step="7" class="bb-wire"><path class="bb-line" d="M564.5 206 L564.5 79"/><polygon class="bb-head" points="564.5,72 561,80 568,80"/></g>
+  <g data-step="5" class="bb-wire"><path class="bb-line" d="M139 234 L249.5 234"/><polygon class="bb-head" points="256.5,234 248.5,230.5 248.5,237.5"/></g>
+  <g data-step="4" class="bb-wire"><path class="bb-line" d="M75.5 318 L75.5 269"/><polygon class="bb-head" points="75.5,262 72,270 79,270"/></g>
+  <g data-step="2" class="bb-wire"><path class="bb-line" d="M75.5 430 L75.5 381"/><polygon class="bb-head" points="75.5,374 72,382 79,382"/></g>
+  <g data-step="3" class="bb-wire"><path class="bb-line" d="M564.5 430 L564.5 381"/><polygon class="bb-head" points="564.5,374 561,382 568,382"/></g>
+  <g data-step="1" class="bb-wire"><path class="bb-line" d="M75.5 548 L75.5 493"/><polygon class="bb-head" points="75.5,486 72,494 79,494"/></g>
+  <g data-step="2" class="bb-wire"><path class="bb-line" d="M320 548 L320 381"/><polygon class="bb-head" points="320,374 316.5,382 323.5,382"/></g>
+  <g data-step="7" class="bb-fade"><circle class="bb-joint" cx="75.5" cy="100" r="2.75"/><circle class="bb-joint" cx="238.5" cy="100" r="2.75"/><circle class="bb-joint" cx="401.5" cy="100" r="2.75"/><circle class="bb-joint" cx="564.5" cy="100" r="2.75"/><circle class="bb-joint" cx="320" cy="124" r="2.75"/><circle class="bb-joint" cx="401.5" cy="124" r="2.75"/><circle class="bb-joint" cx="564.5" cy="124" r="2.75"/><circle class="bb-joint" cx="564.5" cy="148" r="2.75"/></g>
+  <g data-step="7" class="bb-rise"><rect class="bb-way" x="0.63" y="22.63" width="149.75" height="48.75" rx="4"/><text class="bb-sans bb-name bb-on-page" x="75.5" y="43.54" text-anchor="middle">Website</text><text class="bb-sans bb-sub" x="75.5" y="60.54" text-anchor="middle">/data search</text></g>
+  <g data-step="7" class="bb-rise"><rect class="bb-way" x="163.63" y="22.63" width="149.75" height="48.75" rx="4"/><text class="bb-sans bb-name bb-on-page" x="238.5" y="43.54" text-anchor="middle">SDKs</text><text class="bb-sans bb-sub" x="238.5" y="60.54" text-anchor="middle">and the API</text></g>
+  <g data-step="7" class="bb-rise"><rect class="bb-way" x="326.63" y="22.63" width="149.75" height="48.75" rx="4"/><text class="bb-sans bb-name bb-on-page" x="401.5" y="43.54" text-anchor="middle">DFO Studio</text><text class="bb-sans bb-sub" x="401.5" y="60.54" text-anchor="middle">chat workspace</text></g>
+  <g data-step="7" class="bb-rise"><rect class="bb-way" x="489.63" y="22.63" width="149.75" height="48.75" rx="4"/><text class="bb-sans bb-name bb-on-page" x="564.5" y="43.54" text-anchor="middle">AI connectors</text><text class="bb-sans bb-sub" x="564.5" y="60.54" text-anchor="middle">(MCP)</text></g>
+  <g data-step="4" class="bb-rise"><rect class="bb-block" x="12" y="206" width="127" height="56" rx="4"/><text class="bb-sans bb-name bb-on-block" x="75.5" y="230.54" text-anchor="middle">Retrieval</text><text class="bb-sans bb-name bb-on-block" x="75.5" y="247.54" text-anchor="middle">engine</text></g>
+  <g data-step="5" class="bb-rise"><rect class="bb-block" x="256.5" y="206" width="127" height="56" rx="4"/><text class="bb-sans bb-name bb-on-block" x="320" y="230.54" text-anchor="middle">Analytical</text><text class="bb-sans bb-name bb-on-block" x="320" y="247.54" text-anchor="middle">capabilities</text></g>
+  <g data-step="6" class="bb-rise"><rect class="bb-block" x="501" y="206" width="127" height="56" rx="4"/><text class="bb-sans bb-name bb-on-block" x="564.5" y="230.54" text-anchor="middle">Domain</text><text class="bb-sans bb-name bb-on-block" x="564.5" y="247.54" text-anchor="middle">knowledge</text></g>
+  <g data-step="2" class="bb-rise"><rect class="bb-block" x="12" y="318" width="616" height="56" rx="4"/><text class="bb-sans bb-name bb-on-block" x="320" y="351.04" text-anchor="middle">Knowledge graph</text></g>
+  <g data-step="1" class="bb-rise"><rect class="bb-block" x="12" y="430" width="127" height="56" rx="4"/><text class="bb-sans bb-name bb-on-block" x="75.5" y="463.04" text-anchor="middle">Data</text></g>
+  <g data-step="3" class="bb-rise"><rect class="bb-block" x="501" y="430" width="127" height="56" rx="4"/><text class="bb-sans bb-name bb-on-block" x="564.5" y="463.04" text-anchor="middle">Ontology</text></g>
+  <g data-step="1" class="bb-fade"><text class="bb-mono bb-zone" x="12" y="195">THE DFO</text></g>
+  <g data-step="7" class="bb-fade"><text class="bb-mono bb-zone" x="0" y="11">PRODUCTS AND TOOLS</text></g>
+  <g data-step="7" class="bb-fade"><text class="bb-sans bb-flow" x="86.5" y="163">the right dataset</text></g>
+  <g data-step="7" class="bb-fade"><text class="bb-sans bb-flow" x="331" y="163">results</text></g>
+  <g data-step="7" class="bb-fade"><text class="bb-sans bb-flow" x="553.5" y="163" text-anchor="end">guidance</text></g>
+  <g data-step="5" class="bb-fade"><text class="bb-sans bb-flow" x="197.75" y="226" text-anchor="middle">data</text></g>
+  <g data-step="4" class="bb-fade"><text class="bb-sans bb-flow" x="86.5" y="294.32">linked data, shared vocabulary</text></g>
+  <g data-step="2" class="bb-fade"><text class="bb-sans bb-flow" x="86.5" y="406.32">open tools, full traceability</text></g>
+  <g data-step="3" class="bb-fade"><text class="bb-sans bb-flow" x="553.5" y="406.32" text-anchor="end">concepts and relationships</text></g>
+  <g data-step="1" class="bb-fade"><text class="bb-sans bb-flow" x="86.5" y="530.32">open-source tools</text></g>
+  <g data-step="2" class="bb-fade"><text class="bb-sans bb-flow" x="331" y="462.32">federated</text></g>
+  <text class="bb-sans bb-sub" x="75.5" y="566" text-anchor="middle">Publishers</text><text class="bb-sans bb-src" x="75.5" y="584" text-anchor="middle">OECD · World Bank · IMF</text><text class="bb-sans bb-src" x="75.5" y="601" text-anchor="middle">and others</text>
+  <text class="bb-sans bb-sub" x="320" y="566" text-anchor="middle">Federated graphs</text><text class="bb-sans bb-src" x="320" y="584" text-anchor="middle">Data Commons by Google</text><text class="bb-sans bb-src" x="320" y="601" text-anchor="middle">UN System Data Commons</text>
+</svg>

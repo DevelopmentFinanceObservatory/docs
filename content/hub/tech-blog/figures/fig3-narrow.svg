@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 343 622" width="343" height="622" role="img" aria-labelledby="ren-title ren-desc">
+  <title id="ren-title">The retrieval engine: from a request to results the user can use</title>
+  <desc id="ren-desc">The user sends a request in plain language, here France’s basic health care grants to Togo. Inside the retrieval engine, the first step breaks the request into its parts: here the topic, basic health care grants, the provider, France, and the recipient, Togo. The second step matches those parts to a region of the knowledge graph, which holds one or more indicators, depending on how specific the request is. The third step plays back what the engine understood, with options to broaden or specify further. From there the path forks. The user can narrow the request and send it round again, or take the results to one of four places: our tools, DFO Studio, their AI assistant, or a download in several formats.</desc>
+  <style>
+    .ren-sans { font-family: Outfit, system-ui, sans-serif; }
+    .ren-mono { font-family: "DM Mono", ui-monospace, monospace; }
+    .ren-zone { font-size: 11.5px; letter-spacing: 0.6px; fill: var(--fig-ink, #484842); }
+    .ren-name { font-size: 13.5px; font-weight: 500; }
+    .ren-sub { font-size: 11.5px; fill: var(--fig-muted, #5c5c5c); }
+    .ren-flow { font-size: 11.5px; fill: var(--fig-muted, #5c5c5c); }
+    .ren-src { font-size: 12px; fill: var(--fig-ink, #484842); }
+    .ren-tag { font-size: 11px; }
+    .ren-ctx { font-size: undefinedpx; fill: var(--fig-muted, #5c5c5c); }
+    .ren-code { font-size: undefinedpx; font-weight: 500; fill: var(--fig-ink, #484842); }
+    .ren-id { font-size: 11px; font-weight: 500; fill: var(--fig-ink, #484842); }
+    .ren-on-page { fill: var(--fig-ink, #484842); }
+    .ren-on-block { fill: var(--fig-bg, #f6f6e8); }
+    .ren-soft { fill-opacity: 0.82; }
+    .ren-frame { fill: var(--fig-frame, #e0e0c7); }
+    .ren-block { fill: var(--fig-ink, #484842); }
+    .ren-way { fill: none; stroke: var(--fig-ink, #484842); stroke-width: 1.25; }
+    .ren-line { fill: none; stroke: var(--fig-ink, #484842); stroke-width: 1.25; }
+    .ren-rel { stroke-dasharray: 4 3; }
+    .ren-head, .ren-joint { fill: var(--fig-ink, #484842); }
+    .ren-open { stroke: var(--fig-ink, #484842); stroke-width: 1.25; stroke-linejoin: round; }
+    .ren-open-frame { fill: var(--fig-frame, #e0e0c7); }
+    .ren-open-page { fill: var(--fig-bg, #f6f6e8); }
+    .ren-pill { fill: var(--fig-accent, #afb9a4); }
+    .ren-chip { fill: var(--fig-bg, #f6f6e8); stroke: var(--fig-ink, #484842); stroke-width: 1.25; }
+    .ren-val { font-size: 12px; font-weight: 500; fill: var(--fig-ink, #484842); }
+  </style>
+  <rect class="ren-frame" x="0" y="92" width="310" height="270" rx="6"/>
+  <g><path class="ren-line" d="M80 166 L80 233"/><polygon class="ren-head" points="80,240 83.5,232 76.5,232"/></g>
+  <g><path class="ren-line" d="M80 286 L80 297"/><polygon class="ren-head" points="80,304 83.5,296 76.5,296"/></g>
+  <g><path class="ren-line" d="M80 72 L80 113"/><polygon class="ren-head" points="80,120 83.5,112 76.5,112"/></g>
+  <g><path class="ren-line" d="M80 390 L327 390 L327 79"/><polygon class="ren-head" points="327,72 323.5,80 330.5,80"/></g>
+  <g><path class="ren-line" d="M80 350 L80 598 L105 598"/><polygon class="ren-head" points="112,598 104,594.5 104,601.5"/></g>
+  <g><path class="ren-line" d="M80 454 L105 454"/><polygon class="ren-head" points="112,454 104,450.5 104,457.5"/></g>
+  <g><path class="ren-line" d="M80 502 L105 502"/><polygon class="ren-head" points="112,502 104,498.5 104,505.5"/></g>
+  <g><path class="ren-line" d="M80 550 L105 550"/><polygon class="ren-head" points="112,550 104,546.5 104,553.5"/></g>
+  <circle class="ren-joint" cx="80" cy="390" r="2.75"/>
+  <circle class="ren-joint" cx="80" cy="454" r="2.75"/>
+  <circle class="ren-joint" cx="80" cy="502" r="2.75"/>
+  <circle class="ren-joint" cx="80" cy="550" r="2.75"/>
+  <g><rect class="ren-way" x="0.63" y="20.63" width="341.75" height="50.75" rx="4"/><text class="ren-sans ren-name ren-on-page" x="171.5" y="43.36" text-anchor="middle">Request</text><text class="ren-sans ren-sub" x="171.5" y="57.64" text-anchor="middle">“France’s basic health care grants to Togo”</text></g>
+  <g><rect class="ren-block" x="10" y="120" width="140" height="46" rx="4"/><text class="ren-sans ren-name ren-on-block" x="80" y="139.36" text-anchor="middle">Break the request</text><text class="ren-sans ren-sub ren-on-block ren-soft" x="80" y="155.64" text-anchor="middle">into parts</text></g>
+  <g><rect class="ren-block" x="10" y="240" width="140" height="46" rx="4"/><text class="ren-sans ren-name ren-on-block" x="80" y="259.36" text-anchor="middle">Match a region</text><text class="ren-sans ren-sub ren-on-block ren-soft" x="80" y="275.64" text-anchor="middle">of the knowledge graph</text></g>
+  <g><rect class="ren-block" x="10" y="304" width="140" height="46" rx="4"/><text class="ren-sans ren-name ren-on-block" x="80" y="323.36" text-anchor="middle">Play back</text><text class="ren-sans ren-sub ren-on-block ren-soft" x="80" y="339.64" text-anchor="middle">what we understood</text></g>
+  <g><rect class="ren-chip" x="94.63" y="174.63" width="174.75" height="22.75" rx="4"/><text class="ren-sans ren-sub" x="102" y="190.14">topic</text><text class="ren-sans ren-val" x="262" y="190.32" text-anchor="end">basic health care grants</text></g>
+  <g><rect class="ren-chip" x="94.63" y="204.63" width="102.75" height="22.75" rx="4"/><text class="ren-sans ren-sub" x="102" y="220.14">provider</text><text class="ren-sans ren-val" x="190" y="220.32" text-anchor="end">France</text></g>
+  <g><rect class="ren-chip" x="204.63" y="204.63" width="92.75" height="22.75" rx="4"/><text class="ren-sans ren-sub" x="212" y="220.14">recipient</text><text class="ren-sans ren-val" x="290" y="220.32" text-anchor="end">Togo</text></g>
+  <g><rect class="ren-way" x="112.63" y="434.63" width="229.75" height="38.75" rx="4"/><text class="ren-sans ren-name ren-on-page" x="227.5" y="458.86" text-anchor="middle">Tools</text></g>
+  <g><rect class="ren-way" x="112.63" y="482.63" width="229.75" height="38.75" rx="4"/><text class="ren-sans ren-name ren-on-page" x="227.5" y="506.86" text-anchor="middle">DFO Studio</text></g>
+  <g><rect class="ren-way" x="112.63" y="530.63" width="229.75" height="38.75" rx="4"/><text class="ren-sans ren-name ren-on-page" x="227.5" y="554.86" text-anchor="middle">Your AI assistant</text></g>
+  <g><rect class="ren-way" x="112.63" y="578.63" width="229.75" height="38.75" rx="4"/><text class="ren-sans ren-name ren-on-page" x="227.5" y="594.61" text-anchor="middle">Download</text><text class="ren-sans ren-sub" x="227.5" y="610.39" text-anchor="middle">several formats</text></g>
+  <text class="ren-mono ren-zone" x="0" y="12">THE USER</text>
+  <text class="ren-mono ren-zone" x="90" y="108">THE RETRIEVAL ENGINE</text>
+  <text class="ren-sans ren-flow" x="160" y="253.64">one or more indicators,</text><text class="ren-sans ren-flow" x="160" y="267.14">depending on how specific</text><text class="ren-sans ren-flow" x="160" y="280.64">the request is</text>
+  <text class="ren-sans ren-flow" x="160" y="324.39">with options to broaden</text><text class="ren-sans ren-flow" x="160" y="337.89">or specify further</text>
+  <text class="ren-sans ren-flow" x="90" y="383">the user narrows the request</text>
+  <text class="ren-sans ren-flow" x="70" y="408.14" text-anchor="end">the results</text>
+  <text class="ren-mono ren-zone" x="112" y="427">USE THE RESULTS</text>
+</svg>
