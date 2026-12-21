@@ -8,13 +8,13 @@ The website repository holds a corpus that follows this contract, used by its te
 
 A page's path in the corpus is its URL path under `/docs`, with `.md` added. The site serves a page at its URL and its Markdown twin at the URL plus `.md`.
 
-| URL                              | File                          |
-| -------------------------------- | ----------------------------- |
-| `/docs`                          | `index.md`                    |
-| `/docs/start/quickstart`         | `start/quickstart.md`         |
-| `/docs/tools/oda-reader`         | `tools/oda-reader/index.md`   |
-| `/docs/tools/oda-reader/caching` | `tools/oda-reader/caching.md` |
-| `/docs/skills/oda-measures.zip`  | `skills/oda-measures.zip`     |
+| URL                                      | File                                  |
+| ---------------------------------------- | ------------------------------------- |
+| `/docs`                                  | `index.md`                            |
+| `/docs/start/quickstart`                 | `start/quickstart.md`                 |
+| `/docs/tools/oda-reader`                 | `tools/oda-reader/index.md`           |
+| `/docs/tools/oda-reader/getting-started` | `tools/oda-reader/getting-started.md` |
+| `/docs/skills/oda-measures.zip`          | `skills/oda-measures.zip`             |
 
 A page with pages below it is the `index.md` of its folder. Every other page is a file named after its last URL segment. A corpus never holds both `x.md` and `x/index.md`.
 
