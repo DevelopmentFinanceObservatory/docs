@@ -115,6 +115,10 @@ When you ran these examples:
 1. **Rate limiting was applied**: Automatic pauses prevent you from hitting API limits
 1. **Schema translation happened**: Codes were converted to .Stat format for compatibility
 
+## Cache
+
+ODA Reader caches API responses, processed DataFrames, and bulk files in a per-user directory, so repeated queries read from disk. `get_cache_dir()` returns the path, which ends in `v1/oda-reader/<version>`, so each package version has its own cache. To move the cache, set `ODA_READER_CACHE_DIR` before importing `oda_reader` or call `set_cache_dir(path)`. `clear_cache()` empties the cache. An API query is sent again once the OECD publishes a new version of the dataset or loads new data, which ODA Reader checks once a day, or when its cached answer is seven days old. `clear_version_cache()` makes the next query check at once. ODA Reader asks the OECD for versions and bulk files at addresses that change every hour, so the OECD's caches do not return an old answer. For CRS, CPA, and Multisystem queries that the `download_*()` functions send with a year as the end, or with no end, new data is read once the daily check sees a reload. If the OECD still returns data from before the load, these functions return it with a warning and keep it in neither cache. A query whose end is a date can be answered from the OECD's copy for up to 30 days, and these functions recognise an old copy after a load. It is unknown whether the OECD can announce a load before it serves the new rows. With `offline=True`, a bulk reader makes no network request. It reads from the cache, or raises `BulkFileNotCachedError` if the file is not cached. All of these names import from `oda_reader`.
+
 ## Next steps
 
 Now that you've downloaded your first datasets, explore:
@@ -122,7 +126,6 @@ Now that you've downloaded your first datasets, explore:
 - **[Datasets Overview](datasets.md)**: Learn about all 7 available datasets and when to use each
 - **[Filtering Data](filtering.md)**: Discover available filters and build complex queries
 - **[Bulk Downloads](bulk-downloads.md)**: Download full datasets efficiently for large-scale analysis
-- **[Caching & Performance](caching.md)**: Manage cache and configure rate limiting
 
 ## Troubleshooting
 
