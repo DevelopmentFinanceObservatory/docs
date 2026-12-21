@@ -43,7 +43,9 @@ from dfo_docs.site_checks import (
     Baseline,
     Redirect,
     Tab,
+    active_redirects,
     check_site_files,
+    corpus_page_paths,
 )
 from dfo_docs.svg import svg_problem
 
@@ -187,9 +189,10 @@ def build_site_corpus(
     whose footnote is not one paragraph (`_bad_notes`), and a build with no
     `dfo-docs` commit to version.
     `site_checks.check_site_files` adds the errors for raw HTML, pages no `meta.json`
-    lists, a break in the tab rules, a page of `required_pages` missing, a redirect whose target is not a
-    page or whose source is a page, and a `baseline` page or file the corpus
-    neither serves nor redirects. `redirects` go into `corpus.json`.
+    lists, a break in the tab rules, a page of `required_pages` missing, a redirect
+    whose target is not a page, and a `baseline` page or file the corpus neither serves
+    nor redirects, and warns of a redirect whose source is still a page. `corpus.json` carries
+    `site_checks.active_redirects`, the redirects whose source is not a page.
     """
     layout = _Layout(manifest.pages)
     findings: list[Finding] = list(layout.findings)
@@ -262,7 +265,9 @@ def build_site_corpus(
             out_dir / CORPUS_FILE,
             json.dumps(
                 _corpus_json(
-                    manifest.generated_at, manifest.generator_commit, redirects
+                    manifest.generated_at,
+                    manifest.generator_commit,
+                    active_redirects(redirects, pages=corpus_page_paths(out_dir)),
                 ),
                 indent=2,
             )

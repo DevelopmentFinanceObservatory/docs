@@ -53,6 +53,17 @@ def _commit_all(repo: Path, message: str, *, date: str = COMMIT_DATE) -> str:
     }
     _git(repo, "commit", "-q", "-m", message, env=env)
     _git(repo, "branch", "-M", "main")
+    return _head(repo)
+
+
+def _commit_all_on_branch(repo: Path, message: str) -> str:
+    """Stage and commit everything on the current branch, returning the SHA."""
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", message)
+    return _head(repo)
+
+
+def _head(repo: Path) -> str:
     result = subprocess.run(
         ["git", "rev-parse", "HEAD"],
         cwd=repo,
@@ -204,3 +215,30 @@ def test_fetch_source_rejects_an_external_source(tmp_path):
     )
     with pytest.raises(ValueError, match="not a fetched source"):
         fetch_source(source, workdir=tmp_path / "work")
+
+
+def test_fetch_source_checks_out_a_commit_reachable_only_from_a_pull_ref(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+):
+    repo = _make_repo(tmp_path, "pr-head")
+    (repo / "docs").mkdir()
+    (repo / "docs" / "index.md").write_text("main\n")
+    _commit_all(repo, "main")
+
+    _git(repo, "checkout", "-q", "-b", "contributor")
+    (repo / "docs" / "index.md").write_text("pull request\n")
+    pr_commit = _commit_all_on_branch(repo, "pull request")
+    _git(repo, "update-ref", "refs/pull/1/head", pr_commit)
+    _git(repo, "checkout", "-q", "main")
+    _git(repo, "branch", "-q", "-D", "contributor")
+
+    # A plain path clones locally, hardlinking every object, PR commit included; the
+    # file:// transport fetches only what the clone asks for, as GitHub does.
+    source = Source(name="pr-head", repo=f"file://{repo}", ref="main", commit=pr_commit)
+    # A partial clone would otherwise fetch the missing commit lazily on checkout;
+    # this pins that fetch_source fetches it by id itself.
+    monkeypatch.setenv("GIT_NO_LAZY_FETCH", "1")
+    fetched = fetch_source(source, workdir=tmp_path / "work")
+
+    assert fetched.commit == pr_commit
+    assert (fetched.docs_root / "index.md").read_text() == "pull request\n"

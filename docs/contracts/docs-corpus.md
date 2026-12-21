@@ -335,7 +335,7 @@ A skill offered for install has a zip beside its folder, at `skills/<name>.zip`,
 { "from": "get-started/first-steps", "to": "get-started/get-data" }
 ```
 
-The site answers `/docs/<from>` with a 308 to `/docs/<to>`, and `/docs/<from>.md` with a 308 to `/docs/<to>.md`. A `to` names a page in the corpus, and a `from` names no page. When a page's path changes, the build adds a redirect from the old path.
+The site answers `/docs/<from>` with a 308 to `/docs/<to>`, and `/docs/<from>.md` with a 308 to `/docs/<to>.md`. A `to` names a page in the corpus, and a `from` names no page. When a page's path changes, the build adds a redirect from the old path. The build holds back a `redirects.yaml` row whose `from` is still a page, with a warning, and writes it into `corpus.json` in the first build after that page leaves.
 
 ## Roadmap
 

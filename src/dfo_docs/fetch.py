@@ -41,7 +41,9 @@ def fetch_source(source: Source, *, workdir: Path) -> Fetched:
     `source.internal_dir` when the row sets one, and the repository root (cone mode
     already includes top-level files, but the pattern is set explicitly so a root
     `mkdocs.yml`, `zensical.toml`, `CHANGELOG.md`, or `CONTRIBUTING.md` is never in
-    doubt). Checks out `source.commit` if set, `source.ref` otherwise.
+    doubt). Checks out `source.commit` if set, `source.ref` otherwise. A set
+    `source.commit` is fetched by id first, so a commit reachable only from a pull
+    request ref, a fork's head included, checks out too.
 
     Raises `ValueError` if `source` is `kind: external`, or if the checked-out docs
     directory is missing or contains no Markdown file. A missing `internal_dir` passes
@@ -69,6 +71,9 @@ def fetch_source(source: Source, *, workdir: Path) -> Fetched:
     _run_git(dest, ["sparse-checkout", "set", *directories, "."])
 
     if source.commit:
+        # A pull request's head or merge commit sits under refs/pull/, which the clone
+        # does not fetch, so the commit is fetched by id before the checkout.
+        _run_git(dest, ["fetch", "-q", "origin", source.commit])
         _run_git(dest, ["checkout", "-q", source.commit])
 
     commit = _run_git(dest, ["rev-parse", "HEAD"]).strip()

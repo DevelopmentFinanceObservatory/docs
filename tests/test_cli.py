@@ -623,3 +623,117 @@ def test_skill_directory_without_skill_md_fails_the_corpus(chdir: Path, capsys):
     assert exit_code == 2
     assert "skills/stray has no SKILL.md" in capsys.readouterr().err
     assert not (out_dir / "manifest.json").exists()
+
+
+# --- --source-commit ---------------------------------------------------------------
+
+
+def _head(repo: Path) -> str:
+    return subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+
+
+def test_source_commit_pins_the_matching_row(chdir: Path):
+    repo = _sound_repo(chdir)
+    first_commit = _head(repo)
+    (repo / "docs" / "index.md").write_text("# Sound, later\n")
+    _git(repo, "commit", "-q", "-am", "later")
+    _write_registry(
+        chdir,
+        sources_yaml=_sources_yaml("sound", repo),
+        hub_yaml=_hub_yaml_mounting("sound"),
+    )
+    out_dir = chdir / "out"
+
+    # The registry names the repository in lower case; the override does not.
+    exit_code = main(
+        [
+            "--out",
+            str(out_dir),
+            "--source-commit",
+            f"{str(repo).upper()}={first_commit}",
+        ]
+    )
+
+    assert exit_code == 0
+    assert "Sound, later" not in (out_dir / "corpus" / "sound" / "index.md").read_text()
+
+
+def test_source_commit_for_an_unknown_repo_returns_2_and_clones_nothing(
+    chdir: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+):
+    repo = _sound_repo(chdir)
+    _write_registry(
+        chdir,
+        sources_yaml=_sources_yaml("sound", repo),
+        hub_yaml=_hub_yaml_mounting("sound"),
+    )
+    fetch_calls: list[object] = []
+    monkeypatch.setattr(
+        "dfo_docs.cli.fetch_all", lambda *args, **kwargs: fetch_calls.append(args)
+    )
+    out_dir = chdir / "out"
+
+    exit_code = main(
+        ["--out", str(out_dir), "--source-commit", f"org/unknown={'a' * 40}"]
+    )
+
+    assert exit_code == 2
+    assert "org/unknown" in capsys.readouterr().err
+    assert fetch_calls == []
+    assert not out_dir.exists()
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        "    enabled: false\n    reason: Not ready yet.\n",
+        "    kind: external\n    docs_dir: null\n    url: https://example.org\n",
+    ],
+    ids=["disabled", "external"],
+)
+def test_source_commit_for_an_unfetched_repo_prints_a_notice_and_builds(
+    chdir: Path, capsys: pytest.CaptureFixture, row: str
+):
+    repo = _sound_repo(chdir)
+    sources_yaml = _sources_yaml("sound", repo) + (
+        "  - name: shelved\n    repo: ONEcampaign/shelved\n    path: tools/shelved\n"
+        "    title: Shelved\n" + row
+    )
+    _write_registry(
+        chdir, sources_yaml=sources_yaml, hub_yaml=_hub_yaml_mounting("sound")
+    )
+
+    exit_code = main(
+        [
+            "--out",
+            str(chdir / "out"),
+            "--source-commit",
+            f"onecampaign/shelved={'a' * 40}",
+        ]
+    )
+
+    assert exit_code == 0
+    assert "--source-commit onecampaign/shelved:" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "org/repo",
+        f"={'a' * 40}",
+        "org/repo=abc123",
+        f"org/repo={'g' * 40}",
+    ],
+    ids=["no-separator", "no-repo", "short-sha", "not-hex"],
+)
+def test_malformed_source_commit_exits_2(chdir: Path, value: str):
+    with pytest.raises(SystemExit) as excinfo:
+        main(["--out", str(chdir / "out"), "--source-commit", value])
+
+    assert excinfo.value.code == 2

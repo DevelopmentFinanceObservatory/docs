@@ -29,13 +29,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 from collections import Counter
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from importlib import resources
 from pathlib import Path
@@ -61,6 +62,7 @@ from dfo_docs.models import (
     Page,
     RoadmapTrackRef,
     Sidecar,
+    Source,
     SourceKind,
 )
 from dfo_docs.normalise import NormaliseError
@@ -108,6 +110,8 @@ _SCHEMA_PACKAGE_DIR = "schema"
 _SITE_STAGING_DIR = "site"
 
 _ROADMAP_DIR = "roadmap"
+
+_COMMIT_SHA = re.compile(r"[0-9a-f]{40}")
 
 
 @dataclass(frozen=True)
@@ -264,7 +268,9 @@ def _run_corpus(args: argparse.Namespace, *, repo_root: Path, roadmap: _Roadmap)
     it when `--site-out` is given. Returns 0, 2 or 3; see `main`."""
     if args.site_out is not None:
         check_site_out(args.site_out)
-    sources = load_sources(repo_root / _SOURCES_FILE)
+    sources = _pin_source_commits(
+        load_sources(repo_root / _SOURCES_FILE), args.source_commit
+    )
     hub = load_hub(repo_root / _HUB_FILE)
     disabled = {
         name: source.reason for name, source in sources.items() if not source.enabled
@@ -405,6 +411,57 @@ def _run_corpus(args: argparse.Namespace, *, repo_root: Path, roadmap: _Roadmap)
     return 3 if site_failed else 0
 
 
+def _pin_source_commits(
+    sources: Mapping[str, Source], overrides: Sequence[tuple[str, str]]
+) -> dict[str, Source]:
+    """Return `sources` with each `--source-commit` override pinned as `commit`.
+
+    An override names a repository as sources.yaml's `repo` field does, compared
+    case-insensitively, and pins every enabled `docs` or `skill` row for it. Raises
+    `RegistryError` when no row names the repository, so a typo stops the build
+    before anything is cloned. Prints a notice and changes nothing when every row
+    for it is disabled or `kind: external`, since the build fetches none of them.
+    """
+    pinned = dict(sources)
+    for repo, commit in overrides:
+        rows = [
+            name
+            for name, source in sources.items()
+            if source.repo.casefold() == repo.casefold()
+        ]
+        if not rows:
+            raise RegistryError(
+                f"--source-commit {repo}: no row in {_SOURCES_FILE} has repo {repo!r}"
+            )
+        fetched = [
+            name
+            for name in rows
+            if sources[name].enabled and sources[name].kind in FETCHED_KINDS
+        ]
+        if not fetched:
+            print(
+                f"--source-commit {repo}: every row for it ({', '.join(rows)}) is "
+                "disabled or kind: external, so the build fetches none of them and "
+                "the override changes nothing."
+            )
+        for name in fetched:
+            pinned[name] = replace(sources[name], commit=commit)
+    return pinned
+
+
+def _source_commit(value: str) -> tuple[str, str]:
+    """Parse one `--source-commit OWNER/REPO=SHA` value into `(repo, sha)`."""
+    repo, separator, commit = value.rpartition("=")
+    if not separator or not repo:
+        raise argparse.ArgumentTypeError(f"expected OWNER/REPO=SHA, got {value!r}")
+    commit = commit.lower()
+    if not _COMMIT_SHA.fullmatch(commit):
+        raise argparse.ArgumentTypeError(
+            f"{value!r}: the commit must be a full 40-character hex SHA"
+        )
+    return repo, commit
+
+
 def _run_guards(
     *,
     manifest: Manifest,
@@ -530,6 +587,19 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
             "Also write the corpus in the layout docs/contracts/docs-corpus.md "
             "defines, from the same pages and with the roadmap, into this directory, "
             "replacing it. It must be absent, empty, or an earlier site corpus."
+        ),
+    )
+    parser.add_argument(
+        "--source-commit",
+        type=_source_commit,
+        action="append",
+        default=[],
+        metavar="OWNER/REPO=SHA",
+        help=(
+            "Build every enabled row whose sources.yaml repo is OWNER/REPO (compared "
+            "case-insensitively) at commit SHA, a full 40-character id, instead of "
+            "its branch. The commit may be reachable only from a pull request ref. "
+            "Repeatable. A repository no row names is an error."
         ),
     )
     parser.add_argument(

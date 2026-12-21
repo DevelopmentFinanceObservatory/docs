@@ -32,6 +32,7 @@ of either rule.
 
 from __future__ import annotations
 
+import fnmatch
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -76,7 +77,8 @@ class Finding:
 
 
 def check_nav_drift(sidecar: Sidecar, source: Source, repo_root: Path) -> list[Finding]:
-    """Fail on a navigated file that does not exist; warn on one the nav omits.
+    """Fail on a navigated file that does not exist; warn on one the nav omits, and on an
+    exclude pattern that matches no nav entry.
 
     A source's sidecar can navigate a file that was renamed or deleted upstream.
     Without this check, that surfaces only as a bare `FileNotFoundError` once
@@ -94,6 +96,12 @@ def check_nav_drift(sidecar: Sidecar, source: Source, repo_root: Path) -> list[F
     `sidecar.nav` by design, so warning that the nav does not reach it would report the
     registry's own decision back as drift on every build, and it is never read, so its
     disappearing upstream cannot crash anything here.
+
+    A pattern in `source.exclude` that matches none of `sidecar.excluded` matched no nav
+    entry, and is a `Severity.WARNING`. The page it named has left the source, and the
+    pattern would start holding back any page that later takes the same path. The
+    finding is a warning so that a page removed upstream does not turn the build red
+    before the registry drops the pattern.
 
     `source` and `repo_root` name the finding. A fetch clones a source into a
     temporary directory that differs on every run and means nothing to the person who
@@ -127,6 +135,15 @@ def check_nav_drift(sidecar: Sidecar, source: Source, repo_root: Path) -> list[F
                 path=repo_relative,
             )
         )
+    findings.extend(
+        Finding(
+            Severity.WARNING,
+            f"{source.name!r}: exclude pattern {pattern!r} matches no nav entry in "
+            f"{source.repo}; drop it from sources.yaml",
+        )
+        for pattern in source.exclude
+        if not any(fnmatch.fnmatch(file, pattern) for file in sidecar.excluded)
+    )
     return findings
 
 
