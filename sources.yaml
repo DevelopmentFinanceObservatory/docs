@@ -59,7 +59,6 @@ sources:
     path: tools/oda-reader
     title: ODA reader
     exclude:
-      - changelog.md
       - crdf.md
 
   - name: imf-reader
