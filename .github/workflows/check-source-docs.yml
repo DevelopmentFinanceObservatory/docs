@@ -1,0 +1,125 @@
+# Checks that a source repository's pull request would not break the hub. A source
+# repository calls this workflow on its `pull_request` event (CONTRIBUTING.md, "Checking a
+# source pull request"). It checks out dfo-docs, builds the corpus with the pull request's
+# merge commit (what the branch becomes on merge) standing in for that repository's row in
+# `sources.yaml` (`scripts/build.py --source-commit`), then checks the corpus's internal
+# links with lychee. The job fails on any build exit other than 0, or a failing link check,
+# which are the conditions under which `build.yml` refuses to publish. The build's exit
+# codes are described in build.yml and src/dfo_docs/cli.py's main().
+#
+# A failure means merging the pull request would turn hub `dev` red. When the pull request
+# removes or renames a page, fix it in this order. Open a dfo-docs pull request that adds
+# the `redirects.yaml` rows the failure names, and for a renamed excluded page the new
+# `exclude` pattern. Merge it first. The hub holds back a redirect whose source is still a
+# page, so it stays green until the source change lands. Then re-run this check and merge
+# the source pull request. Drop a stale `exclude` pattern only after that merge, since
+# dropping it earlier publishes the page it holds back. The build warns of it until then.
+#
+# When the build fails, the workflow builds again without the pull request. If that build
+# also fails, hub `dev` is red already and the warning says so; the job stays red either
+# way.
+#
+# The checkout uses the hub's `dev` branch whatever ref the caller names, because the pinned
+# actionlint (1.7.12) rejects `job.workflow_sha`, which would give the commit this workflow
+# file was loaded from. The workflow takes no inputs or secrets. It clones every source over
+# HTTPS without credentials, as the hub's own build does.
+name: Check a source pull request
+
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Check out dfo-docs
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: DevelopmentFinanceObservatory/docs
+          ref: dev
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          version: "0.13.10"
+
+      - name: Set up Python 3.13
+        run: uv python install '3.13'
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Build the corpus with this pull request
+        id: build
+        # Captured from an if, since a bare $? is lost under bash -e (see build.yml).
+        env:
+          SOURCE_REPO: ${{ github.repository }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          set -uo pipefail
+          if uv run python scripts/build.py --out published --site-out published-site --source-commit "$SOURCE_REPO=$SOURCE_SHA"; then
+            build_status=0
+          else
+            build_status=$?
+          fi
+          echo "Build exited $build_status."
+          echo "status=$build_status" >> "$GITHUB_OUTPUT"
+
+      - name: Install lychee
+        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+        with:
+          tool: lychee@0.24.2
+
+      - name: Check internal links
+        id: lychee
+        env:
+          BUILD_STATUS: ${{ steps.build.outputs.status }}
+        run: |
+          set -uo pipefail
+          if [ ! -d published/corpus ]; then
+            echo "published/corpus does not exist (build status $BUILD_STATUS); skipping the link check."
+            echo "status=skipped" >> "$GITHUB_OUTPUT"
+          elif lychee --config lychee.toml published/corpus/; then
+            echo "status=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "status=$?" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Tells a break this pull request causes from one hub `dev` already has.
+      - name: Build the corpus without this pull request
+        if: steps.build.outputs.status != '0'
+        run: |
+          set -uo pipefail
+          if uv run python scripts/build.py --out baseline --site-out baseline-site; then
+            baseline_status=0
+          else
+            baseline_status=$?
+          fi
+          if [ "$baseline_status" != "0" ]; then
+            echo "::warning::Hub dev already fails without this pull request (build exit $baseline_status). See https://github.com/DevelopmentFinanceObservatory/docs/actions/workflows/build.yml"
+          else
+            echo "Hub dev builds without this pull request, so this pull request breaks it."
+          fi
+
+      - name: Report the result
+        env:
+          BUILD_STATUS: ${{ steps.build.outputs.status }}
+          LYCHEE_STATUS: ${{ steps.lychee.outputs.status }}
+        run: |
+          set -uo pipefail
+          if [ "$LYCHEE_STATUS" = "skipped" ]; then
+            lychee_detail="lychee skipped (published/corpus does not exist)"
+          else
+            lychee_detail="lychee exited $LYCHEE_STATUS"
+          fi
+          if [ "$BUILD_STATUS" != "0" ] || [ "$LYCHEE_STATUS" != "0" ]; then
+            echo "::error::Merging this pull request would break the dfo-docs hub: build exited $BUILD_STATUS, $lychee_detail."
+            exit 1
+          fi
+          echo "The dfo-docs hub builds with this pull request."

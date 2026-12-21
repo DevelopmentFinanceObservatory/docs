@@ -3,16 +3,21 @@
 `check_site_files` reads the files `site_corpus.build_site_corpus` wrote to its staging
 directory and returns one error `Finding` for each rule the corpus breaks: raw HTML
 outside code, a page no `meta.json` lists, a page the site links to from outside the
-docs that is missing, a redirect whose target is not a page or whose source is a page,
-a baseline URL that the corpus neither serves nor redirects, a break in the tab
-rules of the root `meta.json` `tabs` list, essay, pattern and home front matter
-(`TEMPLATE_KEYS`) the site's templates cannot read, `keywords` that are not a list of
-distinct strings, pattern `blocks` that name no
-page, and a hub home whose `home` block is missing, malformed or names no page. The lists these read, `required-pages.yaml`,
-`redirects.yaml` and `baseline-urls.yaml`, sit at the repository root;
-`load_required_pages`, `load_redirects` and `load_baseline` read them. `load_tabs`
-reads the `tabs` list in `hub.yaml`, which the build writes into the root `meta.json`. `check_baseline` is the last check on
-its own, which the publisher runs again on a version it promotes.
+docs that is missing, a redirect whose target is not a page, a baseline URL that the
+corpus neither serves nor redirects, a break in the tab rules of the root `meta.json`
+`tabs` list, essay, pattern and home front matter (`TEMPLATE_KEYS`) the site's
+templates cannot read, `keywords` that are not a list of distinct strings, pattern
+`blocks` that name no page, and a hub home whose `home` block is missing, malformed or
+names no page. The lists these read, `required-pages.yaml`, `redirects.yaml` and
+`baseline-urls.yaml`, sit at the repository root. `load_required_pages`,
+`load_redirects` and `load_baseline` read them. `load_tabs` reads the `tabs` list in
+`hub.yaml`, which the build writes into the root `meta.json`.
+
+A redirect whose source is still a page is pending. `check_site_files` warns of it, and
+`active_redirects` leaves it out of what `corpus.json` carries, so a redirect row can
+land in `redirects.yaml` before the source repository removes the page and takes effect
+in the first build without it. `check_baseline` runs the baseline check on its own,
+which the publisher repeats on a version it promotes.
 """
 
 from __future__ import annotations
@@ -209,8 +214,12 @@ def check_site_files(
     redirects: Sequence[Redirect],
     baseline: Baseline,
 ) -> list[Finding]:
-    """Errors for the corpus in `out_dir` that breaks a rule the site relies on."""
-    pages = _page_paths(out_dir)
+    """Errors for the corpus in `out_dir` that breaks a rule the site relies on, and a
+    warning for each of `redirects` whose source is still a page.
+
+    The baseline check sees only `active_redirects`, the redirects `corpus.json` carries.
+    """
+    pages = corpus_page_paths(out_dir)
     findings = _raw_html(out_dir)
     findings.extend(_unlisted_pages(out_dir))
     findings.extend(_tab_findings(out_dir, pages))
@@ -240,9 +249,10 @@ def check_site_files(
         if redirect.source in pages:
             findings.append(
                 Finding(
-                    Severity.ERROR,
-                    f"redirect {redirect.source!r} to {redirect.target!r}: the source "
-                    f"is still a page in the corpus; drop it from {REDIRECTS_FILE}",
+                    Severity.WARNING,
+                    f"redirect {redirect.source!r} to {redirect.target!r} is pending: "
+                    "the source is still a page in the corpus, so corpus.json leaves "
+                    "the redirect out until the page goes",
                     path=redirect.source,
                 )
             )
@@ -252,9 +262,26 @@ def check_site_files(
         if file.is_file() and file.suffix == ".zip"
     }
     findings.extend(
-        check_baseline(baseline, pages=pages, files=files, redirects=redirects)
+        check_baseline(
+            baseline,
+            pages=pages,
+            files=files,
+            redirects=active_redirects(redirects, pages=pages),
+        )
     )
     return findings
+
+
+def active_redirects(
+    redirects: Iterable[Redirect], *, pages: Iterable[str]
+) -> tuple[Redirect, ...]:
+    """The `redirects` whose source is not among `pages`, which `corpus.json` carries.
+
+    A redirect from a page that still exists would shadow that page, so it waits until the
+    page leaves the corpus.
+    """
+    present = set(pages)
+    return tuple(redirect for redirect in redirects if redirect.source not in present)
 
 
 def check_baseline(
@@ -331,7 +358,7 @@ def page_path(name: str) -> str:
     return stem.removesuffix("/index")
 
 
-def _page_paths(out_dir: Path) -> set[str]:
+def corpus_page_paths(out_dir: Path) -> set[str]:
     """The URL path of every page file under `out_dir`."""
     return {
         page_path(file.relative_to(out_dir).as_posix())

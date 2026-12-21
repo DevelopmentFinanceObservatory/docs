@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from dfo_docs.guards import Severity
 from dfo_docs.site_checks import (
     BASELINE_FILE,
     Baseline,
@@ -228,7 +229,9 @@ def test_a_missing_required_page_is_an_error(tmp_path):
     assert [f.path for f in findings] == ["build"]
 
 
-def test_redirects_need_a_page_target_and_a_pageless_source(tmp_path):
+def test_a_redirect_needs_a_page_target_and_waits_while_its_source_is_a_page(
+    tmp_path,
+):
     root = _valid(tmp_path)
     findings = check_site_files(
         root,
@@ -240,7 +243,10 @@ def test_redirects_need_a_page_target_and_a_pageless_source(tmp_path):
         ],
         baseline=_NO_BASELINE,
     )
-    assert [f.path for f in findings] == ["guide/gone", "guide/one"]
+    assert [(f.path, f.severity) for f in findings] == [
+        ("guide/gone", Severity.ERROR),
+        ("guide/one", Severity.WARNING),
+    ]
 
 
 def test_required_pages_file_rejects_a_row_without_a_path(tmp_path):

@@ -112,8 +112,8 @@ def _apply_exclusions(
 
     Patterns are globs matched against an entry's docs-root-relative path, so `reference/*`
     excludes a section and `reference/query.md` excludes one page. A pattern that matches no nav
-    entry raises `SidecarError` naming it, since a pattern surviving an upstream rename would
-    otherwise start admitting the pages it was written to keep out, silently.
+    entry is left to `guards.check_nav_drift`, which warns of it, so the source repository
+    can remove a page before the registry row drops its pattern.
 
     A nav group whose every entry is excluded leaves no trace. `manifest.build_pages` rebuilds
     nesting from the breadcrumbs the surviving entries carry, so a group nothing survives under is
@@ -124,24 +124,11 @@ def _apply_exclusions(
 
     kept: list[NavEntry] = []
     excluded: list[str] = []
-    matched: set[str] = set()
     for entry in nav:
-        hit = next(
-            (p for p in source.exclude if fnmatch.fnmatch(entry.file, p)),
-            None,
-        )
-        if hit is None:
-            kept.append(entry)
-        else:
+        if any(fnmatch.fnmatch(entry.file, p) for p in source.exclude):
             excluded.append(entry.file)
-            matched.add(hit)
-
-    unused = [p for p in source.exclude if p not in matched]
-    if unused:
-        raise SidecarError(
-            f"{source.name!r}: exclude pattern(s) {', '.join(repr(p) for p in unused)} "
-            f"match no nav entry"
-        )
+        else:
+            kept.append(entry)
 
     return tuple(kept), tuple(excluded)
 

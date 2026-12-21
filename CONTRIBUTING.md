@@ -182,7 +182,7 @@ A source repository in the DevelopmentFinanceObservatory organisation sends the 
 name: Notify dfo-docs
 on:
   push:
-    branches: [main]   # the repository's default branch
+    branches: [main] # the repository's default branch
 
 jobs:
   notify:
@@ -193,6 +193,35 @@ jobs:
 The workflow reads the organisation variable `DOCS_DISPATCH_APP_CLIENT_ID` and the organisation secret `DOCS_DISPATCH_APP_PRIVATE_KEY`, which belong to a GitHub App with contents write on this repository only. It fails with a message naming whichever is missing.
 
 An hourly scheduled run rebuilds from the registry's branches, which covers repositories that send no event. It writes nothing when the corpus is unchanged.
+
+## Checking a source pull request
+
+A source repository can build the hub with a pull request's docs before it merges. Call the reusable workflow `check-source-docs.yml` on `pull_request`. Add this file as `.github/workflows/check-docs.yml`:
+
+```yaml
+name: Check dfo-docs
+on:
+  pull_request:
+    branches: [main] # the branch the repository's row in sources.yaml tracks as `ref`
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    uses: DevelopmentFinanceObservatory/docs/.github/workflows/check-source-docs.yml@dev
+```
+
+The workflow builds the corpus with the pull request's merge commit in place of the repository's row, then checks links. It fails when merging would turn hub `dev` red. Any public repository can call it, in any organisation. It takes no inputs and no secrets, so the caller sets neither `with:` nor `secrets:`.
+
+A pull request that removes or renames a page fails until the hub has redirects for it. Fix it in this order:
+
+1. Open a pull request here that adds the `redirects.yaml` rows the failure names, and for a renamed excluded page the new `exclude` pattern.
+1. Merge it. The build holds back a redirect whose source is still a page, so `dev` stays green until the source change lands.
+1. Re-run the check on the source pull request and merge it.
+1. Drop any `exclude` pattern the build warns matches nothing. Dropping it before the source merge would publish the page it holds back.
+
+The check can be a required status check on the source repository. The caller's organisation must allow this reusable workflow, `actions/checkout`, `astral-sh/setup-uv` and `taiki-e/install-action` in its allowed-actions policy.
 
 ## Checking a change here
 

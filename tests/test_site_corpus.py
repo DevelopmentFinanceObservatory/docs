@@ -825,11 +825,15 @@ def test_a_pattern_block_naming_no_page_refuses_the_build(tmp_path, capsys):
     assert "guide/next.md: block 'guide/gone' names no page" in report
 
 
-def test_redirects_are_copied_into_corpus_json(tmp_path):
+def test_redirects_from_gone_pages_are_copied_into_corpus_json(tmp_path):
+    # `guide/next` is still a page, so its redirect waits in redirects.yaml.
     registry = _registry(
         tmp_path,
         override={
-            "redirects.yaml": ("redirects:\n  - from: guide/old\n    to: guide/next\n")
+            "redirects.yaml": (
+                "redirects:\n  - from: guide/old\n    to: guide/next\n"
+                "  - from: guide/next\n    to: guide/start\n"
+            )
         },
     )
     site = tmp_path / "site"
@@ -846,15 +850,6 @@ def test_a_redirect_to_no_page_refuses_the_build(tmp_path, capsys):
         {"redirects.yaml": "redirects:\n  - from: guide/old\n    to: guide/none\n"},
     )
     assert "target is not a page" in report
-
-
-def test_a_redirect_from_a_page_refuses_the_build(tmp_path, capsys):
-    report = _refused(
-        tmp_path,
-        capsys,
-        {"redirects.yaml": "redirects:\n  - from: guide/next\n    to: guide/start\n"},
-    )
-    assert "source is still a page" in report
 
 
 def test_a_missing_required_page_refuses_the_build(tmp_path, capsys):

@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from dfo_docs.guards import Severity, check_nav_drift
 from dfo_docs.models import Source
 from dfo_docs.sidecar import SidecarError, find_sidecar, load_sidecar
 
@@ -313,23 +314,24 @@ def test_exclude_can_name_a_single_page():
     assert any(entry.file == "importers/weo.md" for entry in sidecar.nav)
 
 
-def test_exclude_pattern_matching_nothing_is_an_error():
-    with pytest.raises(SidecarError, match=r"'reference/\*'.*match no nav entry"):
-        load_sidecar(
-            FIXTURES / "bblocks_data_importers",
-            _source("bblocks_data_importers", exclude=("reference/*",)),
-        )
+def test_exclude_patterns_matching_nothing_load_and_each_warns():
+    repo_root = FIXTURES / "bblocks_data_importers"
+    source = _source(
+        "bblocks_data_importers", exclude=("reference/*", "changelog.md", "api/*")
+    )
 
+    sidecar = load_sidecar(repo_root, source)
 
-def test_exclude_reports_every_unused_pattern_not_just_the_first():
-    with pytest.raises(SidecarError, match=r"'reference/\*'.*'api/\*'"):
-        load_sidecar(
-            FIXTURES / "bblocks_data_importers",
-            _source(
-                "bblocks_data_importers",
-                exclude=("reference/*", "changelog.md", "api/*"),
-            ),
-        )
+    assert sidecar.excluded == ("changelog.md",)
+    stale = [
+        finding
+        for finding in check_nav_drift(sidecar, source, repo_root)
+        if "exclude pattern" in finding.message
+    ]
+    assert [(f.severity, f.message.split("'")[3]) for f in stale] == [
+        (Severity.WARNING, "reference/*"),
+        (Severity.WARNING, "api/*"),
+    ]
 
 
 def test_no_exclude_leaves_nav_whole():

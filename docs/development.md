@@ -14,7 +14,7 @@ Every source repository is public, and the build and the registry-health workflo
 
 To register a repository without building it yet, set `enabled: false` and a `reason`. A disabled row still loads and is reported by name. Turning it on means enabling the row and adding its `hub.yaml` mount, since a mount whose source is disabled fails the build.
 
-To take most of a repository but hold some pages back, list glob patterns under `exclude`. They match the docs-root-relative path, so `reference/*` keeps a whole section out and `changelog.md` keeps one page out. Use it for pages that cannot render outside their own site, such as an mkdocstrings reference section. A pattern matching no nav entry fails the build, so a pattern left behind by an upstream rename is reported.
+To take most of a repository but hold some pages back, list glob patterns under `exclude`. They match the docs-root-relative path, so `reference/*` keeps a whole section out and `changelog.md` keeps one page out. Use it for pages that cannot render outside their own site, such as an mkdocstrings reference section. A pattern matching no nav entry warns and the build continues, so a page removed upstream does not fail the build. Drop the pattern once the source repository has removed the page, since dropping it earlier publishes the page. Drop a stale pattern promptly, because it would hold back any page that later takes the same path.
 
 ## Building and publishing
 
@@ -29,7 +29,9 @@ The build clones every enabled repository over HTTPS without credentials, normal
 
 `docs/contracts/docs-corpus.md` is the contract for the corpus the website reads from the docs bucket: its file layout, `meta.json`, front matter, block syntax, roadmap files, version archive and `current.json` pointer.
 
-`--site-out <dir>` also writes that layout into `<dir>`, built from the same pages as `corpus/` in the same run: each page at its URL path, one `meta.json` per folder, the SVG files its `figure` fences name at the same path from the page, the skill zips, `corpus.json`, and the roadmap as `roadmap.json` and `roadmap/<track>.json`, which the website's Roadmap page reads. `required-pages.yaml` lists the pages the website links to from outside the docs, and `redirects.yaml` lists moved pages and is copied into `corpus.json`. `baseline-urls.yaml` lists the 108 pages and 14 skill zips production served before the bucket publisher: the build refuses a corpus that drops one of its pages without a `redirects.yaml` row, or one of its zips. A path leaves the list only with a redirect or by an owner's decision. The build replaces `<dir>` whole, so it refuses a directory that holds files and no `corpus.json`. The CI build passes it.
+`--site-out <dir>` also writes that layout into `<dir>`, built from the same pages as `corpus/` in the same run: each page at its URL path, one `meta.json` per folder, the SVG files its `figure` fences name at the same path from the page, the skill zips, `corpus.json`, and the roadmap as `roadmap.json` and `roadmap/<track>.json`, which the website's Roadmap page reads. `required-pages.yaml` lists the pages the website links to from outside the docs, and `redirects.yaml` lists moved pages. `corpus.json` carries each `redirects.yaml` row whose `from` is no longer a page. A row whose `from` is still a page is pending: the build warns of it and leaves it out of `corpus.json`, so a redirect can land before the source repository removes the page and takes effect in the first build without it. `baseline-urls.yaml` lists the 108 pages and 14 skill zips production served before the bucket publisher. The build refuses a corpus that drops one of its pages without a `redirects.yaml` row, or one of its zips. A path leaves the list only with a redirect or by an owner's decision. The build replaces `<dir>` whole, so it refuses a directory that holds files and no `corpus.json`. The CI build passes it.
+
+`--source-commit OWNER/REPO=SHA` builds one source repository at a given commit in place of its row's branch head. `SHA` is a full 40-character commit, and the option repeats for more than one repository. `OWNER/REPO` matches a row's `repo` without regard to case, and the commit applies to every enabled `docs` or `skill` row that names it. The build fetches the commit by its SHA, so a pull request's head or merge commit, which sits on no branch, checks out. A malformed value, or a repository no row names, exits 2 before anything is cloned. When the repository's rows are all disabled or `kind: external`, the build says the option changes nothing and builds as usual. The workflow in [Checking a source pull request](../CONTRIBUTING.md#checking-a-source-pull-request) uses it.
 
 The build also runs in CI every hour, at 17 minutes past.
 
@@ -110,7 +112,7 @@ A page or skill zip in `baseline-urls.yaml` is gone. Links outside the site may 
 
 ### A bad redirect
 
-Only with `--site-out`. A `redirects.yaml` row whose `to` is not a page needs the new path of the moved page, and a row whose `from` is a page needs removing, since the page answers at that URL.
+Only with `--site-out`. A `redirects.yaml` row whose `to` is not a page needs the new path of the moved page. A row whose `from` is still a page only warns, and waits until that page leaves the corpus.
 
 ### A skill directory without a `SKILL.md`, or with front matter that does not parse
 
@@ -126,7 +128,7 @@ The build names the file. Give `sources` a list of skill directories and `domain
 
 ### An exclude pattern matching nothing
 
-A page an `exclude` row named was renamed or removed upstream. Update the pattern in `sources.yaml`, or drop it if the page is gone for good.
+The build warns and continues. A page an `exclude` row named was renamed or removed upstream. Update the pattern in `sources.yaml`, or drop it if the page is gone for good.
 
 ### Essay front matter the site cannot read
 
