@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "generated_at": "2026-12-22T20:19:26Z",
+  "generated_at": "2026-12-22T22:19:19Z",
   "generator_commit": "a4435104a974421a8cd2149b057e45654e1e4da2",
   "nav": [
     {
@@ -920,7 +920,7 @@
       "description": "Download seven development finance datasets with ODA Reader and use Python functions for filtering, bulk files, caching and schema translation.",
       "source_repo": "ONEcampaign/oda_reader",
       "source_path": "docs/docs/index.md",
-      "source_commit": "39ac85c9f2a8f3a326c1997194b70a685aa9d1d6",
+      "source_commit": "d05668004f34805b1a4e2d5fd4b77079e44d1326",
       "last_modified": "2026-12-14T09:23:09Z",
       "corpus_path": "corpus/oda_reader/index.md"
     },
@@ -932,7 +932,7 @@
       "description": "Install ODA Reader with uv or pip, download a year of DAC1 data, filter it by donor, and fetch DAC2a.",
       "source_repo": "ONEcampaign/oda_reader",
       "source_path": "docs/docs/getting-started.md",
-      "source_commit": "39ac85c9f2a8f3a326c1997194b70a685aa9d1d6",
+      "source_commit": "d05668004f34805b1a4e2d5fd4b77079e44d1326",
       "last_modified": "2026-12-18T23:26:51Z",
       "corpus_path": "corpus/oda_reader/getting-started.md"
     },
@@ -944,7 +944,7 @@
       "description": "What each of the seven datasets holds, from DAC1 aggregates to CRS project data and AidData, with the download function and an example for each.",
       "source_repo": "ONEcampaign/oda_reader",
       "source_path": "docs/docs/datasets.md",
-      "source_commit": "39ac85c9f2a8f3a326c1997194b70a685aa9d1d6",
+      "source_commit": "d05668004f34805b1a4e2d5fd4b77079e44d1326",
       "last_modified": "2026-12-18T11:12:20Z",
       "corpus_path": "corpus/oda_reader/datasets.md"
     },
@@ -956,7 +956,7 @@
       "description": "Filter ODA Reader downloads by dimension, combine values and filters, find valid codes, and diagnose empty or slow queries.",
       "source_repo": "ONEcampaign/oda_reader",
       "source_path": "docs/docs/filtering.md",
-      "source_commit": "39ac85c9f2a8f3a326c1997194b70a685aa9d1d6",
+      "source_commit": "d05668004f34805b1a4e2d5fd4b77079e44d1326",
       "last_modified": "2026-12-14T09:23:09Z",
       "corpus_path": "corpus/oda_reader/filtering.md"
     },
@@ -968,8 +968,8 @@
       "description": "Download the full CRS, DAC1, DAC2b, Multisystem and AidData files, stream the CRS and Multisystem files in chunks to save memory, and handle their .Stat schema.",
       "source_repo": "ONEcampaign/oda_reader",
       "source_path": "docs/docs/bulk-downloads.md",
-      "source_commit": "39ac85c9f2a8f3a326c1997194b70a685aa9d1d6",
-      "last_modified": "2026-12-18T23:26:51Z",
+      "source_commit": "d05668004f34805b1a4e2d5fd4b77079e44d1326",
+      "last_modified": "2026-12-22T21:59:34Z",
       "corpus_path": "corpus/oda_reader/bulk-downloads.md"
     },
     {
@@ -980,7 +980,7 @@
       "description": "Fetch OECD DAC codelists such as purpose codes, recipients and provider agencies as snapshots, read their keys, and reconcile them against stored versions.",
       "source_repo": "ONEcampaign/oda_reader",
       "source_path": "docs/docs/codelists.md",
-      "source_commit": "39ac85c9f2a8f3a326c1997194b70a685aa9d1d6",
+      "source_commit": "d05668004f34805b1a4e2d5fd4b77079e44d1326",
       "last_modified": "2026-12-14T09:23:09Z",
       "corpus_path": "corpus/oda_reader/codelists.md"
     },
