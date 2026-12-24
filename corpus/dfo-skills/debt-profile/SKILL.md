@@ -1,7 +1,7 @@
 ---
 name: debt-profile
 description: >-
-  Context for describing a country's external debt: how much it owes and how that has changed, who borrowed, which creditors hold the debt, its cost and terms, debt service against exports and revenue, upcoming payments, debt flows, arrears and reserves, and comparisons with peers. Covers which measure answers each part, the traps in each, and what an external-only profile leaves out. Load for questions about a country's debt situation, how much it owes and to whom, how expensive its debt is, or what it pays each year. Questions about whether the debt is sustainable or at risk need the debt-sustainability skill as well.
+  Context for describing a country's external debt: how much it owes and how that has changed, who borrowed, which creditors hold the debt, its cost and terms, debt service against exports and revenue, upcoming payments, debt flows, arrears and reserves, and comparisons with peers. Covers which measure answers each part, the traps in each, and what an external-only profile leaves out. Load for questions about the debt of a country or a group of countries: how much they owe and to whom, how that has changed, how expensive the debt is, or what they spend on debt service or repayments each year. Load it as well as debt-concepts and the skill for the data source, which do not replace it. Questions about whether the debt is sustainable or at risk need the debt-sustainability skill as well.
 license: CC-BY-4.0
 ---
 

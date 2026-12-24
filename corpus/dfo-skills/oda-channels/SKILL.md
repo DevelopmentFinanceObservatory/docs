@@ -1,7 +1,7 @@
 ---
 name: oda-channels
 description: >-
-  Context for how ODA is channelled from donors to recipients. Covers the OECD distinction between bilateral and multilateral ODA, earmarked (bi-multi) funding through multilaterals, the OECD List of ODA-eligible international organisations, channel of delivery codes, multilateral outflows, and how a donor's core multilateral contributions are attributed to sectors through imputations.
+  Context for how ODA is channelled from donors to recipients. Covers the OECD distinction between bilateral and multilateral ODA, earmarked (bi-multi) funding through multilaterals, the OECD List of ODA-eligible international organisations, channel of delivery codes, multilateral outflows, and how a donor's core multilateral contributions are attributed to sectors through imputations. Load for questions about whether aid counts as bilateral or multilateral, how money given freely to a UN agency, the World Bank or another multilateral differs from money tied to a project, country or theme, which organisations donors can fund as multilateral aid, or what a channel of delivery is, even when the answer seems well known.
 license: CC-BY-4.0
 ---
 

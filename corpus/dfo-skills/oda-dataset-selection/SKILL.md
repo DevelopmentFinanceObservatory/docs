@@ -1,7 +1,7 @@
 ---
 name: oda-dataset-selection
 description: >-
-  Context for choosing the dataset that answers an ODA or development finance question. Compares DAC1, DAC2A, DAC2B, the Creditor Reporting System (CRS) and ONE's imputed multilateral sectors dataset: what each covers, which breakdowns by donor, recipient, sector and channel each supports, and how their totals relate. Load when a question needs figures on aid or other official flows from donors to developing countries and does not name a dataset, before the skill of any one dataset, even when the right dataset seems clear. Load also for questions about where to find a figure, which source to use, or why two datasets give different totals.
+  Context for choosing the dataset that answers an ODA or development finance question. Compares DAC1, DAC2A, DAC2B, the Creditor Reporting System (CRS) and ONE's imputed multilateral sectors dataset: what each covers, which breakdowns by donor, recipient, sector and channel each supports, and how their totals relate. Load when a question needs figures on aid or other official flows from donors to developing countries and does not name a dataset, including aid as a share of donors' national income (ODA/GNI), before the skill of any one dataset, even when the aid figure or the right dataset seems well known. What a government spends from its own budget at home is not aid. Load also for questions about where to find a figure, which source to use, or why two datasets give different totals.
 license: CC-BY-4.0
 ---
 
