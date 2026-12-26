@@ -42,15 +42,9 @@ A snapshot link keeps the numbers fixed. A live link shows the latest numbers, w
 
 ## Cite data from the API, an assistant, or the SDK
 
-Cite the version link, `https://developmentfinance.org/data?spec=<spec_id>&v=<content_version>`. It opens the version's page on /data, which shows the exact rows, their sources, and the citation. The `spec_id` identifies the spec (the data request) and the `content_version` identifies the rows, so the link shows the same numbers after the publisher revises the data. The API, the SDKs, and the DFO MCP server all pin the version and return this link:
+Use the `cite_as` URL from the version you used. It has the form `https://developmentfinance.org/v/{cv}`. A dataset can change as new observations arrive. This link identifies the version behind your figures.
 
-- The API's pin request, `POST /api/v1/datasets/{spec_id}/{content_version}/pin`, returns it as `pinned.url`. [Call the API directly](../build/api.md) shows the request.
-- The Python SDK returns it from `dfo.snapshot_url(member)`, and the TypeScript SDK from `client.snapshotUrl(member)`.
-- The DFO MCP server's `export_data` tool returns it as `snapshot_url` when it exports a dataset.
-
-Pinning keeps the version indefinitely. A new pin counts against the caller's daily limit. Pinning a version that is already pinned does not count. A computed result, such as a sum or a ranking from an AI assistant, has no version page. Cite the file link `export_data` returns.
-
-A dataset response also includes a `prepared_at` date and a `citation` block with the short form, the sources, and their licences. In a published piece, give the short form and the version link.
+[Call the API directly](../build/api.md) shows how to save the version details. In a downloaded [bundle](bundle.md), copy the citation from `CITATION.cff` and check `SOURCES.md` for the licences. Keep a copy of the data alongside your analysis and check the version's [retention](updates-and-revisions.md#how-long-the-dfo-keeps-a-version).
 
 ## When to cite the publisher alone
 

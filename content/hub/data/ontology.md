@@ -114,16 +114,12 @@ Every other source goes through the same steps with its columns.
 
 ## Browse and query the ontology
 
-The DFO team maintains the ontology in a public Wikibase at [developmentfinance.wikibase.cloud](https://developmentfinance.wikibase.cloud/wiki/Main_Page), which anyone can read. The team compiles the ontology into the graph's schema. To fetch the full ontology in machine-readable form, use the Wikibase's [SPARQL query service](https://developmentfinance.wikibase.cloud/query/) or `GET /api/v1/graph/schema`, which lists every class, property, and code with its definition and parent:
+The DFO team maintains the ontology in a public [Wikibase](https://developmentfinance.wikibase.cloud/wiki/Main_Page). Use its [SPARQL query service](https://developmentfinance.wikibase.cloud/query/) to explore classes, properties, and their relationships.
+
+To look up a dcid in the DFO graph, pass it as the `id` query parameter. For example, look up the CRS code for basic health care.
 
 ```bash
-curl -s https://developmentfinance.org/api/v1/graph/schema
+curl -fsSG https://developmentfinance.org/v2/graph/node --data-urlencode 'id=CRSPurposeCode12220'
 ```
 
-You can look up any dcid on this page through the API:
-
-```bash
-curl -s https://developmentfinance.org/api/v1/graph/node/CRSPurposeCode12220
-```
-
-For this code, the response gives the kind `code`, the label "basic health care (CRS Purpose)", and the type `CRSPurposeCodeEnum`.
+The response lists matches in `items`. For more context about one node, use `GET /v2/graph/node/detail` with the same `id`.

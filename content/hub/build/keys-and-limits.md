@@ -4,24 +4,19 @@ description: Rate limits with and without a free DFO API key, how to create and 
 
 # Keys and limits
 
-You can call the DFO API without a key. Without one, a script gets 20 calls a minute on the API and 1,000 a day, counted by its IP address. A free API key raises that to 600 calls a minute and 10,000 a day, counted for your account.
+You can call the DFO API without a key. A free API key identifies your account and gives you a separate allowance. All keys on the account share that allowance.
 
 ## Limits
 
-| Caller                                      | Calls a minute                                       | Calls a day (UTC)                                            |
-| ------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------ |
-| Script without a key                        | 20 on the API, 300 on dataset routes, per IP address | 1,000 on the API and 1,000 on dataset routes, per IP address |
-| API key                                     | 600 on the API, 600 on dataset routes, per account   | 10,000 per account across the API and dataset routes         |
-| Browser visitor                             | 120 on the API, 300 on dataset routes, per visitor   | 1,000 on the API and 1,000 on dataset routes, per visitor    |
-| All callers without a key at one IP address | 240 on the API, 500 on dataset routes                | 5,000 on the API and 5,000 on dataset routes                 |
+Search, builds, writes, and large reads have separate limits. Check the current values for your deployment before scheduling a batch.
 
-Dataset routes are the paths below `/api/v1/datasets/`, which read and analyse datasets. Calls to `/api/v1/datasets` itself build a dataset and count against the API limit. A browser counts as a visitor once it loads a page on developmentfinance.org and receives a cookie. Scripts call the API directly and use the unkeyed script limit.
+```bash
+curl -fsS https://developmentfinance.org/v2 | jq '.limits'
+```
 
-An account can have up to five keys. All keys on an account share the account's limits, and replacing a key does not reset them. To ask for higher limits or more keys, write to [data@one.org](mailto:data@one.org).
+A search can use more than one unit of the daily allowance because each part counts. A version request that starts a build counts towards the daily build limit. Reusing an existing version or joining a build already in progress saves a build.
 
-The API also sets three daily write limits (UTC): 100 pins, 250 shares, and 500 card writes. Without a key they count per IP address, and with a key per account.
-
-The MCP server at `https://developmentfinance.org/mcp` allows 300 requests a minute per IP address, and an API key does not change that limit.
+Replacing a key does not reset your allowance. To ask for more capacity, write to [data@one.org](mailto:data@one.org).
 
 ## Create a key
 
@@ -52,14 +47,13 @@ The client checks three places in order and uses the first key it finds: `dfo.Cl
 
 ::tab{label="HTTP"}
 
-Send the key in either request header:
+Use the bearer token in the `Authorization` header.
 
 ```text
 Authorization: Bearer dfo_k_...
-X-API-Key: dfo_k_...
 ```
 
-The server does not read keys from the query string and refuses any call that sends two different keys.
+The v2 API rejects `X-API-Key`. Keep keys out of query strings.
 
 :::
 
@@ -67,18 +61,11 @@ Keep the key out of web pages, shared notebooks, and public repositories. If a k
 
 ## When a call is refused
 
-Every response on a limited route has three headers: `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `X-RateLimit-Reset` (the seconds until the window resets). A refused call returns an error response whose `code` gives the cause.
+A counted response can include `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `X-RateLimit-Reset`. Cached responses can omit these headers. For a refused call, read the problem's `code`.
 
-| Status | `code`                | What to do                                                                                                                                                                                                             |
-| ------ | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 429    | `rate_limited`        | Wait the seconds in `Retry-After`, then retry the call.                                                                                                                                                                |
-| 429    | `allowance_exhausted` | A daily limit is reached. It resets at 00:00 UTC, and `Retry-After` gives the seconds until then. Sending a key replaces the unkeyed daily call limit with the account's 10,000 a day. The write limits do not change. |
-| 401    | `invalid_api_key`     | The key is unknown, deleted, or truncated. Fix the key, or omit it.                                                                                                                                                    |
-| 400    | `request_invalid`     | The two key headers contain different keys. Send one.                                                                                                                                                                  |
-
-When a call returns `rate_limited`, the Python and TypeScript clients wait and retry if `Retry-After` is 60 seconds or less and the call's deadline allows. Otherwise they raise `RateLimitError`. They raise `QuotaExceededError` for `allowance_exhausted` and `AuthenticationError` for `invalid_api_key`.
-
-## Next
-
-- [SDK quickstart](../start/quickstart.md)
-- [Call the API directly](api.md)
+| Status | Code                  | What to do                                                                |
+| ------ | --------------------- | ------------------------------------------------------------------------- |
+| 429    | `rate_limited`        | Wait for the number of seconds in `Retry-After` before retrying.          |
+| 429    | `allowance_exhausted` | Wait for the daily allowance to reset. Check `Retry-After` for the delay. |
+| 401    | `invalid_api_key`     | Check whether the key has been truncated or deleted.                      |
+| 400    | `request_invalid`     | Check the request and remove any `X-API-Key` header.                      |
