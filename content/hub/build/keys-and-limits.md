@@ -4,7 +4,7 @@ description: Rate limits with and without a free DFO API key, how to create and 
 
 # Keys and limits
 
-You can call the DFO API without a key. A free API key identifies your account and gives you a separate allowance. All keys on the account share that allowance.
+You can call the DFO API without a key. A free API key identifies your account and gives you a separate limit. All keys on the account share that limit.
 
 ## Limits
 
@@ -14,9 +14,9 @@ Search, builds, writes, and large reads have separate limits. Check the current 
 curl -fsS https://developmentfinance.org/v2 | jq '.limits'
 ```
 
-A search can use more than one unit of the daily allowance because each part counts. A version request that starts a build counts towards the daily build limit. Reusing an existing version or joining a build already in progress saves a build.
+A search uses one unit of the daily limit per part. A version request that starts a build counts towards the daily build limit. Reusing an existing version or joining a build already in progress saves a build.
 
-Replacing a key does not reset your allowance. To ask for more capacity, write to [data@one.org](mailto:data@one.org).
+Replacing a key does not reset your limit. To ask for more capacity, write to [data@one.org](mailto:data@one.org).
 
 ## Create a key
 
@@ -63,9 +63,9 @@ Keep the key out of web pages, shared notebooks, and public repositories. If a k
 
 A counted response can include `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `X-RateLimit-Reset`. Cached responses can omit these headers. For a refused call, read the problem's `code`.
 
-| Status | Code                  | What to do                                                                |
-| ------ | --------------------- | ------------------------------------------------------------------------- |
-| 429    | `rate_limited`        | Wait for the number of seconds in `Retry-After` before retrying.          |
-| 429    | `allowance_exhausted` | Wait for the daily allowance to reset. Check `Retry-After` for the delay. |
-| 401    | `invalid_api_key`     | Check whether the key has been truncated or deleted.                      |
-| 400    | `request_invalid`     | Check the request and remove any `X-API-Key` header.                      |
+| Status | Code                  | What to do                                                            |
+| ------ | --------------------- | --------------------------------------------------------------------- |
+| 429    | `rate_limited`        | Wait for the number of seconds in `Retry-After` before retrying.      |
+| 429    | `allowance_exhausted` | Wait for the daily limit to reset. Check `Retry-After` for the delay. |
+| 401    | `invalid_api_key`     | Check whether the key has been truncated or deleted.                  |
+| 400    | `request_invalid`     | Check the request and remove any `X-API-Key` header.                  |

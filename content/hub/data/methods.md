@@ -79,7 +79,7 @@ A conversion can succeed and leave out some rows:
 - A row whose entity has no deflator in the row's year is left out. An entity with no deflator in the base year loses every row.
 - In a conversion by role, the rows of an entity with no currency are left out.
 
-Read the version's warnings and trace alongside the converted figures. Check which source periods have an exchange rate and deflator before comparing totals. Use `GET /v2/datasets/{id}/versions/{cv}` to read the version you used.
+Read the version's warnings and trace alongside the converted numbers. Check which source periods have an exchange rate and deflator before comparing totals. Use `GET /v2/datasets/{id}/versions/{cv}` to read the version you used.
 
 ## Provenance
 

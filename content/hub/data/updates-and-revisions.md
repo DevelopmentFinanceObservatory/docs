@@ -36,7 +36,7 @@ Check `retention` in the response to `GET /v2/datasets/{id}/versions/{cv}`.
 | Value       | How long the version stays available                              |
 | ----------- | ----------------------------------------------------------------- |
 | `temporary` | Until the time in `expires_at`. Save a copy if you need it later. |
-| `kept`      | While a component or hold depends on it.                          |
+| `kept`      | While a component uses it or the DFO reserves it.                 |
 | `permanent` | The version has no expiry date.                                   |
 
 A takedown can still prevent access. A request for an unavailable version returns HTTP 410. Check the code before deciding what to do. `version_expired` means the version has expired. `version_withdrawn` means the DFO has withdrawn it. For `version_replaced`, check the link in `next` and review what changed before updating your citation.

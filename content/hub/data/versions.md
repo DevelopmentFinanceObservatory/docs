@@ -16,7 +16,7 @@ A definite search result gives you this id in `parts[].dataset.id`. Check the pa
 
 ## The `content_version`
 
-A version id starts with `cv_`. It identifies one result of the request. A dataset can have many versions. You can download the same version in several formats, each with its own file digest.
+A version id starts with `cv_`. It identifies one result of the request. A dataset can have many versions. You can download the same version in several formats. The formats have different file digests.
 
 The version's `rows_sha256` lets you compare the rows independently of the file format. For a calculation, its `inputs` identify the versions it used. Keep the version id even if the rows match another version.
 
