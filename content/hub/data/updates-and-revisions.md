@@ -31,16 +31,40 @@ A Chat + Canvas link is always a snapshot. A Studio canvas or card link is live 
 
 ## How long the DFO keeps a version
 
-The DFO keeps a snapshot link's data until its owner deletes the link. Creating a snapshot link pins its data, and the DFO creates the link only if the pin succeeds. If the DFO takes a version down, an API request for that version returns `410` with the code `snapshot_revoked`.
+Check `retention` in the response to `GET /v2/datasets/{id}/versions/{cv}`.
 
-For files and versions fetched through the API, an AI assistant connected to the DFO MCP server, or the SDK, retention depends on whether they are pinned:
+| Value       | How long the version stays available                              |
+| ----------- | ----------------------------------------------------------------- |
+| `temporary` | Until the date and time in `expires_at`. The DFO then removes it. |
+| `kept`      | While a component uses it or the DFO reserves it.                 |
+| `permanent` | The version has no expiry date.                                   |
 
-- The DFO keeps an unpinned file for at least 30 days after it creates the file. It keeps the rows the file was made from for at least 30 days after it stores them.
-- A saved download link continues to work after 30 days while the DFO stores the file or its rows. Fetching the link in the last 7 days of the 30, or after they end, renews the file for another 30 days. The DFO rebuilds the file from the stored rows if needed. An earlier fetch leaves the retention date unchanged. After 30 days, the DFO can delete the file and rows at any time.
-- The DFO keeps a pinned version indefinitely. Any caller, with or without an API key, can pin a version with `POST /api/v1/datasets/{spec_id}/{content_version}/pin`, and the response's `pinned.url` is the link to cite. [Call the API directly](../build/api.md) shows the request. A caller other than the DFO site can make 100 new pins a day.
-- A download from /data pins its version, so the DFO keeps the version the bundle links to indefinitely. If that pin fails, the download completes anyway and the DFO keeps the version for at least 30 days. The version's page on /data shows either "Kept indefinitely" or "Kept until" followed by a date.
+Only a temporary version has `expires_at`. It is in UTC, so `2027-01-26T09:30:00Z` (an example) means 09:30 UTC on 26 January 2027. The SDKs call a permanent version pinned.
 
-A dataset response reports its retention as either `{"pinned": true}` or `{"pinned": false, "held_until": "2027-01-02T21:11:33Z"}`, where `held_until` is the date the 30-day minimum retention of the stored rows ends. Once both the file and its stored rows are gone, requesting that version returns `410` with the code `artifact_expired`. A request for the dataset's `spec_id` returns current data.
+A takedown can still prevent access. A request for an unavailable version returns HTTP 410. Check the code before deciding what to do. `version_expired` means the version has expired. `version_withdrawn` means the DFO has withdrawn it. For `version_replaced`, check the link in `next` and review what changed before updating your citation.
+
+### Make a version permanent
+
+A signed-in user makes a version permanent by creating a citation of it, using an [API key](../build/keys-and-limits.md). The citation is a published component, and the version stays permanent even if you delete the component. You can create 50 citations a day (UTC).
+
+With the `version.json` that [Call the API directly](../build/api.md) saves, and your key in `DFO_API_KEY`, run:
+
+```bash
+dataset=$(jq -er '.dataset.id' version.json) || exit 1
+version=$(jq -er '.id' version.json) || exit 1
+
+jq -n --arg dataset "$dataset" --arg version "$version" \
+  '{kind: "citation", source: {dataset: $dataset, version: $version}}' |
+  curl -fsS "https://developmentfinance.org/v2/components" \
+    -H "Authorization: Bearer $DFO_API_KEY" \
+    -H "Idempotency-Key: $(uuidgen)" \
+    -H 'Content-Type: application/json' \
+    -d @- || exit 1
+
+curl -fsS "https://developmentfinance.org/v2/datasets/$dataset/versions/$version" | jq '.retention'
+```
+
+The last command prints `"permanent"`.
 
 ## Check whether a number changed
 

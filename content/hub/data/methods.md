@@ -79,25 +79,16 @@ A conversion can succeed and leave out some rows:
 - A row whose entity has no deflator in the row's year is left out. An entity with no deflator in the base year loses every row.
 - In a conversion by role, the rows of an entity with no currency are left out.
 
-The version's description record lists the rows left out under `steps.left_out`. When the exchange rate or deflator for the row's year or the base year is a projection, the row converts, and the description record marks it under `caveats.estimated`. `GET /api/v1/datasets/{spec_id}/{content_version}/description` returns the description record.
+Read the version's warnings and trace alongside the converted numbers. Check which source periods have an exchange rate and deflator before comparing totals. Use `GET /v2/datasets/{id}/versions/{cv}` to read the version you used.
 
 ## Provenance
 
 A provenance records a source's publisher, licence, and last refresh date. The DFO's pipelines create provenances under `provenance/`, such as `provenance/OECDCreditorReportingSystem` for the CRS. Data from the base Data Commons has its Data Commons provenance, such as `dc/base/WorldDevelopmentIndicators` for the World Bank's World Development Indicators.
 
-`GET /api/v1/graph/node/{dcid}`, with the dcid URL-encoded, returns a provenance's node. These are the CRS provenance's name, licence, last refresh date, and publisher from that response:
+Pass a provenance's dcid as the `id` query parameter to see the graph's record. This example looks up the OECD Creditor Reporting System.
 
-```json
-{
-  "ref": "provenance/OECDCreditorReportingSystem",
-  "label": "OECD Creditor Reporting System (CRS)",
-  "license_type": "OECDTermsAndConditions",
-  "last_data_refresh_date": "2026-10-02",
-  "publisher": {
-    "ref": "dc/s/OrganisationForEconomicCo-operationAndDevelopmentOecd",
-    "label": "Organisation for Economic Co-operation and Development (OECD)"
-  }
-}
+```bash
+curl -fsSG https://developmentfinance.org/v2/graph/node/detail --data-urlencode 'id=provenance/OECDCreditorReportingSystem'
 ```
 
 A download lists the provenances in its citation and in `SOURCES.md`. [The data bundle](bundle.md) shows both. The [Sources](/data/sources) page lists every source with its publisher, licence, and coverage.

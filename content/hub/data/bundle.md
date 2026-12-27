@@ -92,14 +92,13 @@ A [Citation File Format](https://citation-file-format.github.io/) (CFF) 1.2.0 fi
 
 ## Get the data again
 
-The README lists the ways to get the data again.
+The bundle identifies a dataset and a version. Choose the request that matches your purpose.
 
-- On the website, the dataset page for this version. The README prints the link when the bundle is for a single dataset and the website serves it.
-- The exact version, from the snapshot route `GET /api/v1/datasets/{spec_id}/{content_version}`, which lists a download link per file. The DFO keeps files fetched through the API for at least 30 days from when they were made.
-- The latest data for the same spec, from `GET /api/v1/datasets/{spec_id}`, with the bundle's options as query parameters.
-- A rebuild, by sending the request body the README prints to `POST /api/v1/datasets`.
+- Read the exact version with `GET /v2/datasets/{id}/versions/{cv}`. Its `files` field lists the available downloads.
+- Request current data with `POST /v2/datasets/{id}/versions` and an empty JSON object.
+- To ask for a rebuild of a particular version, use the same POST route with `{"rebuild":"<version id>"}`. The bundle records the method, URL, and options in `dfo.reproducing_call`.
 
-`dfo.reproducing_call` in `datapackage.json` gives the latest-data route and its options. A GET to that route fetches the spec, runs it against the live graph, and returns the latest `content_version`. If it matches the bundle's, the data is unchanged. The [SDK quickstart](../start/quickstart.md#check-whether-the-data-changed) runs the same check from Python or TypeScript, and [Versions and snapshots](versions.md) explains what a different `content_version` means.
+[Call the API directly](../build/api.md) shows how to follow a job. Compare the returned version and row digest with the ones you saved. [Versions and snapshots](versions.md) explains how to interpret a change.
 
 ## Next
 

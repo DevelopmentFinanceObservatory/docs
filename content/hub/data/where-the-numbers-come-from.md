@@ -43,7 +43,7 @@ The DFO keeps currency and prices as the source reports them, which for the CRS 
 
 1. Open the number's source on [Sources](/data/sources). Its Overview gives the source data URL the DFO loaded, and **Visit Source** opens the publisher's page. Its Transformation Log lists every change. An indicator from base or UN System Data Commons skips the DFO's pipelines, so compare its numbers directly with the publisher's.
 1. Download the source file and apply the steps in the Transformation Log, including dropped rows, code mappings, sums, and scaling.
-1. Compare. The numbers match within rounding if the file is the release the DFO loaded. The page's last refresh date identifies that release. A number the publisher has revised since then will differ. [Updates and revisions](updates-and-revisions.md) explains how to pin a version so the numbers stay the same.
+1. Compare. The numbers match within rounding if the file is the release the DFO loaded. The page's last refresh date identifies that release. A number the publisher has revised since then will differ. [Updates and revisions](updates-and-revisions.md) explains how to make a version permanent so the numbers stay available.
 
 ### Check a CRS number
 
