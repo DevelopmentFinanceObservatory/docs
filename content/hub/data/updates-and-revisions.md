@@ -35,11 +35,36 @@ Check `retention` in the response to `GET /v2/datasets/{id}/versions/{cv}`.
 
 | Value       | How long the version stays available                              |
 | ----------- | ----------------------------------------------------------------- |
-| `temporary` | Until the time in `expires_at`. Save a copy if you need it later. |
+| `temporary` | Until the date and time in `expires_at`. The DFO then removes it. |
 | `kept`      | While a component uses it or the DFO reserves it.                 |
 | `permanent` | The version has no expiry date.                                   |
 
+Only a temporary version has `expires_at`. It is in UTC, so `2027-01-26T09:30:00Z` (an example) means 09:30 UTC on 26 January 2027. The SDKs call a permanent version pinned.
+
 A takedown can still prevent access. A request for an unavailable version returns HTTP 410. Check the code before deciding what to do. `version_expired` means the version has expired. `version_withdrawn` means the DFO has withdrawn it. For `version_replaced`, check the link in `next` and review what changed before updating your citation.
+
+### Make a version permanent
+
+A signed-in user makes a version permanent by creating a citation of it, using an [API key](../build/keys-and-limits.md). The citation is a published component, and the version stays permanent even if you delete the component. You can create 50 citations a day (UTC).
+
+With the `version.json` that [Call the API directly](../build/api.md) saves, and your key in `DFO_API_KEY`, run:
+
+```bash
+dataset=$(jq -er '.dataset.id' version.json) || exit 1
+version=$(jq -er '.id' version.json) || exit 1
+
+jq -n --arg dataset "$dataset" --arg version "$version" \
+  '{kind: "citation", source: {dataset: $dataset, version: $version}}' |
+  curl -fsS "https://developmentfinance.org/v2/components" \
+    -H "Authorization: Bearer $DFO_API_KEY" \
+    -H "Idempotency-Key: $(uuidgen)" \
+    -H 'Content-Type: application/json' \
+    -d @- || exit 1
+
+curl -fsS "https://developmentfinance.org/v2/datasets/$dataset/versions/$version" | jq '.retention'
+```
+
+The last command prints `"permanent"`.
 
 ## Check whether a number changed
 

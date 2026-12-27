@@ -17,12 +17,12 @@ export DFO_API=https://developmentfinance.org/v2
 
 curl -fsS "$DFO_API/search/resolve" \
   -H 'Content-Type: application/json' \
-  -d '{"question":"Aid from Germany to Kenya by sector in 2022"}' > answer.json
+  -d '{"question":"Aid from Germany to Kenya from 2018 to 2022"}' > answer.json
 
-jq '.parts[] | {status, sentence, dataset}' answer.json
+jq '.parts[] | {status, sentence, coverage, assumptions, warnings, dataset}' answer.json
 ```
 
-Check the sentence against the places, years, and measure you need. A `definite` part names a dataset. If a part offers `candidates`, refine the question to distinguish them. A question can have several parts. This example continues only for one definite part.
+A `definite` part names a dataset, which can hold less than you asked for. Before you use it, compare your question with what the answer says the dataset holds. In `sentence`, look for Germany as the provider, Kenya as the recipient, and a measure that matches what you mean by aid. `coverage.from` and `coverage.to` give the first and last year, which should be 2018 and 2022. `assumptions` lists choices search made for you, such as the unit. Read any `warnings` too. If anything is missing or different, reword the question. If a part offers `candidates`, refine the question to distinguish them. A question can have several parts. This example continues only for one definite part.
 
 ```bash
 dataset=$(jq -er '
@@ -64,7 +64,9 @@ curl -fsS "$snapshot" > version.json || exit 1
 jq '{id, dataset, cite_as, retention, expires_at, files}' version.json
 ```
 
-Keep `dataset`, `version`, and the URL in `cite_as`. The first two let you fetch the same version later. Use the URL in your citation. [Versions and snapshots](../data/versions.md) explains what happens when the source changes.
+Keep `dataset`, `version`, and the URL in `cite_as`. The first two let you fetch the same version later. Use the URL in your citation.
+
+A `temporary` version is removed after the date and time in `expires_at`, given in UTC, and its citation URL then stops returning the data. A signed-in user can [make the version permanent](../data/updates-and-revisions.md#make-a-version-permanent) with an API key before that date. [Versions and snapshots](../data/versions.md) explains what happens when the source changes.
 
 ### 4. Download the file
 

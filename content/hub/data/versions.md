@@ -30,7 +30,7 @@ The version's `rows_sha256` lets you compare the rows independently of the file 
 | Read an exact version           | `GET /v2/datasets/{id}/versions/{cv}`                 |
 | Download its rows as CSV        | `GET /v2/datasets/{id}/versions/{cv}/data?format=csv` |
 
-A request for current data may start a job. Follow the job until it succeeds or fails. An exact read stays on the version you named. If the DFO has replaced that version, check the successor before using it. [Updates and revisions](updates-and-revisions.md) explains how long the DFO keeps a version.
+A request for current data may start a job. Follow the job until it succeeds or fails. An exact read stays on the version you named. If the DFO has replaced that version, check the successor before using it. [Updates and revisions](updates-and-revisions.md) explains how long the DFO keeps a version and how to make one permanent.
 
 ## Where the ids appear
 

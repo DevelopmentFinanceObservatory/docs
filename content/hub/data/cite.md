@@ -44,7 +44,9 @@ A snapshot link keeps the numbers fixed. A live link shows the latest numbers, w
 
 Use the `cite_as` URL from the version you used. It has the form `https://developmentfinance.org/v/{cv}`. A dataset can change as new observations arrive. This link identifies the version behind your numbers.
 
-[Call the API directly](../build/api.md) shows how to save the version details. In a downloaded [bundle](bundle.md), copy the citation from `CITATION.cff` and check `SOURCES.md` for the licences. Keep a copy of the data alongside your analysis and check the version's [retention](updates-and-revisions.md#how-long-the-dfo-keeps-a-version).
+Before you publish the link, check the version's `retention`. A `temporary` version is removed after the date and time in `expires_at`, such as `2027-01-26T09:30:00Z` (an example, given in UTC), and the link then returns HTTP 410 with `version_expired`. A signed-in user can [make the version permanent](updates-and-revisions.md#make-a-version-permanent) with an API key before that date.
+
+[Call the API directly](../build/api.md) shows how to save the version details. In a downloaded [bundle](bundle.md), copy the citation from `CITATION.cff` and check `SOURCES.md` for the licences. Keep a copy of the data alongside your analysis.
 
 ## When to cite the publisher alone
 
