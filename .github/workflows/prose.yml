@@ -30,6 +30,6 @@ jobs:
       contents: read
       pull-requests: write
       checks: write
-    uses: ONEcampaign/ci-tools/.github/workflows/pr-text.yml@abcbb7fc60062afc7aebaa6bdd0571b603043310 # prose-v0.3.2
+    uses: ONEcampaign/ci-tools/.github/workflows/pr-text.yml@64d9da1b8f5453f676ad4df4a4b3c989cc6dc35b # prose-v0.3.2
     with:
       vale-version: "3.29.0"
