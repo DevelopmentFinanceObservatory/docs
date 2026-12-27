@@ -22,7 +22,7 @@ curl -fsS "$DFO_API/search/resolve" \
 jq '.parts[] | {status, sentence, coverage, assumptions, warnings, dataset}' answer.json
 ```
 
-A `definite` part names a dataset, which can hold less than you asked for. Before you use it, compare your question with what the answer says the dataset holds. In `sentence`, look for Germany as the provider, Kenya as the recipient, and a measure that matches what you mean by aid. `coverage.from` and `coverage.to` give the first and last year, which should be 2018 and 2022. `assumptions` lists choices search made for you, such as the unit. Read any `warnings` too. If anything is missing or different, reword the question. If a part offers `candidates`, refine the question to distinguish them. A question can have several parts. This example continues only for one definite part.
+A `definite` part names a dataset, which can cover less than you asked for. Before you use it, compare your question with what the answer says the dataset covers. In `sentence`, look for Germany as the provider, Kenya as the recipient, and a measure that matches what you mean by aid. `coverage.from` and `coverage.to` give the first and last year, which should be 2018 and 2022. `assumptions` lists choices search made for you, such as the unit. Read any `warnings` too. If anything is missing or different, reword the question. If a part offers `candidates`, refine the question to distinguish them. A question can have several parts. This example continues only for one definite part.
 
 ```bash
 dataset=$(jq -er '
