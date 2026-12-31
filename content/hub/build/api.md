@@ -61,10 +61,10 @@ If the job is still queued or running after the last poll, keep its id and check
 ```bash
 snapshot="$DFO_API/datasets/$dataset/versions/$version"
 curl -fsS "$snapshot" > version.json || exit 1
-jq '{id, dataset, cite_as, retention, expires_at, files}' version.json
+jq '{id, dataset, cite_as, cite_text, citation, retention, expires_at, files}' version.json
 ```
 
-Keep `dataset`, `version`, and the URL in `cite_as`. The first two let you fetch the same version later. Use the URL in your citation.
+Keep `dataset`, `version`, and the URL in `cite_as`. The first two let you fetch the same version later. Use the URL in your citation. `citation` lists the sources with their licences. An entry has an `attribution` text where the publisher asks to be cited in set words.
 
 A `temporary` version is removed after the date and time in `expires_at`, given in UTC, and its citation URL then stops returning the data. A signed-in user can [make the version permanent](../data/updates-and-revisions.md#make-a-version-permanent) with an API key before that date. [Versions and snapshots](../data/versions.md) explains what happens when the source changes.
 

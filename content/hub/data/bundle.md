@@ -38,7 +38,7 @@ This file lists the bundle's files and columns, gives the licence and the citati
 
 ## `data/<slug>.csv`
 
-A row is one observation. The file is a CSV. To get the same rows as Excel or Parquet, download the table without a bundle. `<slug>` comes from the source names: `oecd-creditor-reporting-system` for one source, `<a>-and-<b>` for two, and `<a>-and-<n>-more` for more. The label and code columns come after the data columns. The README lists every column.
+A row is one observation. The file is a CSV. To get the same rows as Excel or Parquet, download the table without a bundle. The Excel file has a second sheet, `sources`, with the publisher, attribution text, licence, and page of every source. `<slug>` comes from the source names: `oecd-creditor-reporting-system` for one source, `<a>-and-<b>` for two, and `<a>-and-<n>-more` for more. The label and code columns come after the data columns. The README lists every column.
 
 ```
 stat_var,financingProvider,financingRecipient,time_period,value,unit,measurementMethod,provenance,status,stat_var_label,financingProvider_label,financingProvider_code,financingProvider_code_system,…,unit_label,measurementMethod_label,provenance_label
@@ -66,7 +66,7 @@ The label of every code in the data file, such as France for `country/FRA`. Its 
 
 ## `SOURCES.md`
 
-Every source's name, page, and licence. The source's page on [Sources](/data/sources) gives its publisher, update cadence, and the steps the DFO applied to its data.
+For every source, the file gives the publisher, a description, the page, the raw data link, the licence with its terms, how often the source updates, and the date of the DFO's last update. It also gives the text the publisher asks to be cited by, the steps the DFO applied to the data, and the history of those steps. A detail the source does not state is left out. The details are those the DFO had when it built the version. The source's page on [Sources](/data/sources) gives the current ones.
 
 ## `datapackage.json`
 
@@ -78,8 +78,8 @@ The descriptor follows the Data Package v2 profile. It lists one resource per da
 | `resources[]`             | One entry per data file: `name`, `path`, `mediatype`, `bytes`, `hash` (the file's SHA-256), an inline Table Schema, and the file's `sources`. |
 | `resources[].profile`     | `tabular-data-resource`, written beside `type` so Data Package v1 readers, such as the R `frictionless` package, can open the bundle.         |
 | `schema.foreignKeys`      | The links from code columns to `data/codes.csv`.                                                                                              |
-| `licenses[]`, `sources[]` | `sources[]` gives the distinct sources, with their names and pages. `licenses[]` is absent, and `SOURCES.md` gives the licences.              |
-| `contributors[]`          | The DFO as curator and contact.                                                                                                               |
+| `licenses[]`, `sources[]` | The distinct sources, with their names and pages, and the distinct licences of those sources, with their names and terms pages.               |
+| `contributors[]`          | The DFO as curator and contact, and the sources' publishers as creators.                                                                      |
 | `dfo.spec`                | The dataset's `spec_id`. `definition.json` contains the full definition.                                                                      |
 | `dfo.content_version`     | The `content_version` of the rows in the bundle.                                                                                              |
 | `dfo.links`               | Links to this version, the dataset's versions, and the sources' documentation.                                                                |
@@ -91,7 +91,7 @@ The descriptor follows the Data Package v2 profile. It lists one resource per da
 
 ## `CITATION.cff`
 
-A [Citation File Format](https://citation-file-format.github.io/) (CFF) 1.2.0 file, written in YAML. CFF is a standard format for machine-readable citations. The DFO is the author of the extract. The sources appear as references with their names and links. To cite the data in a report, use a snapshot link in the form [Cite the DFO](cite.md) gives.
+A [Citation File Format](https://citation-file-format.github.io/) (CFF) 1.2.0 file, written in YAML. CFF is a standard format for machine-readable citations. The DFO is the author of the extract. The sources appear as references with their publishers, links, and licences. The `notes` of a reference have the text the publisher asks to be cited by. To cite the data in a report, use a snapshot link in the form [Cite the DFO](cite.md) gives.
 
 ## Licences
 
