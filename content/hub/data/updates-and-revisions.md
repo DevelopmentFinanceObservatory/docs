@@ -14,14 +14,16 @@ For sources the DFO imports itself, pipelines check daily for new releases. The 
 
 The graph stores the latest release of every source. Earlier numbers remain only in snapshots, stored versions, and saved files.
 
-The DFO rebuilds a dataset when its data may be out of date and someone asks for its latest version. When that is depends on the sources:
+The DFO rebuilds a dataset when a rebuild is due and someone asks for its latest version. Once a day, it also rebuilds the due datasets that live cards and live shares read. When a rebuild is due depends on the sources:
 
 - For sources the DFO imports, a rebuild is due after the DFO loads a new release of one of them, and at the latest 7 days after the last build.
 - For indicators from the base Data Commons or the UN System Data Commons, a rebuild is due 24 hours after the last build.
 
 A rebuild that produces different rows gets a new `content_version`. If the rows are the same, so is the `content_version`.
 
-`GET /v2/datasets/{id}` states how current a dataset is. `checked_at` is when the DFO last read the sources for it. `latest_version.stale` is `true` when a rebuild is due, and the next request for the latest version starts one. If a source is down at that moment and only newer data are due, the DFO returns the version it already has, with the warning `not_refreshed`, and asks the source again after 15 minutes.
+`GET /v2/datasets/{id}` states how current a dataset is. `checked_at` is when the DFO began the build that last confirmed the latest version. For a calculation, which can reuse data read earlier, `latest_version.data_built_at` gives the age of the data. `latest_version.stale` is `true` when a rebuild is due, and a request for the latest version usually starts one.
+
+If a source is down at that moment and only newer data are due, the DFO returns the version it already has, with the warning `not_refreshed`. It asks the source again after 15 minutes, and `stale` stays `true` until a rebuild succeeds. Don't poll until `stale` is `false`: use the version you have, and ask again later.
 
 ## What a revision does to your numbers
 
