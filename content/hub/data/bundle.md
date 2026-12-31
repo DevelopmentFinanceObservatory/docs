@@ -4,62 +4,65 @@ description: The files in a DFO dataset download, what they contain, and how to 
 
 # The data bundle
 
-The examples come from one download of ODA standard grants for basic health care from France to Togo, `spec_19e75bf0f03c57ec5445816962ae3896` at `cv_bb41020eae566cb1de761425ac5cd493`. [Versions and snapshots](versions.md) explains the two ids.
+The examples come from one download of ODA grants for basic health care from France to Togo, `spec_8b323d98915441571f0e1080bdf16a97` at `cv_236e760ab61f6ac5cc3c127f87d8b5d4`. [Versions and snapshots](versions.md) explains the two ids.
 
 A bundle is a download that contains the data file and the files a reader needs to interpret, cite, and fetch the data again. It follows the [Frictionless Data Package v2](https://datapackage.org/) standard, which describes a dataset's files, fields, and sources in `datapackage.json`.
 
-Downloads are bundled by default. The CSV bundle for this dataset contains these files:
+The bundle for this dataset contains these files:
 
 ```
-dfo_oecd-creditor-reporting-system_<YYYY-MM-DD>_csv_bb4102.zip
+cv_236e760ab61f6ac5cc3c127f87d8b5d4.zip
 ├── README.md
 ├── data/oecd-creditor-reporting-system.csv
 ├── data/codes.csv
 ├── SOURCES.md
 ├── CITATION.cff
-└── datapackage.json
+├── datapackage.json
+├── definition.json
+└── request.json
 ```
 
 ## File names
 
-| File                            | Name                                                             |
-| ------------------------------- | ---------------------------------------------------------------- |
-| Bundle                          | `dfo_<sources>_<YYYY-MM-DD>_<format>_<version>.zip`              |
-| Table without a bundle          | `dfo_<sources>_<YYYY-MM-DD>_<version>.<ext>`                     |
-| Summary per indicator and place | `dfo_<sources>_<YYYY-MM-DD>_series-statistics_<version>.parquet` |
-| Studio card export              | `dfo_<card-title>_<YYYY-MM-DD>_<format>_r<revision>.zip`         |
+| File                   | Name                                                     |
+| ---------------------- | -------------------------------------------------------- |
+| Bundle                 | `<version>.zip`                                          |
+| Table without a bundle | `<version>.<ext>`                                        |
+| Studio card export     | `dfo_<card-title>_<YYYY-MM-DD>_<format>_r<revision>.zip` |
 
-`<sources>` is the slug of the source names: `oecd-creditor-reporting-system` for one source, `<a>-and-<b>` for two, and `<a>-and-<n>-more` for more. `<YYYY-MM-DD>` is the UTC date the DFO first prepared that version. It stays the same when the DFO rebuilds the files. `<version>` is the first six characters of the `content_version` after `cv_`. A Studio card export's name uses the card's title and revision number.
+`<version>` is the version's full id, which starts with `cv_`. A Studio card export's name uses the card's title and revision number.
 
 ## `README.md`
 
 This file lists the bundle's files and columns, gives the licence and the citation, and lists the ways to fetch the data again.
 
-## `data/<slug>.<ext>`
+## `data/<slug>.csv`
 
-A row is one observation. The file is `.csv`, `.xlsx`, or `.parquet`, depending on the `format` option, and `<slug>` comes from the source names. Role, classification, unit, method, and provenance columns have a `_label` column beside them with the code's name. The README describes every column.
+A row is one observation. The file is a CSV. To get the same rows as Excel or Parquet, download the table without a bundle. `<slug>` comes from the source names: `oecd-creditor-reporting-system` for one source, `<a>-and-<b>` for two, and `<a>-and-<n>-more` for more. The label and code columns come after the data columns. The README lists every column.
 
 ```
-stat_var,financingProvider,financingProvider_label,financingRecipient,financingRecipient_label,crsCooperationModality,crsCooperationModality_label,…,time_period,value,unit,unit_label,currency,price_basis,base_year,measurementMethod,measurementMethod_label,provenance,provenance_label
-dcid:Amount_FinancialFlow_Gross_Disbursement_CRSTypeOfFlow10_CRSTypeOfFinance110_CRSCooperationModalityC01_CRSPurposeCode12220_Nominal,country/FRA,France,country/TGO,Togo,CRSCooperationModalityC01,project-type intervention,…,2008,3972527.0,CurrencyUSD,Current US dollars,USD,current,,,,provenance/OECDCreditorReportingSystem,OECD Creditor Reporting System (CRS)
+stat_var,financingProvider,financingRecipient,time_period,value,unit,measurementMethod,provenance,status,stat_var_label,financingProvider_label,financingProvider_code,financingProvider_code_system,…,unit_label,measurementMethod_label,provenance_label
+Amount_FinancialFlow_Gross_Disbursement_CRSTypeOfFlow10_CRSTypeOfFinance110_CRSCooperationModalityB01_CRSPurposeCode12220_Nominal,country/FRA,country/TGO,2019,8284.0,CurrencyUSD,,provenance/OECDCreditorReportingSystem,,"Official development assistance gross disbursements for basic health care (standard grant, …)",France,FRA,iso3166-1-alpha3,…,Current US dollars,,OECD Creditor Reporting System (CRS)
 …
 ```
 
-| Column                                 | Content                                                                                |
-| -------------------------------------- | -------------------------------------------------------------------------------------- |
-| `stat_var`                             | The indicator's dcid, with a `dcid:` prefix.                                           |
-| one column per role                    | The entity dcid in that role, here `financingProvider` and `financingRecipient`.       |
-| one column per classification          | The indicator's value for a classification property, such as `crsPurpose`.             |
-| `time_period`                          | The observation date.                                                                  |
-| `value`                                | The number.                                                                            |
-| `unit`                                 | The unit dcid, here `CurrencyUSD`.                                                     |
-| `currency`, `price_basis`, `base_year` | The unit's parts: the currency's ISO code, `current` or `constant`, and the base year. |
-| `measurementMethod`                    | The facet's measurement method, empty when the source declares none.                   |
-| `provenance`                           | The facet's provenance dcid.                                                           |
+| Column                              | Content                                                                                                        |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `stat_var`                          | The indicator's dcid, without a `dcid:` prefix.                                                                |
+| one column per role                 | The entity dcid in that role, here `financingProvider` and `financingRecipient`.                               |
+| `time_period`                       | The observation date.                                                                                          |
+| `value`                             | The number.                                                                                                    |
+| `unit`                              | The unit dcid, here `CurrencyUSD`. A converted unit is a JSON object with its currency, prices, and base year. |
+| `measurementMethod`                 | The facet's measurement method, empty when the source declares none.                                           |
+| `provenance`                        | The facet's provenance dcid.                                                                                   |
+| `status`                            | The source's flag on the value, such as provisional.                                                           |
+| `<column>_label`                    | The name of the indicator, role entity, unit, method, or provenance.                                           |
+| `<role>_code`, `<role>_code_system` | The entity's standard code and the system it belongs to, here `FRA` and `iso3166-1-alpha3`.                    |
+| `<role>_type`, `<role>_party_…`     | The entity's type, and for a provider or recipient whether it is a single party or a total.                    |
 
 ## `data/codes.csv`
 
-The label of every code in the data file, such as France for `country/FRA`. `datapackage.json` links the code columns to this file with a foreign key. The file is absent when the table has no codes.
+The label of every code in the data file, such as France for `country/FRA`. Its `code` column has the ids exactly as the data file writes them, so the two tables join on it. `datapackage.json` links the code columns to this file with a foreign key. The file is absent when the table has no codes.
 
 ## `SOURCES.md`
 
@@ -77,10 +80,14 @@ The descriptor follows the Data Package v2 profile. It lists one resource per da
 | `schema.foreignKeys`      | The links from code columns to `data/codes.csv`.                                                                                                             |
 | `licenses[]`, `sources[]` | The distinct licences and sources across all resources.                                                                                                      |
 | `contributors[]`          | The DFO as curator and contact, and the sources' publishers as creators.                                                                                     |
-| `dfo.spec`                | The canonical spec, verbatim.                                                                                                                                |
+| `dfo.spec`                | The dataset's `spec_id`. `definition.json` contains the full definition.                                                                                     |
 | `dfo.content_version`     | The `content_version` of the rows in the bundle.                                                                                                             |
 | `dfo.links`               | Links to this version, the latest data, the dataset's page on the website, and the sources' documentation.                                                   |
 | `dfo.reproducing_call`    | The API call that rebuilds the dataset: `method`, `url` and `options`. See below.                                                                            |
+
+## `definition.json` and `request.json`
+
+`definition.json` is the dataset's definition: its indicators, places, and years. `request.json` is the request that rebuilds this version, with its method, path, and body.
 
 ## `CITATION.cff`
 
@@ -94,13 +101,14 @@ A [Citation File Format](https://citation-file-format.github.io/) (CFF) 1.2.0 fi
 
 The bundle identifies a dataset and a version. Choose the request that matches your purpose.
 
+- Download this bundle again with `GET /v/{cv}/data?format=bundle`. The README prints the `curl` command.
 - Read the exact version with `GET /v2/datasets/{id}/versions/{cv}`. Its `files` field lists the available downloads.
 - Request current data with `POST /v2/datasets/{id}/versions` and an empty JSON object.
-- To ask for a rebuild of a particular version, use the same POST route with `{"rebuild":"<version id>"}`. The bundle records the method, URL, and options in `dfo.reproducing_call`.
+- To ask for a rebuild of a particular version, use the same POST route with `{"rebuild":"<version id>"}`. `request.json` contains that request.
 
 [Call the API directly](../build/api.md) shows how to follow a job. Compare the returned version and row digest with the ones you saved. [Versions and snapshots](versions.md) explains how to interpret a change.
 
 ## Next
 
 - [Use a download in your code](../build/use-a-download-in-code.md) loads a downloaded file into pandas or R and keeps the citation with the results.
-- [Versions and snapshots](versions.md) explains the `spec_id` and the `content_version` that the file name abbreviates.
+- [Versions and snapshots](versions.md) explains the `spec_id` and the `content_version` that the file name gives.

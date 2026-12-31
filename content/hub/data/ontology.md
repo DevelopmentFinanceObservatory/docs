@@ -83,7 +83,7 @@ An observation is one number for a statistical variable, with the entities in th
 | ------------------------------ | ------------- | ------------- | ---- | --------- | ------------- | ---------------------------------------- |
 | the statistical variable above | `country/FRA` | `country/TGO` | 2008 | 3,972,527 | `CurrencyUSD` | `provenance/OECDCreditorReportingSystem` |
 
-In a download, the statistical variable column is `stat_var` (the dcid with a `dcid:` prefix), the role columns are `financingProvider` and `financingRecipient`, and the year column is `time_period`.
+In a download, the statistical variable column is `stat_var` (the dcid, without a `dcid:` prefix), the role columns are `financingProvider` and `financingRecipient`, and the year column is `time_period`.
 
 [Methods](methods.md) explains how a request converts these current-price amounts to another currency or to constant prices.
 
