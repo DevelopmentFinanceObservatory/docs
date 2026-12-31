@@ -31,7 +31,7 @@ This unit converts the rows to the recipient's currency at current prices:
 { "currency": { "role": "destination" }, "prices": "current" }
 ```
 
-Converted rows include their unit. A download gives it in the columns `currency`, `price_basis` (the value of `prices`), and `base_year`. The response's `trace.conversion` gives the recipes that converted the indicators. [Call the API directly](../build/api.md) shows a full request.
+Converted rows include their unit. A download gives it as a JSON object in the `unit` column, with `currency`, `prices`, and, for constant prices, `base_year`, and in words in `unit_label`. The response's `trace.conversion` gives the recipes that converted the indicators. [Call the API directly](../build/api.md) shows a full request.
 
 A converted dataset has a different `content_version`, because its rows differ from the unconverted rows. [Versions and snapshots](versions.md) explains what a `content_version` identifies.
 
