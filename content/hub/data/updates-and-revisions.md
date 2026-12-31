@@ -21,7 +21,7 @@ The DFO rebuilds a dataset when its data may be out of date and someone asks for
 
 A rebuild that produces different rows gets a new `content_version`. If the rows are the same, so is the `content_version`.
 
-`GET /v2/datasets/{id}` states how current a dataset is. `checked_at` is when the DFO last read the sources for it. `latest_version.stale` is `true` when a rebuild is due, and the next request for the latest version starts one. If a source is down at that moment and only newer data are due, the DFO returns the version it holds with the warning `not_refreshed`, and asks the source again after 15 minutes.
+`GET /v2/datasets/{id}` states how current a dataset is. `checked_at` is when the DFO last read the sources for it. `latest_version.stale` is `true` when a rebuild is due, and the next request for the latest version starts one. If a source is down at that moment and only newer data are due, the DFO returns the version it already has, with the warning `not_refreshed`, and asks the source again after 15 minutes.
 
 ## What a revision does to your numbers
 
