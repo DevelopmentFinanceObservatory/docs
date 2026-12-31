@@ -46,19 +46,19 @@ Amount_FinancialFlow_Gross_Disbursement_CRSTypeOfFlow10_CRSTypeOfFinance110_CRSC
 …
 ```
 
-| Column                              | Content                                                                                                        |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `stat_var`                          | The indicator's dcid, without a `dcid:` prefix.                                                                |
-| one column per role                 | The entity dcid in that role, here `financingProvider` and `financingRecipient`.                               |
-| `time_period`                       | The observation date.                                                                                          |
-| `value`                             | The number.                                                                                                    |
-| `unit`                              | The unit dcid, here `CurrencyUSD`. A converted unit is a JSON object with its currency, prices, and base year. |
-| `measurementMethod`                 | The facet's measurement method, empty when the source declares none.                                           |
-| `provenance`                        | The facet's provenance dcid.                                                                                   |
-| `status`                            | The source's flag on the value, such as provisional.                                                           |
-| `<column>_label`                    | The name of the indicator, role entity, unit, method, or provenance.                                           |
-| `<role>_code`, `<role>_code_system` | The entity's standard code and the system it belongs to, here `FRA` and `iso3166-1-alpha3`.                    |
-| `<role>_type`, `<role>_party_…`     | The entity's type, and for a provider or recipient whether it is a single party or a total.                    |
+| Column                              | Content                                                                                                                                                                                                                                         |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stat_var`                          | The indicator's dcid, without a `dcid:` prefix.                                                                                                                                                                                                 |
+| one column per role                 | The entity dcid in that role, here `financingProvider` and `financingRecipient`.                                                                                                                                                                |
+| `time_period`                       | The observation date.                                                                                                                                                                                                                           |
+| `value`                             | The number.                                                                                                                                                                                                                                     |
+| `unit`                              | The unit dcid, here `CurrencyUSD`. A converted unit is a JSON object with `currency` and `prices`, and `base_year` for constant prices. The unit of a ratio, such as an amount per person, is a JSON object with `numerator` and `denominator`. |
+| `measurementMethod`                 | The facet's measurement method, empty when the source declares none.                                                                                                                                                                            |
+| `provenance`                        | The facet's provenance dcid.                                                                                                                                                                                                                    |
+| `status`                            | Reserved for a flag from the source. Always empty.                                                                                                                                                                                              |
+| `<column>_label`                    | The name of the indicator, role entity, unit, method, or provenance.                                                                                                                                                                            |
+| `<role>_code`, `<role>_code_system` | The entity's standard code and the system it belongs to, here `FRA` and `iso3166-1-alpha3`.                                                                                                                                                     |
+| `<role>_type`, `<role>_party_…`     | The entity's type, and for a provider or recipient whether it is a single party or a total.                                                                                                                                                     |
 
 ## `data/codes.csv`
 
@@ -66,24 +66,24 @@ The label of every code in the data file, such as France for `country/FRA`. Its 
 
 ## `SOURCES.md`
 
-Every source's publisher, licence, attribution text, and update cadence, and the steps the DFO applied to its data.
+Every source's name, page, and licence. The source's page on [Sources](/data/sources) gives its publisher, update cadence, and the steps the DFO applied to its data.
 
 ## `datapackage.json`
 
-The descriptor follows the Data Package v2 profile. It lists one resource per data file, the sources and licences, and a `dfo` property with the spec and the call that reproduces the bundle.
+The descriptor follows the Data Package v2 profile. It lists one resource per data file, the sources, and a `dfo` property with the dataset's id and the call that rebuilds the version.
 
-| Property                  | Content                                                                                                                                                      |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `$schema`                 | The Data Package v2 profile URL.                                                                                                                             |
-| `resources[]`             | One entry per data file: `name`, `path`, `mediatype`, `bytes`, `hash` (the file's SHA-256), an inline Table Schema, and the file's `sources` and `licenses`. |
-| `resources[].profile`     | `tabular-data-resource`, written beside `type` so Data Package v1 readers, such as the R `frictionless` package, can open the bundle.                        |
-| `schema.foreignKeys`      | The links from code columns to `data/codes.csv`.                                                                                                             |
-| `licenses[]`, `sources[]` | The distinct licences and sources across all resources.                                                                                                      |
-| `contributors[]`          | The DFO as curator and contact, and the sources' publishers as creators.                                                                                     |
-| `dfo.spec`                | The dataset's `spec_id`. `definition.json` contains the full definition.                                                                                     |
-| `dfo.content_version`     | The `content_version` of the rows in the bundle.                                                                                                             |
-| `dfo.links`               | Links to this version, the latest data, the dataset's page on the website, and the sources' documentation.                                                   |
-| `dfo.reproducing_call`    | The API call that rebuilds the dataset: `method`, `url` and `options`. See below.                                                                            |
+| Property                  | Content                                                                                                                                       |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `$schema`                 | The Data Package v2 profile URL.                                                                                                              |
+| `resources[]`             | One entry per data file: `name`, `path`, `mediatype`, `bytes`, `hash` (the file's SHA-256), an inline Table Schema, and the file's `sources`. |
+| `resources[].profile`     | `tabular-data-resource`, written beside `type` so Data Package v1 readers, such as the R `frictionless` package, can open the bundle.         |
+| `schema.foreignKeys`      | The links from code columns to `data/codes.csv`.                                                                                              |
+| `licenses[]`, `sources[]` | `sources[]` gives the distinct sources, with their names and pages. `licenses[]` is absent, and `SOURCES.md` gives the licences.              |
+| `contributors[]`          | The DFO as curator and contact.                                                                                                               |
+| `dfo.spec`                | The dataset's `spec_id`. `definition.json` contains the full definition.                                                                      |
+| `dfo.content_version`     | The `content_version` of the rows in the bundle.                                                                                              |
+| `dfo.links`               | Links to this version, the dataset's versions, and the sources' documentation.                                                                |
+| `dfo.reproducing_call`    | The API call that rebuilds the dataset: `method`, `url` and `options`. See below.                                                             |
 
 ## `definition.json` and `request.json`
 
@@ -91,11 +91,11 @@ The descriptor follows the Data Package v2 profile. It lists one resource per da
 
 ## `CITATION.cff`
 
-A [Citation File Format](https://citation-file-format.github.io/) (CFF) 1.2.0 file, written in YAML. CFF is a standard format for machine-readable citations. The DFO is the author of the extract. Publishers appear as references with their licence, link, and attribution text. To cite the data in a report, use a snapshot link in the form [Cite the DFO](cite.md) gives.
+A [Citation File Format](https://citation-file-format.github.io/) (CFF) 1.2.0 file, written in YAML. CFF is a standard format for machine-readable citations. The DFO is the author of the extract. The sources appear as references with their names and links. To cite the data in a report, use a snapshot link in the form [Cite the DFO](cite.md) gives.
 
 ## Licences
 
-`SOURCES.md` gives the sources' licences, and `datapackage.json` records it on the resource and in the package-level `licenses`. A source's licence is also on its page on [Sources](/data/sources). The licence of the OECD Creditor Reporting System (CRS), for example, is the [OECD Terms and Conditions](https://www.oecd.org/en/about/terms-conditions.html).
+`SOURCES.md` gives the sources' licences. A source's licence is also on its page on [Sources](/data/sources). The licence of the OECD Creditor Reporting System (CRS), for example, is the [OECD Terms and Conditions](https://www.oecd.org/en/about/terms-conditions.html).
 
 ## Get the data again
 
