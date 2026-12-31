@@ -53,7 +53,7 @@ Use the bearer token in the `Authorization` header.
 Authorization: Bearer dfo_k_...
 ```
 
-The v2 API rejects `X-API-Key`. Keep keys out of query strings.
+The `X-API-Key` header accepts the same key. A call that sends two different keys, or repeats either header, is refused. Keep keys out of query strings.
 
 :::
 
@@ -68,4 +68,4 @@ A counted response can include `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and
 | 429    | `rate_limited`        | Wait for the number of seconds in `Retry-After` before retrying.      |
 | 429    | `allowance_exhausted` | Wait for the daily limit to reset. Check `Retry-After` for the delay. |
 | 401    | `invalid_api_key`     | Check whether the key has been truncated or deleted.                  |
-| 400    | `request_invalid`     | Check the request and remove any `X-API-Key` header.                  |
+| 400    | `request_invalid`     | Check the parameter the problem names. Send one API key in each call.   |
