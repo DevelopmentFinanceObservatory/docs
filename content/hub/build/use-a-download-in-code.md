@@ -99,7 +99,7 @@ The script creates `nga-health-oda.csv` and `nga-health-oda.CITATION.cff` in the
 - `FileNotFoundError` on `nga-health/data/oecd-creditor-reporting-system.csv`. Run the script from the folder containing `nga-health`.
 
 !!! note
-    The sources' licences are in `SOURCES.md` and on its page on [Sources](/data/sources).
+    The sources' licences and attribution texts are in `SOURCES.md` and on the [Sources](/data/sources) pages.
 
 ## Next
 
