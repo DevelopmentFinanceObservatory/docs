@@ -83,6 +83,18 @@ fi
 
 The file request can redirect to storage. Follow the redirect without forwarding credentials to a different host. For a CSV, use `format=csv`. For a page of rows, use `format=json`. When the service reports `file_pending`, wait for the interval in `Retry-After` and repeat the same download.
 
+## Choose the columns of a CSV
+
+Name the columns to keep in `columns`, separated by commas. This request keeps the names of the provider, recipient, and unit, and leaves out the other labels and the codes:
+
+```bash
+curl -fsSL "$snapshot/data?format=csv&columns=financingProvider_label,financingRecipient_label,unit_label" -o data.csv
+```
+
+You can leave out labels, codes, code systems, party classes, and the amounts behind a share. The file always keeps every other column, such as the value, unit, currency, prices, year, and source, because a figure cannot be read correctly without them. A name the file does not have is refused with `request_invalid`, and the message lists the columns.
+
+Excel, JSON, Parquet, and the bundle always have every column. Cite the version, since a CSV with chosen columns has no id.
+
 ## Handle errors
 
 Use the HTTP status and the JSON body's `code` to decide what to do. To read a problem with curl, omit `-f` or use `--fail-with-body`.

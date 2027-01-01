@@ -13,7 +13,7 @@ A guest gets 5 Studio prompts a day per IP address, so people on one office netw
 
 ## Downloads
 
-A /data download is a zip of the data as CSV with source, citation, and metadata files, or the data file alone as CSV, Excel, or Parquet. [The data bundle](../data/bundle.md) describes every file.
+A /data download is a zip of the data as CSV with source, citation, and metadata files, or the data file alone as CSV, Excel, or Parquet. **Choose CSV columns** makes a CSV without the labels and codes you do not need. [The data bundle](../data/bundle.md) describes every file.
 
 A Studio data download exports the rows behind the cards as one file per card in CSV, Excel, or Parquet, with the cards' sources and citation.
 

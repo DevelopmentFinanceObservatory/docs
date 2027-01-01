@@ -24,11 +24,12 @@ cv_236e760ab61f6ac5cc3c127f87d8b5d4.zip
 
 ## File names
 
-| File                   | Name                                                     |
-| ---------------------- | -------------------------------------------------------- |
-| Bundle                 | `<version>.zip`                                          |
-| Table without a bundle | `<version>.<ext>`                                        |
-| Studio card export     | `dfo_<card-title>_<YYYY-MM-DD>_<format>_r<revision>.zip` |
+| File                    | Name                                                     |
+| ----------------------- | -------------------------------------------------------- |
+| Bundle                  | `<version>.zip`                                          |
+| Table without a bundle  | `<version>.<ext>`                                        |
+| CSV with chosen columns | `<version>-selected-columns.csv`                         |
+| Studio card export      | `dfo_<card-title>_<YYYY-MM-DD>_<format>_r<revision>.zip` |
 
 `<version>` is the version's full id, which starts with `cv_`. A Studio card export's name uses the card's title and revision number.
 
@@ -46,19 +47,23 @@ Amount_FinancialFlow_Gross_Disbursement_CRSTypeOfFlow10_CRSTypeOfFinance110_CRSC
 …
 ```
 
-| Column                              | Content                                                                                                                                                                                                                                         |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `stat_var`                          | The indicator's dcid, without a `dcid:` prefix.                                                                                                                                                                                                 |
-| one column per role                 | The entity dcid in that role, here `financingProvider` and `financingRecipient`.                                                                                                                                                                |
-| `time_period`                       | The observation date.                                                                                                                                                                                                                           |
-| `value`                             | The number.                                                                                                                                                                                                                                     |
-| `unit`                              | The unit dcid, here `CurrencyUSD`. A converted unit is a JSON object with `currency` and `prices`, and `base_year` for constant prices. The unit of a ratio, such as an amount per person, is a JSON object with `numerator` and `denominator`. |
-| `measurementMethod`                 | The facet's measurement method, empty when the source declares none.                                                                                                                                                                            |
-| `provenance`                        | The facet's provenance dcid.                                                                                                                                                                                                                    |
-| `status`                            | Reserved for a flag from the source. Always empty.                                                                                                                                                                                              |
-| `<column>_label`                    | The name of the indicator, role entity, unit, method, or provenance.                                                                                                                                                                            |
-| `<role>_code`, `<role>_code_system` | The entity's standard code and the system it belongs to, here `FRA` and `iso3166-1-alpha3`.                                                                                                                                                     |
-| `<role>_type`, `<role>_party_…`     | The entity's type, and for a provider or recipient whether it is a single party or a total.                                                                                                                                                     |
+| Column                                      | Content                                                                                                                                                                                                                                |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stat_var`                                  | The indicator's dcid, without a `dcid:` prefix.                                                                                                                                                                                        |
+| one column per role                         | The entity dcid in that role, here `financingProvider` and `financingRecipient`.                                                                                                                                                       |
+| `time_period`                               | The observation date.                                                                                                                                                                                                                  |
+| `value`                                     | The number.                                                                                                                                                                                                                            |
+| `unit`                                      | The unit dcid, here `CurrencyUSD`. The currency of a converted amount is in the same form, such as `CurrencyEUR`. The unit of a ratio, such as an amount per person, joins two codes with a slash, such as `CurrencyUSD/Count_Person`. |
+| `measurementMethod`                         | The facet's measurement method, empty when the source declares none.                                                                                                                                                                   |
+| `provenance`                                | The facet's provenance dcid.                                                                                                                                                                                                           |
+| `status`                                    | Reserved for a flag from the source. Always empty.                                                                                                                                                                                     |
+| `<column>_label`                            | The name of the indicator, role entity, unit, method, or provenance.                                                                                                                                                                   |
+| `<role>_code`, `<role>_code_system`         | The entity's standard code and the system it belongs to, here `FRA` and `iso3166-1-alpha3`.                                                                                                                                            |
+| `<role>_type`, `<role>_party_…`             | The entity's type, and for a provider or recipient whether it is a single party or a total.                                                                                                                                            |
+| one column per breakdown, with its `_label` | The code of the row in that breakdown of the indicator, here `crsPurpose`, `crsTypeOfFlow`, `crsTypeOfFinance`, and `crsCooperationModality`, and its name.                                                                            |
+| `currency`, `price_basis`, `base_year`      | For an amount of money, the currency, such as `USD`, whether its prices are `current` or `constant`, and the base year of constant prices.                                                                                             |
+
+A CSV without a bundle can be made smaller. [Choose the columns of a CSV](../build/api.md#choose-the-columns-of-a-csv) explains how.
 
 ## `data/codes.csv`
 
