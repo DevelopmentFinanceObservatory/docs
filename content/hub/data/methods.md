@@ -16,22 +16,26 @@ The CRS also publishes amounts in constant US dollars and in the provider's curr
 
 ## Request a conversion
 
-A data request sets the target unit in `scope.facets.unit`:
+To convert a dataset, post its id to `/v2/datasets` as `base`, with the target unit in `set.unit`. With `$DFO_API` and `$dataset` from [Call the API directly](../build/api.md):
 
-```json
-{ "currency": "EUR", "prices": "constant", "base_year": 2023 }
+```bash
+curl -fsS "$DFO_API/datasets" \
+  -H 'Content-Type: application/json' \
+  -d '{"base":"'"$dataset"'","set":{"unit":{"currency":"EUR","prices":"constant","base_year":2023}}}' | jq -r .id
 ```
 
+The response is a dataset with a different id, which you fetch like any other. A definition takes the same object in its top-level `unit`.
+
 - `prices` is `current` or `constant`. `base_year` is required with `constant`.
-- `currency` is an ISO 4217 code, such as `EUR`, or a role. With a role, a row converts to the currency of the entity in that role: `origin` for the provider or creditor, `destination` for the recipient or debtor, and `observationAbout` for an indicator with no declared roles.
+- `currency` is an ISO 4217 code, such as `EUR`, or a role. With a role, a row converts to the currency of the entity in that role: `provider` for the provider or creditor, `recipient` for the recipient or debtor, and `place` for an indicator about one place, such as GDP.
 
 This unit converts the rows to the recipient's currency at current prices:
 
 ```json
-{ "currency": { "role": "destination" }, "prices": "current" }
+{ "currency": { "role": "recipient" }, "prices": "current" }
 ```
 
-Converted rows include their unit. A download gives it as a JSON object in the `unit` column, with `currency`, `prices`, and, for constant prices, `base_year`, and in words in `unit_label`. The response's `trace.conversion` gives the recipes that converted the indicators. [Call the API directly](../build/api.md) shows a full request.
+Converted rows include their unit. A download gives it in words in `unit_label`, and in the columns `currency`, `price_basis`, and, for constant prices, `base_year`. The version's `trace.conversions` gives the recipes that converted the indicators.
 
 A converted dataset has a different `content_version`, because its rows differ from the unconverted rows. [Versions and snapshots](versions.md) explains what a `content_version` identifies.
 

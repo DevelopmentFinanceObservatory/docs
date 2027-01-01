@@ -74,14 +74,14 @@ When the version offers a bundle, save it with its README and citation. Otherwis
 
 ```bash
 if jq -e '.files.bundle' version.json >/dev/null; then
-  curl -fsSL "$snapshot/data?format=bundle" -o bundle.zip
+  curl -fsSL --retry 5 --retry-max-time 120 "$snapshot/data?format=bundle" -o bundle.zip
 else
   jq -e '.files.csv' version.json >/dev/null || exit 1
-  curl -fsSL "$snapshot/data?format=csv" -o data.csv
+  curl -fsSL --retry 5 --retry-max-time 120 "$snapshot/data?format=csv" -o data.csv
 fi
 ```
 
-The file request can redirect to storage. Follow the redirect without forwarding credentials to a different host. For a CSV, use `format=csv`. For a page of rows, use `format=json`. When the service reports `file_pending`, wait for the interval in `Retry-After` and repeat the same download.
+The file request can redirect to storage. Follow the redirect without forwarding credentials to a different host. For a CSV, use `format=csv`. For a page of rows, use `format=json`. An entry of `files` with the `state` `pending` is a file the DFO has not written yet. Its download answers `503` with the code `service_unavailable` and the cause `file_pending`. Wait for the number of seconds in `Retry-After` and repeat the same download, as `--retry` does.
 
 ## Choose the columns of a CSV
 

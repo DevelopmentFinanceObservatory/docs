@@ -6,7 +6,7 @@ description: Install the DFO skills in Claude, ChatGPT, Gemini, Claude Code, Cod
 
 Claude Code and Codex install every DFO skill at once, as the `dfo` plugin. Claude, ChatGPT, Gemini, and other agents load one skill at a time, from the zip on the skill's page. The steps below install [`oda-measures`](../../dfo-skills/oda-measures/SKILL.md), the skill on how ODA is measured, so you can test your setup with the question at the end. For another skill, repeat the steps with the zip from its page.
 
-A DFO search result lists the skills that fit its data. An assistant connected to the [DFO MCP server](connect-an-assistant.md) can read those skills with `get_skill` while it answers that question. Reading a skill this way installs nothing. Install the skills when you want the method in every session, including sessions that do not call the DFO.
+A DFO search result lists the skills that fit its data. An assistant connected to the [DFO MCP server](connect-an-assistant.md) can read those skills with `get_methodology` while it answers that question. Reading a skill this way installs nothing. Install the skills when you want the method in every session, including sessions that do not call the DFO.
 
 :::tabs
 
