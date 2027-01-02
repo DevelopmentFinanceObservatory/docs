@@ -14,9 +14,16 @@ For sources the DFO imports itself, pipelines check daily for new releases. The 
 
 The graph stores the latest release of every source. Earlier numbers remain only in snapshots, stored versions, and saved files.
 
-For 15 minutes after confirming a dataset, the DFO serves it without rechecking its sources. After that, at the next request the DFO checks the dataset against its sources' refresh dates. If any date has changed, it rebuilds the dataset. A rebuild that produces different rows gets a new `content_version`. If the rows are the same, so is the `content_version`.
+The DFO rebuilds a dataset when a rebuild is due and someone asks for its latest version. Once a day, it also rebuilds the due datasets that live cards and live shares read. When a rebuild is due depends on the sources:
 
-An API response for current data includes the header `x-dfo-freshness`. The value is `current` when the DFO confirmed the dataset within the last 15 minutes, `pending` while a check runs, and `stale` when no check could run. In all three cases, the response returns the last confirmed dataset.
+- For sources the DFO imports, a rebuild is due after the DFO loads a new release of one of them, and at the latest 7 days after the last build.
+- For indicators from the base Data Commons or the UN System Data Commons, a rebuild is due 24 hours after the last build.
+
+A rebuild that produces different rows gets a new `content_version`. If the rows are the same, so is the `content_version`.
+
+`GET /v2/datasets/{id}` states how current a dataset is. `checked_at` is when the DFO began the build that last confirmed the latest version. For a calculation, which can reuse data read earlier, `latest_version.data_built_at` gives the age of the data. `latest_version.stale` is `true` when a rebuild is due, and a request for the latest version usually starts one.
+
+If a source is down at that moment and only newer data are due, the DFO returns the version it already has, with the warning `not_refreshed`. It asks the source again after 15 minutes, and `stale` stays `true` until a rebuild succeeds. Don't poll until `stale` is `false`: use the version you have, and ask again later.
 
 ## What a revision does to your numbers
 
