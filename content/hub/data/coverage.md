@@ -35,6 +35,8 @@ The DFO also serves development indicators from the [base Data Commons](https://
 
 The DFO covers countries, subnational places where a source reports them, UN regions and subregions, DAC aggregates, and groups such as the G7, the G20, the EU, and the OECD.
 
+The members of a group come from a published list. Small island developing states are 57 countries and territories on a list by UN-OHRLLS, the UN office for the least developed, landlocked, and small island developing countries. [UNCTAD](https://unctadstat.unctad.org/EN/Classifications.html) publishes that list under the [CC BY 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/) licence. Credit UN-OHRLLS and UNCTAD when you republish it.
+
 The DFO serves the data as reported, so a country present in one source can be missing from another.
 
 ## Years and updates
