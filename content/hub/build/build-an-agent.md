@@ -166,7 +166,7 @@ Read the tool list from the server at runtime, because the available tools can c
 
 ## Load DFO skills
 
-Tool descriptions describe what the tools do. Skills describe how to choose and interpret DFO data, such as which measure of aid answers a question. A `search` result lists the skills that apply to its data, and `get_skill` loads a skill by id. [Add DFO skills to your assistant](../start/add-skills.md) explains how to install them.
+Tool descriptions describe what the tools do. Skills describe how to choose and interpret DFO data, such as which measure of aid answers a question. A `search` result lists the skills that apply to its data, and `get_methodology` returns a skill by id. [Add DFO skills to your assistant](../start/add-skills.md) explains how to install them.
 
 An agent that reads skills from a folder can load them before it calls the DFO. Every skill has a zip at `https://developmentfinance.org/docs/skills/<skill>.zip`. The zip contains one folder named after the skill, with `SKILL.md` and its `references/` folder inside. This script fetches `oda-measures` with [HTTPX](https://www.python-httpx.org) (`uv add httpx`, or `pip install httpx`) and unzips it into `skills/`:
 

@@ -14,27 +14,23 @@ Any client can call the endpoint without an API key or sign-in. [Connect an assi
 
 ## Tools
 
-| Tool          | Title                 | What it does                                                                                                                                           |
-| ------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `search`      | Search DFO data       | Matches a query to DFO data and returns a `spec_id` that `get_data` fetches. Takes up to 6 parts, one per indicator.                                   |
-| `get_data`    | Get data              | Fetches the data for a `spec_id` as a frame, with its source. Its `scope` argument changes the places, years, or unit before the fetch.                |
-| `run_steps`   | Run analysis steps    | Runs a plan of up to 12 analysis steps in one call.                                                                                                    |
-| `chart`       | Chart a frame         | Draws a frame as a trend chart, a ranked bar chart, a headline card, or a table.                                                                       |
-| `describe`    | Describe a reference  | Describes any id (up to 8 at once). `sources` lists the DFO's sources, `skill:<id>` describes a skill, and `op:<name>` gives an operation's arguments. |
-| `export_data` | Export data as a file | Writes a frame as CSV, Excel, or Parquet, optionally zipped with `README.md`, `datapackage.json`, and `CITATION.cff`, and returns a public link.       |
-| `get_skill`   | Load a skill          | Loads a skill's `SKILL.md` and lists its other files, or reads one file when given `path`.                                                             |
+| Tool              | Title                   | What it does                                                                                                                                                            |
+| ----------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `search`          | Search DFO data         | Matches a query to DFO data and returns a `spec_id` that `get_data` fetches. Takes up to 6 parts, one per indicator.                                                    |
+| `get_data`        | Get data                | Fetches the data for a `spec_id` as a frame, with its source. Its `scope` argument changes the places, years, or unit before the fetch.                                 |
+| `run_steps`       | Run analysis steps      | Runs a plan of up to 12 analysis steps in one call.                                                                                                                     |
+| `chart`           | Chart a frame           | Draws a frame as a trend chart, a ranked bar chart, a headline card, or a table.                                                                                        |
+| `describe`        | Describe a reference    | Describes any id (up to 8 at once). `sources` lists the DFO's sources, `skill:<id>` describes a skill, and `op:<name>` gives an operation's arguments.                  |
+| `download_data`   | Download data           | Returns a public link to a frame as CSV, Excel, or Parquet, or to a zip of the CSV with `README.md`, `datapackage.json`, `CITATION.cff`, `SOURCES.md`, and `codes.csv`. |
+| `get_methodology` | Get a methodology guide | Returns a skill's `SKILL.md` and lists its other files, or returns one file when given `path`.                                                                          |
 
-`search`, `get_data`, `describe`, and `get_skill` are read-only. The server sends instructions when a client connects. They describe how the tools fit together. Call `get_skill("dfo")` for the `dfo` skill and worked plans.
+`search`, `get_data`, `describe`, `get_methodology`, and `download_data` are read-only. The server sends instructions when a client connects. They describe how the tools fit together. Call `describe` with `ref` set to `skill:dfo` for the guide to the tools and worked plans.
 
-`export_data` returns the file's link in `url`. Its `cite` field gives the name of the field that contains the link to cite:
-
-- For data from `get_data`, `export_data` also pins the version and returns the URL of that version's page on /data in `snapshot_url`. The DFO keeps a pinned version indefinitely. `cite` is `"snapshot_url"`.
-- If the pin fails, for example because the caller has reached the daily limit, the response has no `snapshot_url`, `snapshot_note` gives the reason, and `cite` is `"url"`.
-- A computed result from `run_steps` has no page on /data, so `cite` is `"url"`.
+`download_data` takes the `spec_id` and `content_version` of a frame. Its reply gives the link, how long it opens, and the sources with their licences. The link does not need a key. It opens until the version expires, or without an end date for a version the DFO keeps.
 
 ### Frames
 
-`get_data` returns a frame reference as a pair of `spec_id` and `content_version`. The `spec_id` identifies a spec and stays the same when the data is refreshed. The `content_version` identifies one set of rows and changes when the rows change, for example when the publisher revises the data. Pass the pair to `run_steps`, `chart`, `describe`, and `export_data`. To cite the exact data an answer used, export the frame and cite the link in the field whose name is in `cite`.
+`get_data` returns a frame reference as a pair of `spec_id` and `content_version`. The `spec_id` identifies a spec and stays the same when the data is refreshed. The `content_version` identifies one set of rows and changes when the rows change, for example when the publisher revises the data. Pass the pair to `run_steps`, `chart`, `describe`, and `download_data`. A result that ends with `Cite this result as` gives the URL of the version to cite. A temporary version expires, so [make it permanent](../data/updates-and-revisions.md#make-a-version-permanent) before you publish its URL.
 
 Every `get_data` result and every frame from `run_steps` ends with a `Next:` line that lists likely follow-ups as `run_steps` steps.
 
@@ -50,24 +46,24 @@ Call `describe` with `ref` set to `op:<name>` for an operation's full input sche
 
 ### Charts
 
-`chart` returns a component with an id and a write token that let a later call revise it. Clients that declare the MCP Apps extension draw the component as an interactive view. Clients that declare capabilities without MCP Apps get the component's data as a Markdown table in the reply.
+`chart` stores a component and returns its id. Anyone with the id can open the component. The same call repeated within 24 hours returns the same component, and a call with other arguments stores another. Clients that declare the MCP Apps extension draw the component as an interactive view. Clients that declare capabilities without MCP Apps get the component's data as a Markdown table in the reply.
 
 ### Skills
 
-A `search` result can list matching skills, which `get_skill` loads by id. The server also exposes skills as resources (`skill://<id>/SKILL.md`, `skill://<id>/_manifest`, and `skill://<id>/<path>`) and through the Skills over MCP extension. A skill file longer than 32,000 characters comes in pages, and a page ends with the call to read the next one.
+A `search` result can list matching skills, which `get_methodology` returns by id. The server also exposes skills as resources (`skill://<id>/SKILL.md`, `skill://<id>/_manifest`, and `skill://<id>/<path>`) and through the Skills over MCP extension. A skill file longer than 32,000 characters comes in pages, and a page ends with the call to read the next one.
 
 ## Limits
 
-| Limit                        | Value                                                                                                    |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------- |
-| A tool call or resource read | 45 seconds, then the server cancels the request                                                          |
-| Requests to `/mcp`           | 300 per minute from one IP address, counted by the site                                                  |
-| Concurrent calls             | Set per deployment, per server instance. The server refuses excess calls immediately.                    |
-| Calls per second             | Set per deployment, in one token bucket across all callers. The server refuses excess calls immediately. |
-| Rows in a frame              | 250,000                                                                                                  |
-| Steps in one `run_steps`     | 12                                                                                                       |
-| Parts in one `search`        | 6                                                                                                        |
-| Ids in one `describe`        | 8                                                                                                        |
+| Limit                        | Value                                                                                                                                      |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| A tool call or resource read | 45 seconds, then the server cancels the request                                                                                            |
+| Requests to `/mcp`           | 300 per minute from one IP address, counted by the site                                                                                    |
+| Concurrent calls             | Set per deployment, per server instance. The server refuses excess calls immediately.                                                      |
+| Calls per second             | Set per deployment, in one token bucket across all callers, of which one caller can use half. The server refuses excess calls immediately. |
+| Rows in a frame              | 250,000                                                                                                                                    |
+| Steps in one `run_steps`     | 12                                                                                                                                         |
+| Parts in one `search`        | 6                                                                                                                                          |
+| Ids in one `describe`        | 8                                                                                                                                          |
 
 Claude, ChatGPT, and Gemini call from their providers' IP addresses, so multiple users share the 300-request-per-minute limit for one IP address. Requests over that limit get HTTP 429 with a `Retry-After` header.
 

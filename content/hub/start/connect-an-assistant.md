@@ -6,7 +6,7 @@ description: Add the DFO to Claude, ChatGPT, Gemini, Mistral Vibe, Claude Code, 
 
 To connect an agent you write in code, follow [Build an agent](../build/build-an-agent.md).
 
-The DFO MCP server URL is `https://developmentfinance.org/mcp`, with no slash at the end. Any assistant can connect without a DFO account or sign-in. The server uses MCP (Model Context Protocol), the standard way assistants call outside tools. Once connected, your assistant can search and fetch DFO data, run calculations, draw charts, and export files. It gives the sources of the numbers. When it exports a dataset, it returns a snapshot link to cite.
+The DFO MCP server URL is `https://developmentfinance.org/mcp`, with no slash at the end. Any assistant can connect without a DFO account or sign-in. The server uses MCP (Model Context Protocol), the standard way assistants call outside tools. Once connected, your assistant can search and fetch DFO data, run calculations, draw charts, and export files. It gives the sources of the numbers. When it exports a dataset, it returns a link to the file.
 
 ## Add the DFO
 
